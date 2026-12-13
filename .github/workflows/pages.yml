@@ -15,7 +15,7 @@ permissions:
 
 concurrency:
   group: pages
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 jobs:
   build:
@@ -66,3 +66,20 @@ jobs:
       - name: Deploy to GitHub Pages
         id: deployment
         uses: actions/deploy-pages@v5
+        with:
+          timeout: 1200000
+          error_count: 20
+
+      # Retry once: deploy-pages occasionally fails its first status
+      # poll ("Deployment failed, try again later") when deployments
+      # overlap on the GitHub side; a fresh deployment usually lands.
+      - name: Wait before deploy retry
+        if: failure()
+        run: sleep 90
+
+      - name: Deploy to GitHub Pages (retry)
+        if: failure()
+        uses: actions/deploy-pages@v5
+        with:
+          timeout: 1200000
+          error_count: 20
