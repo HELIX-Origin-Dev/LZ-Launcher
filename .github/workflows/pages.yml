@@ -21,16 +21,17 @@ jobs:
   build:
     name: Build documentation site
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - name: Checkout repository
         uses: actions/checkout@v7
         with:
-          token: ${{ secrets.PAT_TOKEN || github.token }}
+          token: ${ secrets.PAT_TOKEN || github.token }
 
       - name: Setup Node
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v7
         with:
-          node-version: 20
+          node-version: 26
 
       - name: Setup Pages
         id: pages
@@ -39,6 +40,8 @@ jobs:
       # Zero-build assembler (portal/scripts/build-pages.mjs): no
       # npm install needed — js-yaml/marked are vendored. Output is
       # self-contained (copies CNAME, _config.yml, assets/, data/).
+      # Job timeouts bound the Pages deployment-status polling in
+      # the deploy job (GitHub-side queueing can make it slow).
       - name: Build documentation
         working-directory: portal
         run: |
@@ -53,6 +56,7 @@ jobs:
 
   deploy:
     name: Deploy to GitHub Pages
+    timeout-minutes: 20
     environment:
       name: github-pages
       url: ${steps.deployment.outputs.page_url}
