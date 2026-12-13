@@ -22,6 +22,7 @@
   "scaffoldPaths": [
     { "from": "theme-scaffold/_config.yml", "to": "_config.yml" },
     { "from": "theme-scaffold/_pages/index.md", "to": "_pages/index.md" },
+    { "from": "theme-scaffold/_pages/docs.md", "to": "_pages/docs.md" },
     { "from": "theme-scaffold/_data/nav.yml", "to": "_data/nav.yml" },
     { "from": "assets/js/config.js", "to": "assets/js/config.js" },
     { "from": "theme-scaffold/custom/_includes/head_custom.html", "to": "custom/_includes/head_custom.html" },

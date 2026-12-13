@@ -34,8 +34,8 @@ export function giscusThemeFor(theme) {
   const resolved = resolveTheme(theme);
   const cssBase = new URL('/assets/css/', window.location.origin).href;
   return resolved === 'light'
-    ? `${cssBase}giscus-light.css?v=20261214k`
-    : `${cssBase}giscus-dark_dimmed.css?v=20261214k`;
+    ? `${cssBase}giscus-light.css?v=20261214m`
+    : `${cssBase}giscus-dark_dimmed.css?v=20261214m`;
 }
 
 export function syncGiscusTheme(theme) {

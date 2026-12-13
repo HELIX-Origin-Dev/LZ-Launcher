@@ -14,6 +14,13 @@
   scroll-margin-top: 80px;
 }
 
+/* Entry-point layout (entry.html): display-width shelf pages —
+   full-width hero, a wide featured card, and card grids
+   (the /docs/ landing pattern). Wider than the default container. */
+.entry-layout .container {
+  max-width: 1320px;
+}
+
 .section-head {
   display: flex;
   align-items: flex-end;

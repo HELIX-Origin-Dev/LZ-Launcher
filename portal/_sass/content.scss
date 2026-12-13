@@ -242,6 +242,16 @@
   box-shadow: var(--shadow-md);
 }
 
+/* Wide entry card (e.g. the hub-hosted theme docs on /docs/):
+   spans the full grid row instead of a single column. */
+.feature-card-wide {
+  grid-column: 1 / -1;
+}
+
+.feature-card-wide .feature-desc {
+  max-width: 76ch;
+}
+
 .repo-card-top {
   display: flex;
   align-items: flex-start;

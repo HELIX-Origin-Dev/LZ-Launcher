@@ -51,7 +51,7 @@ const OUT_DIR = path.resolve(process.argv[2] || path.join(ROOT_DIR, '_site'));
 // Bump manually whenever CSS/JS assets change (cache-busting ?v=).
 // theme.js hardcodes the matching ?v= for the giscus CSS URLs —
 // keep the two strings in sync (build fails if they diverge).
-const ASSET_VERSION = '20261214k';
+const ASSET_VERSION = '20261214m';
 
 // Refuse to clean arbitrary directories: only ever wipe an output
 // dir inside (or explicitly named _site under) the site root.
@@ -429,7 +429,7 @@ function cardHTML(item, root) {
         .join('')}</div>`
     : '';
   return (
-    `<article class="repo-card feature-card">` +
+    `<article class="repo-card feature-card${item.wide ? ' feature-card-wide' : ''}">` +
     `<div class="repo-card-top"><div class="repo-ident">${icon}<div>${category}${title}</div></div>${badge}</div>` +
     preview +
     desc +
@@ -523,7 +523,9 @@ function blockHTML(block, ctx) {
             title: e.title || meta.display_name || e.repo || e.url || 'Documentation',
             description: e.description || meta.fallback_description || '',
             icon: e.icon || meta.icon,
-            badge: DOCS_FORMAT_LABELS[formatKey] || formatKey,
+            // Framework pill: per-project primary framework from the
+            // docs_sites entry (`framework:`), omitted when unset.
+            badge: e.framework || undefined,
             category: e.repo || undefined,
             actions,
           },
@@ -667,7 +669,7 @@ for (const file of pageFiles) {
 // ---- Imported project docs sites (docs_sites mirror: true) --------
 // Same-engine import: fetches each project repo's portal/_docs/**
 // (+ landing) from GitHub and registers themed hub pages under
-// /guides/project-docs/<repo>/… in the docs layout with a per-repo
+// /docs/<repo>/… in the docs layout with a per-repo
 // sidebar spec. Best-effort: failures degrade to external catalog
 // links and never fail the build.
 {
@@ -686,7 +688,7 @@ for (const file of pageFiles) {
       const entry = data.entry || {};
       const meta = catalogRepos[entry.repo] || catalogRepos[repo] || {};
       const bookTitle = entry.title || meta.display_name || repo;
-      const landingUrl = mirroredLandingByRepo.get(repo) || `/guides/project-docs/${repo}/`;
+      const landingUrl = mirroredLandingByRepo.get(repo) || `/docs/${repo}/`;
       const externalBase = docsSiteExternalUrl(entry).replace(/\/?$/, '/');
       const permalinkFor = (slug) => (slug ? `${landingUrl}${slug}/` : landingUrl);
       const docsNav = {
@@ -706,7 +708,7 @@ for (const file of pageFiles) {
         title,
         lead,
         actions: [
-          { label: '← All Project Docs', url: '/guides/project-docs/' },
+          { label: '← All Docs', url: '/docs/' },
           { label: 'View original site', url: externalUrl, style: 'primary' },
         ],
       });
@@ -934,7 +936,33 @@ function renderPage(rec) {
   const ctx = { root, fm, body, collections };
 
   let content = heroHTML(fm.hero, root);
-  const blocks = fm.blocks || [];
+  let blocks = fm.blocks || [];
+  // Front-matter shelf shorthand (any layout): when no explicit
+  // blocks are declared, synthesize the shelf from advanced front
+  // matter alone — `featured:` (one wide card), `cards:` (grid),
+  // and `catalog:` (true or {id,title,subtitle} -> docs_catalog
+  // block). Explicit `blocks:` always win when present.
+  if (!blocks.length) {
+    if (fm.featured) {
+      blocks.push({
+        type: 'cards',
+        id: 'featured',
+        items: [{ ...fm.featured, wide: fm.featured.wide ?? true }],
+      });
+    }
+    if (Array.isArray(fm.cards) && fm.cards.length) {
+      blocks.push({ type: 'cards', id: 'entry-cards', items: fm.cards });
+    }
+    if (fm.catalog) {
+      const cat = typeof fm.catalog === 'object' ? fm.catalog : {};
+      blocks.push({
+        type: 'docs_catalog',
+        id: cat.id || 'project-docs',
+        title: cat.title || fm.catalog_title || 'Project Documentation',
+        subtitle: cat.subtitle || fm.catalog_subtitle || undefined,
+      });
+    }
+  }
   let bodyPlaced = false;
   for (const block of blocks) {
     if (block.type === 'markdown') bodyPlaced = true;

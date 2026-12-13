@@ -8,7 +8,7 @@ instead. The supported way to use it in your site is the installer below
 (equivalent to copying the theme files, with safe update semantics).
 
 Rendered user + developer documentation for the theme lives under
-`/guides/` on any site built with it (the `_guides/` collection in this
+`/docs/` on any site built with it (the `_guides/` collection in this
 directory: installing, configuring, writing pages, appearance, site
 data, building/deploying, updating/extending, troubleshooting).
 
