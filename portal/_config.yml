@@ -32,6 +32,7 @@ features:
   announcements: false
   repo_catalog: false
   domain_health: false
+  mermaid: true
 
 # Discussions host + giscus identity — the single place the host
 # repository is configured (runtime, generator, and announcer all

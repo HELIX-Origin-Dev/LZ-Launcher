@@ -10,8 +10,8 @@ hero:
   title: "LZ Launcher"
   lead: "LZ Launcher (formerly LewdZone Launcher ) is an open-source, cross-platform game storefront, multi-host download manager, and game library launcher built for LewdZone.com."
   actions:
-    - label: "Overview"
-      url: //
+    - label: "Getting Started & Installation"
+      url: /user/getting-started/
       style: primary
     - label: GitHub Repository
       url: https://github.com/HELIX-Origin-Dev/lz-launcher
