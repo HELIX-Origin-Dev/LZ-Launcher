@@ -17,8 +17,7 @@ on:
   push:
     branches: [main]
     paths:
-      - 'docs/**'
-      - 'book.toml'
+      - 'portal/**'
   workflow_dispatch:
     inputs:
       mode:

@@ -1,0 +1,1293 @@
+/* Page content components: hero, cards, tables, discussions,
+   modal, prose/markdown, callouts, footnotes, mermaid. */
+/* Hero Banner */
+.hero {
+  padding: 54px 0 28px;
+}
+
+.hero-card {
+  position: relative;
+  overflow: hidden;
+  border-radius: var(--radius-lg);
+  border: 1px solid var(--border-subtle);
+  background: linear-gradient(135deg, var(--bg-surface) 0%, var(--bg-elevated) 100%);
+  padding: 40px 38px;
+  box-shadow: var(--shadow-md);
+}
+
+.hero-eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.78rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--accent-hover);
+  margin-bottom: 12px;
+}
+
+.hero h1 {
+  margin: 0 0 12px;
+  font-size: clamp(2rem, 4vw, 2.85rem);
+  line-height: 1.12;
+  letter-spacing: -0.03em;
+}
+
+.hero p {
+  margin: 0;
+  max-width: 68ch;
+  font-size: 1.02rem;
+  color: var(--text-secondary);
+}
+
+.hero-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 24px;
+}
+
+/* KPI Strip */
+.kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 12px;
+  margin-top: 28px;
+}
+
+.kpi-card {
+  padding: 14px 16px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-page);
+}
+
+.kpi-label {
+  font-size: 0.74rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--text-muted);
+}
+
+.kpi-value {
+  margin-top: 4px;
+  overflow-wrap: anywhere;
+  font-size: 1.45rem;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+}
+
+.kpi-sub {
+  margin-top: 2px;
+  font-size: 0.76rem;
+  color: var(--text-secondary);
+}
+
+/* Featured Flagship Grid */
+.spotlight-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 20px;
+  align-items: stretch;
+}
+
+.spotlight-grid.is-single {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.spotlight-card {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  padding: 22px;
+  border-radius: var(--radius-lg);
+  border: 1px solid var(--accent-border);
+  background: var(--bg-surface);
+  box-shadow: var(--shadow-md);
+  transition: border-color var(--transition), transform var(--transition);
+}
+
+.spotlight-card:hover {
+  transform: translateY(-2px);
+}
+
+.spotlight-grid.is-single .spotlight-card {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr);
+  gap: 28px;
+  align-items: center;
+  padding: 28px;
+}
+
+.spotlight-body {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+}
+
+.spotlight-head {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  flex-wrap: wrap;
+  margin-bottom: 14px;
+}
+
+.repo-icon {
+  width: 52px;
+  height: 52px;
+  border-radius: 13px;
+  object-fit: cover;
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-elevated);
+  flex-shrink: 0;
+}
+
+.spotlight-preview {
+  border-radius: var(--radius-md);
+  overflow: hidden;
+  border: 1px solid var(--border-subtle);
+  box-shadow: var(--shadow-sm);
+  aspect-ratio: 2 / 1;
+  background: var(--bg-page);
+}
+
+.spotlight-preview img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+/* Filter Toolbar */
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 20px;
+}
+
+.search-wrap {
+  position: relative;
+  flex: 1;
+  min-width: min(240px, 100%);
+}
+
+.search-input {
+  width: 100%;
+  height: 38px;
+  padding: 0 38px 0 14px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-input);
+  font-size: 0.9rem;
+}
+
+/* No outline:none here: the global :focus-visible rule (base.css)
+   owns the focus indicator for inputs too. */
+.search-input:focus {
+  border-color: var(--accent-border);
+}
+
+.search-kbd {
+  position: absolute;
+  right: 10px;
+  top: 50%;
+  transform: translateY(-50%);
+  padding: 1px 6px;
+  border-radius: 5px;
+  border: 1px solid var(--border-subtle);
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  color: var(--text-muted);
+  pointer-events: none;
+}
+
+.select-input {
+  height: 38px;
+  padding: 0 12px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-input);
+  font-size: 0.86rem;
+}
+
+/* Repository Grid */
+.repo-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(340px, 100%), 1fr));
+  gap: 18px;
+}
+
+.repo-card,
+.feature-card {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 20px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-surface);
+  box-shadow: var(--shadow-sm);
+  transition: border-color var(--transition), transform var(--transition), box-shadow var(--transition);
+}
+
+.repo-card:hover,
+.feature-card:hover {
+  border-color: var(--accent-border);
+  transform: translateY(-2px);
+  box-shadow: var(--shadow-md);
+}
+
+.repo-card-top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.repo-ident {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+
+.repo-name {
+  margin: 0;
+  font-size: 1.08rem;
+  font-weight: 800;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+
+.repo-category {
+  font-size: 0.74rem;
+  font-weight: 600;
+  color: var(--text-muted);
+}
+
+.repo-desc {
+  margin: 0;
+  font-size: 0.9rem;
+  color: var(--text-secondary);
+  flex: 1;
+  overflow-wrap: anywhere;
+}
+
+/* Rotation hardening: grid/flex items default to min-width:auto
+   (min-content), so one long unbreakable string (repo name, asset
+   filename, table cell, discussion HTML) forces the layout wider
+   than a portrait phone. Mobile browsers then keep that wider
+   landscape layout viewport after rotating back, and the cards
+   never shrink to fit. min-width:0 + wrapping long tokens keeps
+   the layout viewport == device width in both orientations. */
+.hero-card,
+.kpi-card,
+.spotlight-card,
+.repo-card,
+.feature-card,
+.release-card,
+.community-card,
+.spotlight-preview,
+.spotlight-body,
+.repo-ident,
+.asset-pill > div:first-child,
+.disc-title-block {
+  min-width: 0;
+}
+
+.asset-meta {
+  overflow-wrap: anywhere;
+}
+
+.ci-table td {
+  overflow-wrap: anywhere;
+}
+
+.disc-body table {
+  display: block;
+  max-width: 100%;
+  overflow-x: auto;
+}
+
+.disc-body pre {
+  max-width: 100%;
+}
+
+.tag-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.tag-pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.75rem;
+  font-weight: 600;
+  line-height: 1.2;
+  padding: 5px 11px;
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-elevated);
+  color: var(--text-secondary);
+  white-space: nowrap;
+}
+
+.tag-pill.is-accent {
+  background: var(--accent-soft);
+  border-color: var(--accent-border);
+  color: var(--accent-hover);
+}
+
+.repo-metrics {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 14px;
+  font-size: 0.8rem;
+  color: var(--text-secondary);
+  padding-top: 10px;
+  border-top: 1px solid var(--border-subtle);
+}
+
+.lang-dot {
+  display: inline-block;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  margin-right: 5px;
+  vertical-align: middle;
+}
+
+.repo-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+/* Live CI Matrix */
+.ci-panel {
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-surface);
+  overflow: hidden;
+  box-shadow: var(--shadow-sm);
+}
+
+.ci-table-wrap {
+  width: 100%;
+  overflow-x: auto;
+}
+
+.ci-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.88rem;
+}
+
+.ci-table th,
+.ci-table td {
+  padding: 12px 16px;
+  text-align: left;
+  border-bottom: 1px solid var(--border-subtle);
+  vertical-align: middle;
+}
+
+.ci-table th {
+  font-size: 0.74rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--text-muted);
+  background: var(--bg-elevated);
+}
+
+.ci-table tr:last-child td {
+  border-bottom: none;
+}
+
+.ci-table tbody tr:hover {
+  background: rgba(148, 163, 184, 0.05);
+}
+
+.ci-link {
+  color: var(--accent-alt);
+  font-weight: 600;
+}
+
+.ci-link:hover {
+  text-decoration: underline;
+}
+
+/* Releases Feed */
+.release-list {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.release-card {
+  padding: 22px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-surface);
+  box-shadow: var(--shadow-sm);
+}
+
+.release-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-bottom: 14px;
+}
+
+.asset-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(230px, 100%), 1fr));
+  gap: 10px;
+}
+
+.asset-pill {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-elevated);
+  font-size: 0.82rem;
+  transition: border-color var(--transition), transform var(--transition);
+}
+
+.asset-pill:hover {
+  border-color: var(--accent-border);
+  transform: translateY(-1px);
+}
+
+.asset-os {
+  font-weight: 700;
+  color: var(--text-primary);
+}
+
+.asset-meta {
+  font-size: 0.74rem;
+  color: var(--text-muted);
+}
+
+/* Community / Giscus Card */
+/* Compact single-column layout: category pills row on top, then
+   explainer, thread list, comments, history, comment box stacked
+   full-width — no tall empty sidebar column (only two selectable
+   categories exist, so a left rail wastes most of the section). */
+.community-card {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  padding: 16px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-surface);
+  box-shadow: var(--shadow-sm);
+}
+
+.giscus-wrap {
+  margin-top: 8px;
+}
+
+/* Community Discussions (portal-rendered threads + role pills) */
+.discussions-wrap {
+  min-height: 120px;
+}
+
+.discussions-loading {
+  color: var(--text-muted);
+}
+
+/* Left sidebar selector + active-thread viewer.
+   The threads host is display:contents so its children (sidebar,
+   main pane) participate directly in the card grid: sidebar sits
+   in column 1, and the comment box (.giscus-login) aligns in
+   column 2 to the right of the sidebar, under the viewer.
+   (Announcements live in the header bell, not here.) */
+#discussions-threads {
+  display: contents;
+}
+
+#discussions-threads > .empty-box,
+#discussions-threads > .discussions-loading {
+  grid-column: 1 / -1;
+}
+
+.disc-sidebar {
+  grid-column: 1;
+  display: flex;
+  flex-direction: row;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 10px;
+}
+
+.disc-group-label {
+  margin: 10px 0 4px;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+
+.disc-group-label:first-child {
+  margin-top: 0;
+}
+
+.disc-item {
+  display: inline-flex;
+  flex-direction: row;
+  gap: 8px;
+  align-items: baseline;
+  width: auto;
+  padding: 6px 12px;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  background: var(--bg-elevated);
+  color: var(--text-primary);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: background var(--transition), color var(--transition);
+}
+
+.disc-item:hover {
+  background: var(--accent-soft);
+}
+
+.disc-item.is-active {
+  border-color: var(--accent-border);
+  background: var(--accent-soft);
+  color: var(--accent-hover);
+}
+
+.disc-item-title {
+  font-size: 13px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.disc-item-meta {
+  font-size: 11px;
+  color: var(--text-muted);
+}
+
+.disc-main {
+  grid-column: 1;
+  min-width: 0;
+}
+
+.explainer-block {
+  margin-bottom: 8px;
+  padding: 8px 12px;
+  border-radius: var(--radius-md);
+  background: var(--bg-elevated);
+}
+
+/* Full instructions visible without inner scrolling: the block
+   grows with its content (page scrolls, block never crops). */
+.explainer-body h1:first-child,
+.explainer-body h2:first-child {
+  /* Clean display: the block's own label already names the
+     category; the seeded OP's leading heading is redundant. */
+  display: none;
+}
+
+.explainer-body {
+  font-size: 13.5px;
+}
+
+.explainer-body h1,
+.explainer-body h2 {
+  font-size: 17px;
+  margin: 0 0 4px;
+}
+
+.explainer-body p {
+  margin: 0 0 4px;
+}
+
+.explainer-body p:last-child {
+  margin-bottom: 0;
+}
+
+.disc-crumb {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-bottom: 10px;
+  font-size: 13px;
+}
+
+.disc-crumb-primary {
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  font-size: 11px;
+  color: var(--text-muted);
+}
+
+.disc-thread-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-bottom: 16px;
+}
+
+.disc-thread-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+  padding: 7px 10px;
+  border: 1px solid transparent;
+  border-left: 3px solid transparent;
+  border-radius: var(--radius-md);
+  background: transparent;
+  color: var(--text-primary);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: background var(--transition), box-shadow var(--transition);
+}
+
+.disc-thread-row:hover {
+  background: var(--bg-elevated);
+  box-shadow: inset 3px 0 0 var(--border-strong);
+}
+
+.disc-thread-row.is-active {
+  background: var(--accent-soft);
+  box-shadow: inset 3px 0 0 var(--accent);
+}
+
+.disc-history {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  margin: 10px 0 12px;
+}
+
+.disc-history-item {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  width: 100%;
+  padding: 7px 10px;
+  border-top: 1px solid var(--border-subtle);
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--text-primary);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: background var(--transition);
+}
+
+.disc-history-item:first-child {
+  border-top: none;
+}
+
+.disc-history-item:hover {
+  background: var(--bg-elevated);
+}
+
+.disc-history-top {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.disc-history-thread {
+  margin-left: auto;
+  font-size: 12px;
+  color: var(--text-muted);
+  overflow-wrap: anywhere;
+}
+
+.disc-history-excerpt {
+  font-size: 13px;
+  color: var(--text-secondary);
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.disc-thread-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 10px;
+}
+
+.disc-title-block {
+  min-width: 0;
+}
+
+.disc-title {
+  margin: 0 0 2px;
+  font-size: 16px;
+  overflow-wrap: anywhere;
+}
+
+.disc-meta {
+  margin: 0;
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.disc-comments {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.disc-comment {
+  padding: 10px 12px;
+  border-radius: var(--radius-md);
+  background: var(--bg-elevated);
+}
+
+.disc-comment.is-reply {
+  margin-left: 28px;
+}
+
+.disc-comment-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-bottom: 8px;
+}
+
+.disc-avatar-link {
+  display: inline-flex;
+  flex: none;
+}
+
+.disc-avatar {
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+}
+
+.disc-author {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-primary);
+  text-decoration: none;
+}
+
+.disc-author:hover {
+  color: var(--accent-alt);
+}
+
+.disc-time {
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.disc-upvotes {
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.disc-permalink {
+  margin-left: auto;
+  color: var(--text-muted);
+  text-decoration: none;
+}
+
+.disc-permalink:hover {
+  color: var(--accent-alt);
+}
+
+.disc-body {
+  color: var(--text-secondary);
+  overflow-wrap: anywhere;
+}
+
+.disc-body p {
+  margin: 0 0 8px;
+}
+
+.disc-body p:last-child {
+  margin-bottom: 0;
+}
+
+.disc-body pre {
+  overflow-x: auto;
+  padding: 10px;
+  border-radius: var(--radius-md);
+  background: var(--bg-surface);
+}
+
+.disc-body img {
+  max-width: 100%;
+}
+
+.disc-body blockquote {
+  margin: 0 0 8px;
+  padding-left: 12px;
+  border-left: 3px solid var(--border-subtle);
+  color: var(--text-muted);
+}
+
+.role-badge {
+  display: inline-block;
+  padding: 1px 8px;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  background:
+    linear-gradient(var(--bg-elevated), var(--bg-elevated)) padding-box,
+    linear-gradient(90deg, #38bdf8, #818cf8, #f43f5e) border-box;
+  color: var(--text-primary);
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.6;
+  vertical-align: middle;
+}
+
+/* Announcements live in the header notifications bell
+   (navigation.scss) — maintainer-post-only purpose-thread comments,
+   never sidebar-selectable and never a comment target here. */
+
+/* Comment box: compact, full-width under the viewer, themed to
+   match via the giscus theme overrides. */
+.giscus-login {
+  grid-column: 1;
+  justify-self: start;
+  width: 100%;
+  max-width: none;
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px solid var(--border-subtle);
+}
+
+.discussions-signin-note {
+  margin: 0 0 4px;
+  font-size: 13px;
+  color: var(--text-muted);
+}
+
+/* Modal */
+.modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 200;
+  display: none;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  background: rgba(5, 7, 14, 0.72);
+  backdrop-filter: blur(6px);
+}
+
+.modal-backdrop.is-open {
+  display: flex;
+}
+
+.modal-dialog {
+  width: 100%;
+  max-width: 760px;
+  max-height: 85vh;
+  display: flex;
+  flex-direction: column;
+  border-radius: var(--radius-lg);
+  border: 1px solid var(--border-strong);
+  background: var(--bg-surface);
+  box-shadow: var(--shadow-lg);
+  overflow: hidden;
+}
+
+.modal-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 18px 22px;
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+.modal-body {
+  padding: 20px 22px;
+  overflow-y: auto;
+}
+
+.release-notes-pre {
+  margin: 0;
+  white-space: pre-wrap;
+  word-break: break-word;
+  font-family: var(--font-sans);
+  font-size: 0.9rem;
+  line-height: 1.65;
+  color: var(--text-secondary);
+}
+
+.empty-box {
+  padding: 36px 20px;
+  text-align: center;
+  border-radius: var(--radius-md);
+  border: 1px dashed var(--border-strong);
+  color: var(--text-secondary);
+}
+
+/* Markdown prose (page/collection bodies rendered at build time) */
+.prose {
+  max-width: 860px;
+  color: var(--text-secondary);
+  font-size: 0.98rem;
+  line-height: 1.7;
+  overflow-wrap: anywhere;
+}
+
+.prose h1,
+.prose h2,
+.prose h3,
+.prose h4 {
+  margin: 26px 0 10px;
+  color: var(--text-primary);
+  line-height: 1.25;
+  letter-spacing: -0.015em;
+}
+
+.prose h1:first-child,
+.prose h2:first-child,
+.prose h3:first-child {
+  margin-top: 0;
+}
+
+.prose h1 { font-size: 1.7rem; }
+.prose h2 { font-size: 1.35rem; }
+.prose h3 { font-size: 1.12rem; }
+
+.prose p {
+  margin: 0 0 14px;
+}
+
+.prose a {
+  color: var(--accent-alt);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.prose a:hover {
+  color: var(--accent-hover);
+}
+
+.prose ul,
+.prose ol {
+  margin: 0 0 14px;
+  padding-left: 22px;
+}
+
+.prose li {
+  margin: 6px 0;
+}
+
+.prose code {
+  padding: 1px 6px;
+  border-radius: 5px;
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-elevated);
+  font-family: var(--font-mono);
+  font-size: 0.86em;
+  color: var(--text-primary);
+}
+
+.prose pre {
+  margin: 0 0 16px;
+  padding: 14px 16px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-input);
+  overflow-x: auto;
+}
+
+.prose pre code {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  font-size: 0.85rem;
+  line-height: 1.55;
+}
+
+.prose blockquote {
+  margin: 0 0 14px;
+  padding-left: 14px;
+  border-left: 3px solid var(--accent-border);
+  color: var(--text-muted);
+}
+
+.prose table {
+  width: 100%;
+  margin: 0 0 16px;
+  border-collapse: collapse;
+  font-size: 0.9rem;
+}
+
+.prose th,
+.prose td {
+  padding: 9px 12px;
+  border: 1px solid var(--border-subtle);
+  text-align: left;
+  vertical-align: top;
+}
+
+.prose th {
+  background: var(--bg-elevated);
+  color: var(--text-primary);
+  font-size: 0.8rem;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+
+.prose img {
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border-subtle);
+}
+
+.prose hr {
+  margin: 26px 0;
+  border: 0;
+  border-top: 1px solid var(--border-subtle);
+}
+
+/* Build-time custom cards share the repo-card visual language */
+.feature-card .feature-preview {
+  flex-shrink: 0;
+}
+
+.feature-card .feature-desc {
+  overflow-wrap: anywhere;
+}
+
+/* GFM alert callouts (> [!NOTE] …), rendered at build time */
+.callout {
+  margin: 0 0 16px;
+  padding: 12px 16px;
+  border: 1px solid var(--border-subtle);
+  border-left: 4px solid var(--accent-alt);
+  border-radius: var(--radius-sm);
+  background: var(--bg-elevated);
+}
+
+.callout .callout-title {
+  margin: 0 0 6px;
+  font-size: 0.82rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--accent-alt);
+}
+
+.callout-body > *:last-child {
+  margin-bottom: 0;
+}
+
+.callout-tip {
+  border-left-color: var(--ok);
+}
+
+.callout-tip .callout-title {
+  color: var(--ok);
+}
+
+.callout-important {
+  border-left-color: #818cf8;
+}
+
+.callout-important .callout-title {
+  color: #818cf8;
+}
+
+.callout-warning {
+  border-left-color: var(--warn);
+}
+
+.callout-warning .callout-title {
+  color: var(--warn);
+}
+
+.callout-caution {
+  border-left-color: var(--fail);
+}
+
+.callout-caution .callout-title {
+  color: var(--fail);
+}
+
+/* Footnotes (build-time) */
+.footnotes {
+  margin-top: 28px;
+  font-size: 0.86rem;
+  color: var(--text-muted);
+}
+
+.footnotes hr {
+  margin: 0 0 12px;
+}
+
+.footnotes ol {
+  padding-left: 20px;
+  margin: 0;
+}
+
+.footnote-backref {
+  text-decoration: none;
+}
+
+/* Mermaid diagrams (rendered client-side into .mermaid-slot) */
+.mermaid-slot {
+  margin: 0 0 16px;
+  overflow-x: auto;
+}
+
+.mermaid-slot svg {
+  max-width: 100%;
+  height: auto;
+}
+
+/* Documentation layout (docs.html): sticky sidebar + content column */
+.docs-layout {
+  display: grid;
+  grid-template-columns: 260px minmax(0, 1fr);
+  gap: 32px;
+  align-items: start;
+  /* Vertical padding only — horizontal padding comes from .container. */
+  padding-top: 28px;
+  padding-bottom: 48px;
+}
+
+.docs-sidebar {
+  position: sticky;
+  top: 82px;
+  max-height: calc(100vh - 100px);
+  overflow-y: auto;
+  padding-right: 4px;
+}
+
+/* Sidebar toggle + backdrop: on narrower layouts the toggle is a
+   left-edge tab button that opens the sidebar as a slide-in drawer
+   (see responsive.scss). At desktop widths the sidebar is always
+   visible and these stay hidden. */
+.docs-sidebar-toggle {
+  display: none;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-elevated);
+  color: var(--text-primary);
+  font: inherit;
+  cursor: pointer;
+}
+
+.docs-sidebar-toggle:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.docs-sidebar-backdrop {
+  display: none;
+}
+
+.docs-nav-title {
+  margin: 0 0 12px;
+  font-size: 1rem;
+  font-weight: 800;
+}
+
+.docs-nav-title a {
+  color: var(--text-primary);
+  text-decoration: none;
+}
+
+.docs-nav-group {
+  margin: 16px 0 6px;
+  font-size: 0.74rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+
+.docs-nav-list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.docs-nav-link {
+  display: block;
+  padding: 6px 10px;
+  border-radius: var(--radius-sm);
+  color: var(--text-secondary);
+  font-size: 0.9rem;
+  text-decoration: none;
+  transition: background var(--transition), color var(--transition);
+}
+
+.docs-nav-link:hover {
+  background: var(--bg-elevated);
+  color: var(--text-primary);
+}
+
+.docs-nav-link.is-current {
+  background: var(--accent-soft);
+  color: var(--accent-hover);
+  font-weight: 600;
+}
+
+.docs-content {
+  min-width: 0;
+}
+
+.docs-content .hero {
+  padding-top: 6px;
+}
+
+/* External docs catalog (docs_catalog block) */
+.docs-catalog-group {
+  margin: 26px 0 12px;
+  font-size: 1.05rem;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+
+.docs-catalog-group:first-of-type {
+  margin-top: 4px;
+}
+
+.docs-catalog-count {
+  padding: 1px 8px;
+  border-radius: var(--radius-pill);
+  background: var(--bg-elevated);
+  border: 1px solid var(--border-subtle);
+  color: var(--text-muted);
+  font-size: 0.74rem;
+  font-weight: 700;
+  vertical-align: middle;
+}

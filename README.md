@@ -93,7 +93,7 @@ npm run clean::dist             # Clean dist/, dist-electron/, release/
 
 ## Documentation
 
-Full modular **User Guide** and **Developer Guide** documentation lives in [`docs/`](./docs/) and publishes via mdBook to **[lz-launcher.helix-origin.club](https://lz-launcher.helix-origin.club/)**.
+Full modular **User Guide** and **Developer Guide** documentation lives in [`portal/_docs/`](./portal/_docs/) (Obsidian-theme site in `portal/`) and publishes to **[lz-launcher.helix-origin.club](https://lz-launcher.helix-origin.club/)**.
 
 ## Community & Disclaimer
 

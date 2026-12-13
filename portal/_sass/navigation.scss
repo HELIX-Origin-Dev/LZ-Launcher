@@ -1,0 +1,466 @@
+/* Header, floating navigation menu, header actions, status pills,
+   buttons, and footer (extracted from the former components.css). */
+/* ==========================================================================
+   HELIX Origin Portal — Components
+   ========================================================================== */
+
+/* Top Navigation Bar (header/footer are inlined at build time by
+   scripts/build-pages.mjs, so the sticky header participates
+   directly in page layout with no wrapper box). */
+.site-header {
+  position: sticky;
+  top: 0;
+  z-index: 80;
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  background: var(--bg-glass);
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+.header-inner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 18px;
+  height: 66px;
+}
+
+.brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 11px;
+  font-weight: 800;
+  font-size: 1.05rem;
+  letter-spacing: -0.01em;
+}
+
+.brand img {
+  width: 34px;
+  height: 34px;
+  border-radius: 9px;
+}
+
+/* Floating navigation menu: the single navigation path on every
+   viewport (no inline desktop links, no full-width mobile shelf).
+   The toggle lives in the sticky header; the panel is a small
+   glass card floating just below it, right-aligned with the
+   header container's content edge. */
+.btn.nav-toggle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.nav-toggle-bars {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.nav-toggle-bars > span {
+  display: block;
+  width: 16px;
+  height: 2px;
+  border-radius: 2px;
+  background: currentColor;
+  transition: transform var(--transition), opacity var(--transition);
+}
+
+.btn.nav-toggle[aria-expanded='true'] .nav-toggle-bars > span:nth-child(1) {
+  transform: translateY(6px) rotate(45deg);
+}
+
+.btn.nav-toggle[aria-expanded='true'] .nav-toggle-bars > span:nth-child(2) {
+  opacity: 0;
+}
+
+.btn.nav-toggle[aria-expanded='true'] .nav-toggle-bars > span:nth-child(3) {
+  transform: translateY(-6px) rotate(-45deg);
+}
+
+.nav-menu {
+  position: absolute;
+  top: calc(100% + 8px);
+  right: max(24px, calc((100vw - 1180px) / 2 + 24px));
+  width: min(280px, calc(100vw - 24px));
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 6px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border-strong);
+  /* Acrylic: mostly-opaque surface tint + backdrop blur/saturate
+     (see @supports below). Not plain --bg-glass (78%): the panel
+     floats over body content, and at 78% hero text showed through
+     the links (verified in-browser). */
+  background: var(--bg-surface);
+  box-shadow: var(--shadow-lg);
+  animation: nav-menu-in var(--transition);
+}
+
+.nav-menu[hidden] {
+  display: none;
+}
+
+@supports (backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px)) {
+  .nav-menu {
+    background: var(--bg-acrylic);
+    /* 32px, not 18px: at 18px large bold headings behind the panel
+       stayed legible (letterforms survive a small blur radius);
+       32px + the 94% tint frosts body text and headlines out
+       while keeping the acrylic depth cue. */
+    backdrop-filter: blur(32px) saturate(160%);
+    -webkit-backdrop-filter: blur(32px) saturate(160%);
+  }
+}
+
+@keyframes nav-menu-in {
+  from {
+    opacity: 0;
+    transform: translateY(-6px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.nav-menu a {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 9px 12px;
+  border-radius: var(--radius-sm);
+  font-size: 0.9rem;
+  font-weight: 600;
+  color: var(--text-primary);
+  text-decoration: none;
+  transition: background var(--transition), color var(--transition);
+}
+
+.nav-menu a:hover {
+  background: var(--bg-elevated);
+}
+
+.nav-menu a[aria-current='page'] {
+  background: var(--accent-soft);
+  color: var(--accent-hover);
+}
+
+.nav-menu a[aria-current='page']::after {
+  content: '';
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--accent);
+  flex-shrink: 0;
+}
+
+.nav-menu-footer {
+  display: flex;
+  gap: 2px;
+  margin-top: 4px;
+  padding-top: 6px;
+  border-top: 1px solid var(--border-subtle);
+}
+
+.nav-menu-footer a {
+  flex: 1;
+  justify-content: center;
+  font-size: 0.8rem;
+  color: var(--text-secondary);
+}
+
+.nav-menu-footer a:hover {
+  color: var(--text-primary);
+}
+
+.header-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+/* Status Pill */
+.status-pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  padding: 5px 12px;
+  border-radius: var(--radius-pill);
+  font-size: 0.78rem;
+  font-weight: 700;
+  line-height: 1.2;
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-elevated);
+  color: var(--text-secondary);
+  white-space: nowrap;
+}
+
+.status-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--text-muted);
+  flex-shrink: 0;
+}
+
+.status-pill.is-ok {
+  background: var(--ok-soft);
+  border-color: var(--ok-border);
+  color: var(--ok);
+}
+
+.status-pill.is-ok .status-dot {
+  background: var(--ok);
+}
+
+.status-pill.is-warn {
+  background: var(--warn-soft);
+  border-color: var(--warn-border);
+  color: var(--warn);
+}
+
+.status-pill.is-warn .status-dot {
+  background: var(--warn);
+  animation: pulse 1.4s ease-in-out infinite;
+}
+
+.status-pill.is-fail {
+  background: var(--fail-soft);
+  border-color: var(--fail-border);
+  color: var(--fail);
+}
+
+.status-pill.is-fail .status-dot {
+  background: var(--fail);
+}
+
+/* Header Status Icon Button */
+.status-icon-btn {
+  position: relative;
+}
+
+.status-icon-btn svg {
+  width: 17px;
+  height: 17px;
+  display: block;
+}
+
+.status-icon-btn .status-dot {
+  position: absolute;
+  top: 5px;
+  right: 5px;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--text-muted);
+  box-shadow: 0 0 0 2px var(--bg-elevated);
+}
+
+.status-icon-btn.is-ok .status-dot {
+  background: var(--ok);
+}
+
+.status-icon-btn.is-warn .status-dot {
+  background: var(--warn);
+  animation: pulse 1.4s ease-in-out infinite;
+}
+
+.status-icon-btn.is-fail {
+  border-color: var(--fail-border);
+  color: var(--fail);
+}
+
+.status-icon-btn.is-fail .status-dot {
+  background: var(--fail);
+}
+
+.status-icon-btn[aria-current='page'] {
+  border-color: var(--accent-border);
+  background: var(--accent-soft);
+  color: var(--accent-hover);
+}
+
+/* Buttons */
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  height: 36px;
+  padding: 0 14px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-elevated);
+  color: var(--text-primary);
+  font-size: 0.86rem;
+  font-weight: 600;
+  transition: all var(--transition);
+  white-space: nowrap;
+}
+
+.btn:hover {
+  border-color: var(--border-strong);
+  transform: translateY(-1px);
+}
+
+.btn-primary {
+  /* Solid accent tokens (not --accent): white text on them meets
+     WCAG AA contrast in both color schemes. */
+  background: var(--accent-solid);
+  border-color: var(--accent-solid);
+  color: #ffffff;
+}
+
+.btn-primary:hover {
+  background: var(--accent-solid-hover);
+  border-color: var(--accent-solid-hover);
+}
+
+.btn-ghost {
+  background: transparent;
+}
+
+.btn-icon {
+  width: 36px;
+  padding: 0;
+}
+
+.btn-sm {
+  height: 31px;
+  padding: 0 11px;
+  font-size: 0.8rem;
+}
+
+/* Sync Bar & Footer */
+.sync-meta {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font-size: 0.8rem;
+  color: var(--text-muted);
+  flex-wrap: wrap;
+}
+
+.site-footer {
+  margin-top: 40px;
+  padding: 28px 0 42px;
+  border-top: 1px solid var(--border-subtle);
+  color: var(--text-secondary);
+  font-size: 0.86rem;
+}
+
+.footer-inner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+
+.footer-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px;
+}
+
+.footer-links a:hover {
+  color: var(--text-primary);
+  text-decoration: underline;
+}
+
+/* Notifications bell + acrylic dropdown (announcements) */
+.notifications-toggle {
+  position: relative;
+}
+
+.notifications-toggle svg {
+  width: 17px;
+  height: 17px;
+  display: block;
+}
+
+.notifications-badge {
+  position: absolute;
+  top: 1px;
+  right: 1px;
+  min-width: 16px;
+  height: 16px;
+  padding: 0 4px;
+  border-radius: var(--radius-pill);
+  background: var(--accent);
+  color: #ffffff;
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 16px;
+  text-align: center;
+  box-shadow: 0 0 0 2px var(--bg-surface);
+}
+
+.notifications-badge[hidden] {
+  display: none;
+}
+
+/* News page announcement list (newspaper icon links here, like Status) */
+.news-list {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.notif-item {
+  padding: 10px 12px;
+  border: 1px solid var(--border-subtle);
+  border-left: 3px solid var(--accent-border);
+  border-radius: var(--radius-md);
+  background: var(--bg-elevated);
+}
+
+.notif-purpose-releases {
+  border-color: var(--accent-border);
+  background: var(--accent-soft);
+  color: var(--accent-hover);
+}
+
+.notif-purpose-docs {
+  border-color: var(--accent-alt-soft);
+  background: var(--accent-alt-soft);
+  color: var(--accent-alt);
+}
+
+.notif-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 6px;
+}
+
+.notif-time {
+  font-size: 0.74rem;
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+
+.notif-body {
+  display: -webkit-box;
+  -webkit-line-clamp: 4;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  font-size: 0.86rem;
+  margin-bottom: 8px;
+}
+
+.notif-foot {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.notif-foot .btn {
+  margin-left: auto;
+}

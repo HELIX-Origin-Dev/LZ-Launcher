@@ -1,4 +1,7 @@
 # Local untracked site research, reference datasets, handoff & one-time init helper
+# Obsidian portal build output
+portal/_site/
+portal/data/*.json
 research/
 HANDOFF.md
 init-repo.bat
@@ -11,7 +14,6 @@ dist/
 dist-electron/
 out/
 /release/
-book/
 mermaid.min.js
 mermaid-init.js
 *.tsbuildinfo

@@ -1,0 +1,18 @@
+/*!
+ * Obsidian — theme stylesheet entry (just-the-docs-style bundle).
+ *
+ * Import order IS cascade order. The builder concatenates these
+ * modules in this order into assets/css/obsidian.css, resolving
+ * each import through custom/_sass/ first (shadow overrides), then
+ * appends custom/_sass/custom.scss last as the additive layer.
+ * Modules are plain CSS today (valid SCSS subset), so compiling
+ * this entry with a real Sass compiler later needs no changes.
+ */
+
+@import "color-schemes/dark";
+@import "color-schemes/light";
+@import "base";
+@import "layout";
+@import "navigation";
+@import "content";
+@import "responsive";

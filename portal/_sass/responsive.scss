@@ -1,0 +1,244 @@
+/* ==========================================================================
+   HELIX Origin Portal — Responsive Refinements
+   ========================================================================== */
+
+@media (max-width: 980px) {
+  .kpi-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .spotlight-grid,
+  .spotlight-grid.is-single .spotlight-card {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  /* Navigation is the floating menu at every width now (see
+     components.css); nothing to toggle here. */
+
+  .community-card {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .disc-main,
+  .giscus-login {
+    grid-column: 1;
+  }
+
+  .disc-sidebar {
+    flex-direction: row;
+    flex-wrap: wrap;
+    max-height: none;
+    overflow-y: visible;
+  }
+
+  .disc-group-label {
+    width: 100%;
+  }
+
+  .disc-item {
+    width: auto;
+    flex: 0 1 auto;
+  }
+}
+
+@media (max-width: 640px) {
+  /* Keep the header uncrowded on phones: wordmark + menu toggle +
+     status + theme fit; the GitHub Org button is dropped from the
+     header bar (it lives in the floating menu's footer instead). */
+  .header-actions .btn-primary {
+    display: none;
+  }
+
+  .nav-menu {
+    right: max(16px, env(safe-area-inset-right));
+  }
+
+  .container {
+    padding-left: max(16px, env(safe-area-inset-left));
+    padding-right: max(16px, env(safe-area-inset-right));
+  }
+
+  .hero {
+    padding: 28px 0 18px;
+  }
+
+  .hero-card {
+    padding: 24px 18px;
+  }
+
+  .kpi-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .repo-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .spotlight-card {
+    padding: 18px;
+  }
+
+  .release-card,
+  .repo-card,
+  .feature-card {
+    padding: 16px;
+  }
+
+  .community-card {
+    padding: 14px;
+  }
+
+  .kpi-value {
+    font-size: 1.15rem;
+  }
+
+  .ci-table th,
+  .ci-table td {
+    padding: 8px 10px;
+    font-size: 0.8rem;
+  }
+
+  .disc-comment.is-reply {
+    margin-left: 14px;
+  }
+
+  .modal-dialog {
+    border-radius: var(--radius-md);
+    max-height: 92vh;
+  }
+
+  .modal-header,
+  .modal-body {
+    padding: 14px 16px;
+  }
+
+  .footer-inner {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+
+  .section {
+    padding: 24px 0;
+  }
+}
+
+@media (max-width: 480px) {
+  .nav-menu {
+    left: max(12px, env(safe-area-inset-left));
+    right: max(12px, env(safe-area-inset-right));
+    width: auto;
+  }
+
+  .kpi-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .hero h1 {
+    font-size: 1.65rem;
+  }
+
+  .repo-icon {
+    width: 44px;
+    height: 44px;
+  }
+
+  .section-title {
+    font-size: 1.25rem;
+  }
+}
+
+/* Narrower layouts: no stacked top links and no squeezed column —
+   the content takes the full width and the sidebar is reached via
+   a left-edge tab button (riding the viewport edge, vertically
+   centered) that opens it as a slide-in drawer
+   (features/docs-nav.js toggles body.docs-nav-open). */
+@media (max-width: 980px) {
+  .docs-layout {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 16px;
+  }
+
+  .docs-sidebar-toggle {
+    display: flex;
+    position: fixed;
+    left: 0;
+    top: 50%;
+    transform: translateY(-50%);
+    z-index: 65;
+    width: 34px;
+    height: 68px;
+    border: 1px solid var(--accent-solid);
+    border-left: none;
+    border-radius: 0 12px 12px 0;
+    background: var(--accent-solid);
+    color: #ffffff;
+    box-shadow: 4px 0 18px rgba(2, 6, 17, 0.45);
+    font-size: 1.15rem;
+    line-height: 1;
+  }
+
+  .docs-sidebar {
+    position: fixed;
+    top: 0;
+    left: 0;
+    z-index: 80;
+    width: min(300px, 85vw);
+    height: 100vh;
+    max-height: none;
+    padding: 20px 16px 28px;
+    background: var(--bg-surface);
+    border-right: 1px solid var(--border-subtle);
+    box-shadow: 0 0 48px rgba(2, 6, 17, 0.55);
+    transform: translateX(-105%);
+    transition: transform 0.25s ease;
+  }
+
+  body.docs-nav-open .docs-sidebar {
+    transform: translateX(0);
+  }
+
+  .docs-sidebar-backdrop {
+    display: block;
+    position: fixed;
+    inset: 0;
+    z-index: 70;
+    background: rgba(2, 6, 17, 0.55);
+    opacity: 0;
+    visibility: hidden;
+    transition: opacity 0.25s ease, visibility 0.25s ease;
+  }
+
+  body.docs-nav-open .docs-sidebar-backdrop {
+    opacity: 1;
+    visibility: visible;
+  }
+
+  body.docs-nav-open {
+    overflow: hidden;
+  }
+
+  .docs-nav-link {
+    padding: 10px 12px;
+  }
+}
+
+/* Touch targets: denser controls get comfortable heights on touch. */
+@media (pointer: coarse) {
+  .btn-icon {
+    width: 40px;
+    height: 40px;
+  }
+
+  .btn-sm {
+    min-height: 40px;
+  }
+
+  .nav-menu a {
+    min-height: 44px;
+  }
+
+  .disc-item {
+    min-height: 40px;
+    align-items: center;
+  }
+}

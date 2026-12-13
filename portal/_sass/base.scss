@@ -1,0 +1,74 @@
+/* ==========================================================================
+   HELIX Origin Portal — Base Reset & Layout Primitives
+   ========================================================================== */
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  scroll-behavior: smooth;
+  color-scheme: dark light;
+  /* Clip horizontal overflow on the root element too (not just
+     body): content wider than the viewport expands the layout
+     viewport on mobile, and some engines keep that wide layout
+     after rotating back to portrait, leaving cards oversized. */
+  overflow-x: hidden;
+  overflow-x: clip;
+}
+
+body {
+  margin: 0;
+  min-height: 100vh;
+  /* Guardrail: decorative layers must never create a horizontal
+     scrollbar on small screens (page scrolls vertically only).
+     `clip` (not `hidden`) so position:sticky header keeps working:
+     overflow:hidden on an ancestor creates a scroll container that
+     breaks sticky in some engines. */
+  overflow-x: hidden;
+  overflow-x: clip;
+  font-family: var(--font-sans);
+  font-size: 15px;
+  line-height: 1.6;
+  color: var(--text-primary);
+  background-color: var(--bg-page);
+  background-image:
+    radial-gradient(circle at 12% 0%, var(--accent-soft), transparent 38%),
+    radial-gradient(circle at 88% 8%, var(--accent-alt-soft), transparent 36%);
+  background-attachment: fixed;
+  -webkit-font-smoothing: antialiased;
+}
+
+img,
+svg,
+video,
+iframe {
+  max-width: 100%;
+}
+
+img {
+  display: block;
+}
+
+a {
+  color: inherit;
+  text-decoration: none;
+}
+
+button,
+input,
+select {
+  font: inherit;
+  color: inherit;
+}
+
+button {
+  cursor: pointer;
+}
+
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}

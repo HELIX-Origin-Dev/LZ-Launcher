@@ -1,0 +1,88 @@
+<header class="site-header">
+  <div class="container header-inner">
+    <a class="brand" href="{{BRAND_HREF}}" aria-label="{{BRAND_ARIA}}">
+      <img src="{{ROOT}}assets/img/logo.svg" alt="{{BRAND_LABEL}}" width="68" height="68" />
+      <span>{{BRAND_LABEL}}</span>
+    </a>
+
+    <div class="header-actions">
+      <button
+        id="nav-toggle"
+        class="btn btn-icon nav-toggle"
+        type="button"
+        aria-label="Open navigation menu"
+        aria-expanded="false"
+        aria-controls="nav-menu"
+        aria-haspopup="true"
+      >
+        <span class="nav-toggle-bars" aria-hidden="true">
+          <span></span>
+          <span></span>
+          <span></span>
+        </span>
+      </button>
+      <a
+        id="org-health-pill"
+        class="btn btn-icon status-icon-btn"
+        href="{{STATUS_HREF}}"
+        aria-label="System Status: Checking..."
+        title="System Status: Checking..."
+      >
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <polyline points="22 12 18 12 15 21 9 3 6 12 2 12"></polyline>
+        </svg>
+        <span class="status-dot" aria-hidden="true"></span>
+      </a>
+      <a
+        id="notifications-link"
+        class="btn btn-icon notifications-toggle"
+        href="{{NEWS_HREF}}"
+        aria-label="Notifications"
+        title="News & Announcements"
+      >
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M4 22h16a2 2 0 0 0 2-2V4a2 2 0 0 0-2-2H8a2 2 0 0 0-2 2v16a2 2 0 0 1-4 0V9"></path>
+          <path d="M18 14h-8"></path>
+          <path d="M15 18h-5"></path>
+          <path d="M10 6h8v4h-8V6Z"></path>
+        </svg>
+        <span id="notifications-badge" class="notifications-badge" hidden></span>
+      </a>
+      <button
+        id="theme-toggle"
+        class="btn btn-icon"
+        type="button"
+        aria-label="Toggle color theme"
+        title="Toggle Dark / Light Theme"
+      >
+        ☀
+      </button>
+      <a
+        id="github-org-link"
+        class="btn btn-sm btn-primary"
+        href="{{GITHUB_ORG_URL}}"
+        target="_blank"
+        rel="noopener noreferrer"
+      >
+        {{GITHUB_ORG_LABEL}}
+      </a>
+    </div>
+  </div>
+
+  <noscript>
+    <style>
+      /* Progressive enhancement: without JS the toggle cannot work,
+         so show the menu as a plain static block instead of nothing. */
+      #nav-toggle { display: none !important; }
+      #nav-menu { display: flex !important; position: static; width: auto; margin: 8px 16px 12px; }
+    </style>
+  </noscript>
+  <nav id="nav-menu" class="nav-menu" aria-label="Primary navigation" hidden>
+    {{NAV_MENU}}
+    <div class="nav-menu-footer">
+      <a href="{{STATUS_HREF}}">System Status</a>
+      <a href="{{GITHUB_ORG_URL}}" target="_blank" rel="noopener noreferrer">{{GITHUB_ORG_LABEL}}</a>
+    </div>
+  </nav>
+  {{HEADER_CUSTOM}}
+</header>

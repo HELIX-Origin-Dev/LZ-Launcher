@@ -1,0 +1,109 @@
+# LZ Launcher documentation — configuration for the Obsidian theme.
+# Docs-only site: content lives in _docs/ (converted from the former
+# mdBook docs/ folder); configuration is per site, here in _config.yml.
+# Consumed at build time by scripts/build-pages.mjs and at runtime by
+# assets/js/site-config.js (merged over assets/js/config.js defaults).
+
+title: "LZ Launcher Documentation"
+description: "Comprehensive user and developer documentation for LZ Launcher — cross-platform desktop storefront, multi-host download manager, and game library."
+logo: /assets/img/logo.svg
+color_scheme: dark
+
+aux_links:
+  GitHub Org: https://github.com/HELIX-Origin-Dev
+
+org:
+  login: HELIX-Origin-Dev
+  display_name: HELIX Origin
+
+portal:
+  domain: lz-launcher.helix-origin.club
+  hub_url: https://www.helix-origin.club
+  health_worker_url: https://health.helix-origin.club/health
+  health_dashboard_url: https://health.helix-origin.club/
+  wildcard_docs_base: helix-origin.club
+
+# Feature toggles (all default true): discussions, announcements,
+# repo_catalog (spotlight/projects/releases/KPIs), domain_health.
+# All off here: this is a docs-only site (no catalog/discussions/health
+# widgets — those live on the org hub).
+features:
+  discussions: false
+  announcements: false
+  repo_catalog: false
+  domain_health: false
+
+# Discussions host + giscus identity — the single place the host
+# repository is configured (runtime, generator, and announcer all
+# derive owner/repo from here). Features.discussions is off on this
+# docs-only site; values point at the HELIX hub host if ever enabled.
+discussions:
+  repo: HELIX-Origin-Dev/.github
+  repo_id: R_kgDOWCsWNg
+  category: General
+  category_id: DIC_kwDOWCsWNs4DMY99
+  # Optional overrides (defaults exist in assets/js/config.js):
+  # threads: [{key: announcements, category: Announcements, listAll: true, limit: 20}]
+  # topics: [{name: Help & Support, keywords: [help, question]}]
+  # seeded_threads: [{category: General, title: Instructions}]
+
+announcements:
+  category: Announcements
+  limit: 20
+
+site:
+  cache_ttl_ms: 300000
+
+# Repository catalog curation: every public org repo is discovered
+# automatically; entries here layer display name, featuring,
+# category, docs/icon/preview, platforms, and topics on top.
+catalog:
+  excluded_repos: [.github, lz-launcher]
+  excluded_health_hosts: []
+  repos:
+    # example-repo:
+    #   display_name: Example Repo
+    #   featured: true
+    #   category: Apps
+    #   fallback_description: What this project does.
+    #   docs_url: https://example-repo.example.com/
+    #   icon: /assets/img/repos/example-repo.png
+    #   preview_image: /assets/img/repos/example-repo-preview.png
+    #   platforms: [Windows, macOS, Linux]
+    #   topics: [helix-origin]
+
+# Shared top-bar (header) overrides for this site.
+header:
+  brand_label: "LZ Launcher"
+  # status_url / news_url default to portal.hub_url (the hub);
+  # brand_href / github_org_url / discussions_url can be overridden here too.
+
+footer:
+  content: HELIX Origin — lz-launcher.helix-origin.club
+
+search:
+  enabled: false
+
+heading_anchors: true
+
+# Collections: folders of Markdown items whose front matter feeds
+# build-time card listings and optional detail pages. Example:
+#
+# collections:
+#   guides:
+#     label: Guide
+#     index_label: Guides
+#     source: _guides
+#     output: true
+#     permalink: /guides/:slug/
+#     index: /guides/
+collections:
+  docs:
+    label: Documentation
+    index_label: Docs
+    book_title: "LZ Launcher Documentation"
+    layout: docs
+    source: _docs
+    output: true
+    permalink: /:slug/
+    index: /

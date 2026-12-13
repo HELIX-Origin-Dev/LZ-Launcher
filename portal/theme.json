@@ -1,0 +1,42 @@
+{
+  "name": "obsidian",
+  "version": "1.0.0",
+  "description": "Obsidian — a zero-build Markdown portal theme/engine for GitHub Pages (see THEME.md). Named for its style: deep navy glass surfaces, rose/sky accents, acrylic floating chrome. Installed with scripts/install-theme.mjs; not a Jekyll remote theme.",
+  "builder": "scripts/build-pages.mjs",
+  "themePaths": [
+    "scripts",
+    "_layouts",
+    "_includes",
+    "_sass",
+    "assets/js/app.js",
+    "assets/js/api.js",
+    "assets/js/render.js",
+    "assets/js/theme.js",
+    "assets/js/theme-init.js",
+    "assets/js/site-config.js",
+    "assets/js/features",
+    "assets/js/vendor",
+    "theme.json",
+    "THEME.md"
+  ],
+  "scaffoldPaths": [
+    { "from": "theme-scaffold/_config.yml", "to": "_config.yml" },
+    { "from": "theme-scaffold/_pages/index.md", "to": "_pages/index.md" },
+    { "from": "theme-scaffold/_data/nav.yml", "to": "_data/nav.yml" },
+    { "from": "assets/js/config.js", "to": "assets/js/config.js" },
+    { "from": "theme-scaffold/custom/_includes/head_custom.html", "to": "custom/_includes/head_custom.html" },
+    { "from": "theme-scaffold/custom/_sass/custom.scss", "to": "custom/_sass/custom.scss" },
+    { "from": "assets/img/logo.svg", "to": "assets/img/logo.svg" },
+    { "from": "assets/img/favicon.ico", "to": "assets/img/favicon.ico" }
+  ],
+  "contentPaths": [
+    "custom/",
+    "_config.yml",
+    "_pages",
+    "_data/nav.yml",
+    "assets/js/config.js",
+    "assets/img",
+    "CNAME",
+    "_guides (example collection in the HELIX site; your collections are declared in _config.yml)"
+  ]
+}

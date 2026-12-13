@@ -1,0 +1,53 @@
+/* Light theme design tokens.
+   Soft off-white scale: page is a muted blue-grey so the rose/sky
+   radial accent washes in base.scss blend visibly at the corners;
+   surfaces step down from pure white while keeping the same
+   page < elevated < surface-lightness layering as the dark theme. */
+[data-theme="light"] {
+  /* Soft off-white scale (was near-pure #f8fafc/#ffffff, which
+     glares): page is a muted blue-grey so the rose/sky radial
+     accent washes in base.css blend visibly at the corners, and
+     surfaces step down from pure white while keeping the same
+     page < elevated < surface-lightness layering as before. */
+  --bg-page: #e7e9ee;
+  --bg-surface: #f2f3f6;
+  --bg-elevated: #e3e6eb;
+  --bg-glass: rgba(233, 235, 240, 0.85);
+  --bg-acrylic: rgba(242, 243, 246, 0.94);
+  --bg-input: #eef0f3;
+
+  --text-primary: #0f172a;
+  --text-secondary: #475569;
+  --text-muted: #5a6a80;
+
+  --border-subtle: rgba(15, 23, 42, 0.12);
+  --border-strong: rgba(15, 23, 42, 0.22);
+
+  --accent: #e11d48;
+  --accent-hover: #be123c;
+  /* Solid surfaces behind white text (primary buttons): white on
+     these meets WCAG AA (4.7:1 / 6.3:1). */
+  --accent-solid: #e11d48;
+  --accent-solid-hover: #be123c;
+  --accent-soft: rgba(225, 29, 72, 0.1);
+  --accent-border: rgba(225, 29, 72, 0.28);
+
+  --accent-alt: #0369a1;
+  --accent-alt-soft: rgba(3, 105, 161, 0.1);
+
+  --ok: #16a34a;
+  --ok-soft: rgba(22, 163, 74, 0.12);
+  --ok-border: rgba(22, 163, 74, 0.3);
+
+  --warn: #d97706;
+  --warn-soft: rgba(217, 119, 6, 0.12);
+  --warn-border: rgba(217, 119, 6, 0.3);
+
+  --fail: #dc2626;
+  --fail-soft: rgba(220, 38, 38, 0.12);
+  --fail-border: rgba(220, 38, 38, 0.3);
+
+  --shadow-sm: 0 2px 6px rgba(15, 23, 42, 0.08);
+  --shadow-md: 0 10px 26px rgba(15, 23, 42, 0.12);
+  --shadow-lg: 0 20px 50px rgba(15, 23, 42, 0.18);
+}
