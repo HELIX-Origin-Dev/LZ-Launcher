@@ -21,7 +21,7 @@ node HELIX-Origin-Dev.github.io/portal/scripts/install-theme.mjs /path/to/my-sit
 
 cd /path/to/my-site/portal
 node scripts/build-pages.mjs _site
-python -m http.server 8137 --bind 127.0.0.1 --directory _site
+node scripts/serve-local.mjs   # http://localhost:8137/ (PORT=… to change)
 ```
 
 The installer reads `theme.json` (in this directory) and:
@@ -29,9 +29,10 @@ The installer reads `theme.json` (in this directory) and:
 - copies all **theme/engine** files into your `portal/` (always
   overwritten — re-running the installer is how you take theme updates);
 - scaffolds **starter content** only where you have none yet
-  (`_config.yml`, `_pages/index.md`, `_data/nav.yml`,
-  `assets/js/config.js`, logo/favicon) — existing content is never
-  touched unless you pass `--force`.
+  (`_config.yml`, `_pages/index.md`, `_pages/docs.md` entry-layout
+  example, `_data/nav.yml`, `assets/js/config.js`, example
+  `custom/` hook + stylesheet, logo/favicon) — existing content is
+  never touched unless you pass `--force`.
 
 Useful flags: `--dry-run` (print the plan, change nothing), `--force`
 (overwrite scaffold files too).
@@ -44,7 +45,7 @@ Useful flags: `--dry-run` (print the plan, change nothing), `--force`
 | `_pages/` | Your pages (Markdown + front matter) | Your content; delete the scaffold page when ready |
 | `_<collection>/` | Collection item folders you declare in `_config.yml` | Your items (the HELIX `_guides/` is example content) |
 | `_data/nav.yml` | Extra/anchor nav links | Your anchor links (pages add themselves via `nav_label`) |
-| `assets/js/config.js` | **Site data**: org login, `repoMeta`, giscus IDs, health URLs | Your org/repos/discussion config |
+| `assets/js/config.js` | Fallback runtime defaults only (real config lives in `_config.yml`) | Rarely edited — change `_config.yml` instead |
 | `assets/img/` | Branding + per-repo icons/previews | Your logo, favicon, images |
 | `CNAME` | Custom domain | Your domain, or delete for `*.github.io` |
 
@@ -109,9 +110,9 @@ the builder resolves theme files through it:
   - `custom/_layouts/<name>.html` — your own layouts (or replacement
     `default.html`)
   - `custom/_includes/header.html` / `footer.html` / `modal.html`
-  - `custom/_sass/tokens.css` (full replaced design-token file) or any
-    other `_sass/<module>.css`; custom-only CSS modules are copied to
-    `assets/css/` too (link them from `head_custom.html`)
+  - `custom/_sass/color-schemes/_dark.scss` (full replaced design-token
+    file) or any other `_sass/<module>.scss`; custom-only CSS modules
+    are copied to `assets/css/` too (link them from `head_custom.html`)
   - `custom/_sass/custom.scss` — the just-the-docs-style **additive**
     layer: appended **last** into the `obsidian.css` bundle
     (after every theme module), so your rules win at equal
@@ -128,9 +129,12 @@ the builder resolves theme files through it:
 Hooks may use the `{{ROOT}}` and `{{ASSET_VERSION}}` tokens. The
 installer scaffolds an example `custom/_includes/head_custom.html`;
 the HELIX site dogfoods the same mechanism. Prefer tokens
-(`_sass/tokens.css` values) for color/shape changes and hooks for
-meta/analytics; reach for shadow overrides of layouts/includes only
-when you need structural changes that survive theme updates.
+(`_sass/color-schemes/_dark.scss` / `_light.scss` values) for
+color/shape changes and hooks for meta/analytics; reach for shadow
+overrides of layouts/includes only when you need structural changes
+that survive theme updates. (Note: the shipped layouts hardcode the
+CSP meta, `og:image`, favicon paths, and font links — shadow a
+layout to change those.)
 
 ## Versioning
 

@@ -661,6 +661,7 @@ for (const [name, cfg] of Object.entries(collectionConfigs)) {
 const pageFiles = walkMarkdown('_pages');
 for (const file of pageFiles) {
   const { fm, body } = parseMarkdownFile(file, file);
+  if (fm.draft) continue; // draft: true pages are excluded from output (and nav/sidebar)
   const rel = path.relative(path.join(ROOT_DIR, '_pages'), path.join(ROOT_DIR, file)).split(path.sep).join('/');
   const permalink = fm.permalink || derivePermalink(rel);
   registerOutput(permalinkToOut(permalink), { fm, body, permalink, sourceLabel: file });
