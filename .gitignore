@@ -1,0 +1,74 @@
+# ════════════════════════════════════════════════════════════════════════════
+#  Git ignore rules
+#
+#  Grouped by purpose. Build output is ignored; build *resources* under
+#  build/ (icons, installer art, entitlements) stay tracked on purpose.
+# ════════════════════════════════════════════════════════════════════════════
+
+# ── Dependencies ──────────────────────────────────────────────────────────
+node_modules/
+
+# ── Build output ──────────────────────────────────────────────────────────
+# Renderer bundle, main/preload/shared compile output, and packaged artifacts.
+# NOTE: build/ itself is tracked — only build/release/ is generated.
+dist/
+dist-electron/
+build/release/
+release/
+*.tsbuildinfo
+
+# ── Caches ────────────────────────────────────────────────────────────────
+.npm-cache/
+_cacache/
+.vite/
+.vite-temp/
+_update-notifier-last-checked
+.eslintcache
+
+# ── Secrets & credentials ─────────────────────────────────────────────────
+# Never commit certificates, keys or environment files.
+cert/
+certs/
+*.pem
+*.key
+*.pfx
+*.p12
+.env
+*.env
+.env.*
+!.env.example
+
+# ── Logs ──────────────────────────────────────────────────────────────────
+*.log
+logs/
+
+# ── Tests & coverage ──────────────────────────────────────────────────────
+coverage/
+*.lcov
+.nyc_output/
+
+# ── Editors & tooling ─────────────────────────────────────────────────────
+.vscode/
+.idea/
+.opencode/
+*.swp
+*.swo
+
+# ── Agent artifacts ───────────────────────────────────────────────────────
+AGENTS.md
+HANDOFF.md
+CLAUDE.md
+.cursor/
+.continue/
+research/
+
+# ── OS artifacts ──────────────────────────────────────────────────────────
+.DS_Store
+._*
+Thumbs.db
+desktop.ini
+
+# ── Scratch / temporary ───────────────────────────────────────────────────
+*.tmp
+*.bak
+*.orig
