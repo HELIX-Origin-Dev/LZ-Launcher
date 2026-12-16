@@ -1,4 +1,4 @@
-import { useMemo, useState, type FormEvent } from 'react';
+import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import {
   Clock,
   Download,
@@ -6,17 +6,19 @@ import {
   FolderPlus,
   Gamepad2,
   HardDrive,
+  HardDriveDownload,
   Heart,
   LayoutGrid,
   List,
   Play,
   Plus,
+  RotateCcw,
   Save,
   Square,
   Trash2,
   X,
 } from 'lucide-react';
-import type { AppSettings, LibraryCollection, LibraryGame } from '../../shared/types';
+import type { AppSettings, LibraryCollection, LibraryGame, SaveBackupSnapshot } from '../../shared/types';
 import { formatBytes, formatPlaytime, formatShortDate, getPlatformLabel } from '../../shared/format';
 import { GameCover } from '../components/GameCover';
 import { Button } from '../components/ui/Button';
@@ -47,8 +49,8 @@ function errorMessage(err: unknown): string {
  * Installed library: collection pills (create/delete), text filter,
  * persisted grid/list, launch/stop, folder reveal, properties
  * (collections assignment, executable, custom save dir), import
- * local game, uninstall (list-only or with files), and update
- * checks. Save backups live in the deferred save-manager section.
+ * local game, uninstall (list-only or with files), update checks,
+ * and save-game backups (properties modal).
  */
 export function LibraryPage({
   library,
@@ -64,6 +66,11 @@ export function LibraryPage({
   const [updatingAll, setUpdatingAll] = useState(false);
   const [importOpen, setImportOpen] = useState(false);
   const [propsSlug, setPropsSlug] = useState<string | null>(null);
+  const [savePaths, setSavePaths] = useState<string[]>([]);
+  const [backups, setBackups] = useState<SaveBackupSnapshot[]>([]);
+  const [backupLabel, setBackupLabel] = useState('');
+  const [backupBusy, setBackupBusy] = useState(false);
+  const [restoreConfirmId, setRestoreConfirmId] = useState<string | null>(null);
   const [uninstallSlug, setUninstallSlug] = useState<string | null>(null);
   const [addingCol, setAddingCol] = useState(false);
   const [newColName, setNewColName] = useState('');
@@ -97,6 +104,68 @@ export function LibraryPage({
     () => (uninstallSlug ? library.find((g) => g.slug === uninstallSlug) || null : null),
     [library, uninstallSlug]
   );
+
+  const loadSaveData = async (slug: string) => {
+    try {
+      const [paths, bks] = await Promise.all([
+        window.desktop?.library.detectSavePaths(slug),
+        window.desktop?.library.listSaveBackups(slug),
+      ]);
+      setSavePaths(paths || []);
+      setBackups(bks || []);
+    } catch {
+      setSavePaths([]);
+      setBackups([]);
+    }
+  };
+
+  useEffect(() => {
+    setRestoreConfirmId(null);
+    if (propsSlug) void loadSaveData(propsSlug);
+  }, [propsSlug]);
+
+  const onBackupNow = async () => {
+    if (!propsGame) return;
+    setBackupBusy(true);
+    try {
+      const res = await window.desktop?.library.backupSaves(
+        propsGame.slug,
+        backupLabel.trim() || `Manual Backup (v${propsGame.installedVersion})`
+      );
+      if (res?.ok) {
+        setNotice(`Saved backup (${res.snapshot?.fileCount || 0} files).`);
+        setBackupLabel('');
+        await loadSaveData(propsGame.slug);
+      } else {
+        setNotice(res?.error || 'Backup failed.');
+      }
+    } catch (err: unknown) {
+      setNotice(errorMessage(err));
+    } finally {
+      setBackupBusy(false);
+    }
+  };
+
+  const onRestoreBackup = async (bk: SaveBackupSnapshot) => {
+    if (!propsGame) return;
+    setBackupBusy(true);
+    try {
+      const res = await window.desktop?.library.restoreSaveBackup(propsGame.slug, bk.id);
+      setNotice(res?.ok ? 'Save snapshot restored successfully.' : res?.error || 'Restore failed.');
+    } catch (err: unknown) {
+      setNotice(errorMessage(err));
+    } finally {
+      setBackupBusy(false);
+      setRestoreConfirmId(null);
+    }
+  };
+
+  const onDeleteBackup = async (backupId: string) => {
+    if (!propsGame) return;
+    await window.desktop?.library.deleteSaveBackup(propsGame.slug, backupId);
+    await loadSaveData(propsGame.slug);
+    setNotice('Backup snapshot deleted.');
+  };
 
   const totalDisk = useMemo(() => library.reduce((sum, g) => sum + (g.diskSizeBytes || 0), 0), [library]);
   // Bulk targets: flagged managed updates + every site-matched local
@@ -613,6 +682,70 @@ export function LibraryPage({
                 Browse
               </Button>
             </div>
+
+            <h4>Save-Game Backups</h4>
+            <div className={styles.pathRow}>
+              <code>{savePaths[0] || propsGame.customSaveDir || 'No save folder detected yet'}</code>
+              {savePaths[0] && (
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => void window.desktop?.window.openFolder(savePaths[0])}
+                  aria-label="Open save folder"
+                >
+                  <FolderOpen size={13} />
+                </Button>
+              )}
+            </div>
+            <div className={styles.pathRow}>
+              <input
+                value={backupLabel}
+                onChange={(e) => setBackupLabel(e.target.value)}
+                placeholder="Optional snapshot note (e.g. Before Episode 8)..."
+                aria-label="Backup label"
+              />
+              <Button variant="primary" size="sm" disabled={backupBusy} onClick={() => void onBackupNow()}>
+                <HardDriveDownload size={13} /> Backup Now
+              </Button>
+            </div>
+            {backups.length === 0 ? (
+              <p className={styles.modalHint}>
+                No save snapshots yet. Snapshots are also created automatically before in-place game updates.
+              </p>
+            ) : (
+              backups.map((bk) => (
+                <div key={bk.id} className={styles.pathRow}>
+                  <code>
+                    {bk.label} · v{bk.gameVersion} · {formatShortDate(bk.createdAt)} · {bk.fileCount} files (
+                    {formatBytes(bk.totalBytes)})
+                  </code>
+                  {restoreConfirmId === bk.id ? (
+                    <>
+                      <Button variant="danger" size="sm" disabled={backupBusy} onClick={() => void onRestoreBackup(bk)}>
+                        Confirm Restore
+                      </Button>
+                      <Button variant="ghost" size="sm" onClick={() => setRestoreConfirmId(null)}>
+                        Cancel
+                      </Button>
+                    </>
+                  ) : (
+                    <>
+                      <Button variant="secondary" size="sm" onClick={() => setRestoreConfirmId(bk.id)}>
+                        <RotateCcw size={12} /> Restore
+                      </Button>
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        onClick={() => void onDeleteBackup(bk.id)}
+                        aria-label={`Delete backup ${bk.label}`}
+                      >
+                        <Trash2 size={12} />
+                      </Button>
+                    </>
+                  )}
+                </div>
+              ))
+            )}
 
             <h4>Executable</h4>
             <div className={styles.pathRow}>

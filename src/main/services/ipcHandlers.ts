@@ -67,6 +67,13 @@ import {
 } from './downloadManager';
 import { getAllMirrorHealth } from './mirrorHealth';
 import {
+  backupGameSaves,
+  deleteSaveBackup,
+  detectGameSavePaths,
+  listSaveBackups,
+  restoreSaveBackup,
+} from './saveManager';
+import {
   createCollection,
   deleteCollection,
   getCollections,
@@ -458,6 +465,28 @@ export function registerIpcHandlers(deps: IpcHandlerDeps): void {
       }
     }
     return { ...check, queued, skipped };
+  });
+
+  ipcMain.handle(IpcChannel.library.detectSavePaths, async (_e, slug: string) => {
+    await waitForStoreReady();
+    const g = getLibraryGame(slug);
+    return g ? detectGameSavePaths(g) : [];
+  });
+  ipcMain.handle(IpcChannel.library.listSaveBackups, async (_e, slug: string) => {
+    await waitForStoreReady();
+    return listSaveBackups(slug);
+  });
+  ipcMain.handle(IpcChannel.library.backupSaves, async (_e, slug: string, label?: string) => {
+    await waitForStoreReady();
+    return backupGameSaves(slug, label);
+  });
+  ipcMain.handle(IpcChannel.library.restoreSaveBackup, async (_e, slug: string, backupId: string) => {
+    await waitForStoreReady();
+    return restoreSaveBackup(slug, backupId);
+  });
+  ipcMain.handle(IpcChannel.library.deleteSaveBackup, async (_e, slug: string, backupId: string) => {
+    await waitForStoreReady();
+    return deleteSaveBackup(slug, backupId);
   });
 
   // --- System, settings, privacy, vault, AdShield ---

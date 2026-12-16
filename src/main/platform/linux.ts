@@ -61,6 +61,8 @@ export class LinuxAdapter implements PlatformAdapter {
       settingsFile: path.join(configDir, 'settings.json'),
       libraryFile: path.join(configDir, 'library.json'),
       vaultFile: path.join(configDir, 'auth.vault.json'),
+      renpySavesRoot: path.join(os.homedir(), '.renpy'),
+      unitySavesRoot: path.join(os.homedir(), '.config', 'unity3d'),
     };
   }
 

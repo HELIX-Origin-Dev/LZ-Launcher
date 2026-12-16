@@ -57,6 +57,8 @@ export class MacAdapter implements PlatformAdapter {
       settingsFile: path.join(configDir, 'settings.json'),
       libraryFile: path.join(configDir, 'library.json'),
       vaultFile: path.join(configDir, 'auth.vault.json'),
+      renpySavesRoot: path.join(os.homedir(), 'Library', 'RenPy'),
+      unitySavesRoot: path.join(os.homedir(), 'Library', 'Application Support'),
     };
   }
 

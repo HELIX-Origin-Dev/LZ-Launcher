@@ -24,6 +24,10 @@ export interface AppDirectories {
   settingsFile: string;
   libraryFile: string;
   vaultFile: string;
+  /** Global Ren'Py save root (per-game subfolders live inside). */
+  renpySavesRoot: string;
+  /** Global Unity saves root (per-developer/title subfolders inside). */
+  unitySavesRoot: string;
 }
 
 /** BrowserWindow chrome for this OS (frame + title-bar style + who draws buttons). */

@@ -53,6 +53,8 @@ export class WindowsAdapter implements PlatformAdapter {
       settingsFile: path.join(configDir, 'settings.json'),
       libraryFile: path.join(configDir, 'library.json'),
       vaultFile: path.join(configDir, 'auth.vault.json'),
+      renpySavesRoot: path.join(process.env.APPDATA || path.join(os.homedir(), 'AppData', 'Roaming'), 'RenPy'),
+      unitySavesRoot: path.join(os.homedir(), 'AppData', 'LocalLow'),
     };
   }
 

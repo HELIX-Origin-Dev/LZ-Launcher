@@ -15,7 +15,7 @@
  * Isomorphic: no `electron`, no `node:*`, no DOM.
  *
  * Channel groups mirror the backup app's handler names where the service
- * exists in the rebuild. Deferred sections (save manager, mod installer,
+ * exists in the rebuild. Deferred sections (mod installer,
  * Android ADB, remote profile collections/comments/reviews/requests)
  * deliberately have NO channels yet — they land with their sections.
  */
@@ -45,6 +45,7 @@ import type {
   ProfileListItem,
   QuickSearchItem,
   RunningGameState,
+  SaveBackupSnapshot,
   TagItem,
 } from './types';
 import type { HostOS } from './platform';
@@ -124,6 +125,11 @@ export const IpcChannel = {
     uninstall: 'library:uninstall',
     importLocal: 'library:importLocal',
     updateAll: 'library:updateAll',
+    detectSavePaths: 'library:detectSavePaths',
+    listSaveBackups: 'library:listSaveBackups',
+    backupSaves: 'library:backupSaves',
+    restoreSaveBackup: 'library:restoreSaveBackup',
+    deleteSaveBackup: 'library:deleteSaveBackup',
   },
 
   system: {
@@ -281,6 +287,14 @@ export interface DesktopBridge {
       queued: number;
       skipped: number;
     }>;
+    detectSavePaths: (slug: string) => Promise<string[]>;
+    listSaveBackups: (slug: string) => Promise<SaveBackupSnapshot[]>;
+    backupSaves: (
+      slug: string,
+      label?: string
+    ) => Promise<{ ok: boolean; snapshot?: SaveBackupSnapshot; error?: string }>;
+    restoreSaveBackup: (slug: string, backupId: string) => Promise<{ ok: boolean; error?: string }>;
+    deleteSaveBackup: (slug: string, backupId: string) => Promise<void>;
     onUpdated: (cb: (games: LibraryGame[]) => void) => Unsubscribe;
     onCollections: (cb: (collections: LibraryCollection[]) => void) => Unsubscribe;
     onRunning: (cb: (running: RunningGameState[]) => void) => Unsubscribe;

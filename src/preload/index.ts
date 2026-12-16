@@ -86,6 +86,11 @@ const IpcChannel = {
     uninstall: 'library:uninstall',
     importLocal: 'library:importLocal',
     updateAll: 'library:updateAll',
+    detectSavePaths: 'library:detectSavePaths',
+    listSaveBackups: 'library:listSaveBackups',
+    backupSaves: 'library:backupSaves',
+    restoreSaveBackup: 'library:restoreSaveBackup',
+    deleteSaveBackup: 'library:deleteSaveBackup',
   },
   system: {
     getHostOS: 'system:getHostOS',
@@ -207,6 +212,13 @@ const bridge: DesktopBridge = {
     uninstall: (slug, deleteFiles) => ipcRenderer.invoke(IpcChannel.library.uninstall, slug, deleteFiles),
     importLocal: (payload) => ipcRenderer.invoke(IpcChannel.library.importLocal, payload),
     updateAll: () => ipcRenderer.invoke(IpcChannel.library.updateAll),
+    detectSavePaths: (slug) => ipcRenderer.invoke(IpcChannel.library.detectSavePaths, slug),
+    listSaveBackups: (slug) => ipcRenderer.invoke(IpcChannel.library.listSaveBackups, slug),
+    backupSaves: (slug, label) => ipcRenderer.invoke(IpcChannel.library.backupSaves, slug, label),
+    restoreSaveBackup: (slug, backupId) =>
+      ipcRenderer.invoke(IpcChannel.library.restoreSaveBackup, slug, backupId),
+    deleteSaveBackup: (slug, backupId) =>
+      ipcRenderer.invoke(IpcChannel.library.deleteSaveBackup, slug, backupId),
     onUpdated: (cb) => subscribe(IpcEvent.libraryUpdated, cb),
     onCollections: (cb) => subscribe(IpcEvent.libraryCollections, cb),
     onRunning: (cb) => subscribe(IpcEvent.libraryRunning, cb),
