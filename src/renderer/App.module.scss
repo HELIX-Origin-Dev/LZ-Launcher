@@ -103,10 +103,10 @@
 .dockButton {
   position: relative;
   display: flex;
-  flex-direction: column;
   align-items: center;
-  gap: 0.1rem;
-  padding: t.$space-2 t.$space-3;
+  justify-content: center;
+  width: 2.75rem;
+  height: 2.25rem;
   border-radius: t.$radius-full;
   color: t.$color-text-muted;
   transition: background t.$duration-fast, color t.$duration-fast;
@@ -120,12 +120,6 @@
 .dockActive {
   background: t.$color-accent-soft;
   color: t.$color-accent-text;
-}
-
-.dockLabel {
-  font-size: t.$font-size-xs;
-  font-weight: t.$font-weight-medium;
-  white-space: nowrap;
 }
 
 .dockBadge {

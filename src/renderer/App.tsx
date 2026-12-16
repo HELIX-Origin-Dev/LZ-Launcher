@@ -369,13 +369,12 @@ export default function App() {
         </main>
       </div>
 
-      {/* Bottom navigation, NH-style floating pill dock (icon + label):
-          LZ is a wide-window consumer storefront whose destinations
-          carry live counts (downloads/updates) and whose pages end in
-          pagination/footers — labels aid first-run discoverability,
-          and the centered pill leaves the wide window edges as
-          intentional background instead of an empty full-width bar
-          (the r34v pattern). In-flow, so content never hides under it. */}
+      {/* Bottom navigation, NH-style floating pill dock with icon-only
+          buttons: names live in tooltips/aria-labels (visible labels
+          clutter the dock). The centered pill leaves wide-window
+          edges as intentional background instead of an empty
+          full-width bar (the r34v pattern). In-flow, so content
+          never hides under it. Counts ride as icon badges. */}
       <nav className={styles.dock} aria-label="Primary">
         {NAV_ITEMS.map((item) => {
           const Icon = item.icon;
@@ -397,7 +396,6 @@ export default function App() {
               aria-current={active ? 'page' : undefined}
             >
               <Icon size={20} aria-hidden />
-              <span className={styles.dockLabel}>{item.label}</span>
               {badge !== null && <span className={styles.dockBadge}>{badge}</span>}
             </button>
           );
