@@ -19,6 +19,7 @@ import type { LewdZoneAuthState, LewdZoneUserProfile } from '../../shared/types'
 import { LEWDZONE_BASE_URL } from '../../shared/lewdzoneParser';
 import { DESKTOP_CHROME_USER_AGENT } from './httpUtils';
 import { hardenSessionPermissions } from './security';
+import { attachAdBlockerToSession } from './adblocker';
 import { getAppDirectories } from './appDirectories';
 
 export const LZ_PARTITION = 'persist:lz';
@@ -114,6 +115,7 @@ export function getAuthSession(): Session {
     sessionInitialized = true;
     sess.setUserAgent(userAgent(), 'en-US,en;q=0.9');
     hardenSessionPermissions(sess);
+    attachAdBlockerToSession(sess);
   }
   return sess;
 }
