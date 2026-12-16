@@ -678,6 +678,19 @@ async function main() {
     // '**/*.node' does not match backslash Windows paths. Note:
     // createPackage() silently drops options — must use WithOptions.)
     await asar.createPackageWithOptions(stagingApp, asarPath, { unpack: '*.node' });
+    // 7zip-bin ships the extractor binary (7za.exe / 7za) that must be
+    // EXECUTABLE on disk — an asar-resident path cannot be spawned.
+    // The extractor resolves `app.asar` → `app.asar.unpacked` (see
+    // src/main/services/extractor.ts), so mirror the staged package
+    // into the unpacked tree explicitly (glob semantics over Windows
+    // paths are unreliable; this mirrors the icons copy below).
+    const staged7zipBin = path.join(stagingApp, 'node_modules', '7zip-bin');
+    if (exists(staged7zipBin)) {
+      const unpacked7zipBin = path.join(resourcesDir, 'app.asar.unpacked', 'node_modules', '7zip-bin');
+      fs.mkdirSync(path.dirname(unpacked7zipBin), { recursive: true });
+      fs.cpSync(staged7zipBin, unpacked7zipBin, { recursive: true });
+      log.step(SCOPE, 'unpacked 7zip-bin extractor binaries -> app.asar.unpacked/');
+    }
     if (exists('build/icons')) {
       const unpackedIcons = path.join(resourcesDir, 'app.asar.unpacked', 'build', 'icons');
       fs.mkdirSync(path.dirname(unpackedIcons), { recursive: true });
