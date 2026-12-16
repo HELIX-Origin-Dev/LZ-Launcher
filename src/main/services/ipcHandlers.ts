@@ -1,0 +1,427 @@
+/**
+ * IPC handler registration: every `window.desktop.*` bridge method
+ * lands here. Channel names come from the `IpcChannel` registry in
+ * `src/shared/ipc.ts`; handler bodies are thin adapters over the
+ * Phase 2 services.
+ *
+ * Deferred sections have no handlers yet (save manager, mod
+ * installer, Android ADB, remote profile collections) — their
+ * channels do not exist in the registry either.
+ */
+import { app, BrowserWindow, dialog, ipcMain, shell } from 'electron';
+import fsp from 'node:fs/promises';
+import type {
+  AppInfo,
+  AppSettings,
+  CatalogQuery,
+  GameDetail,
+  MirrorLink,
+  MirrorPlatform,
+} from '../../shared/types';
+import { IpcChannel, type ImportLocalPayload } from '../../shared/ipc';
+import { slugifyTitle } from '../../shared/format';
+import { detectHostOS, getExecutablePickerFilters, hostOSToMirrorPlatform } from '../../shared/platform';
+import { getPlatform } from '../platform';
+import {
+  clearStoreCache,
+  getAzGames,
+  getBlogPosts,
+  getCatalog,
+  getCommunityLists,
+  getDevelopers,
+  getDynamicCatalogTags,
+  getGameComments,
+  getGameDetail,
+  getGameStats,
+  getHomeData,
+  getLeaderboard,
+  getListGames,
+  getStoreCacheStats,
+  getVersionNotes,
+  hydrateStoreCache,
+  searchQuick,
+} from './lewdzoneClient';
+import {
+  getAuthState,
+  loginWithCredentials,
+  logoutLewdZone,
+  refreshAuthState,
+} from './authService';
+import {
+  cancelDownloadTask,
+  clearFinishedDownloadTasks,
+  initDownloadManager,
+  listDownloadTasks,
+  pauseDownloadTask,
+  pumpDownloadQueue,
+  removeDownloadTask,
+  reorderDownloadTask,
+  resumeDownloadTask,
+  startMirrorInstall,
+  startSmartInstall,
+  startSplitGroupInstall,
+} from './downloadManager';
+import { getAllMirrorHealth } from './mirrorHealth';
+import {
+  createCollection,
+  deleteCollection,
+  getCollections,
+  getLibraryGame,
+  getLibraryGames,
+  getSettings,
+  hasPrivacyPin,
+  patchLibraryGame,
+  removeLibraryGame,
+  setPrivacyPin,
+  clearPrivacyPin,
+  updateSettings,
+  upsertLibraryGame,
+  verifyPrivacyPin,
+  waitForStoreReady,
+} from './store';
+import {
+  getRunningGames,
+  launchLibraryGame,
+  openAdBlockedWebGame,
+  stopRunningGame,
+} from './gameLauncher';
+import { computeDirectorySize } from './extractor';
+import type { SevenZipService } from './sevenZipService';
+import {
+  clearVaultCredential,
+  getHostVaultSummary,
+  setVaultCredential,
+  type VaultCredentialKey,
+} from './credentialsVault';
+import { getAdBlockStats, resetAdBlockStats, setAdBlockEnabled } from './adblocker';
+import { isSafeExternalHttpUrl } from './security';
+
+export interface IpcHandlerDeps {
+  getMainWindow: () => BrowserWindow | null;
+  triggerBossKey: () => void;
+  getSevenZipService: () => SevenZipService;
+}
+
+const VAULT_KEYS: VaultCredentialKey[] = [
+  'pixeldrainApiKey',
+  'gofileToken',
+  'fileknotCookie',
+  'transfazeCookie',
+];
+
+function asVaultKey(value: unknown): VaultCredentialKey {
+  if (typeof value === 'string' && (VAULT_KEYS as string[]).includes(value)) {
+    return value as VaultCredentialKey;
+  }
+  throw new Error('Unknown vault credential key.');
+}
+
+export function registerIpcHandlers(deps: IpcHandlerDeps): void {
+  const currentWindow = (event: Electron.IpcMainInvokeEvent): BrowserWindow | null =>
+    BrowserWindow.fromWebContents(event.sender) ?? deps.getMainWindow();
+
+  // --- App & window chrome ---
+  ipcMain.handle(IpcChannel.app.info, (): AppInfo => ({
+    name: app.getName(),
+    version: app.getVersion(),
+    electron: process.versions.electron ?? '',
+    chrome: process.versions.chrome ?? '',
+    node: process.versions.node ?? '',
+    platform: process.platform,
+    windowControls: getPlatform().windowChrome().controls,
+    isPackaged: app.isPackaged,
+  }));
+  ipcMain.handle(IpcChannel.app.openExternal, async (_event, url: unknown): Promise<boolean> => {
+    if (typeof url !== 'string' || !isSafeExternalHttpUrl(url)) return false;
+    await shell.openExternal(url);
+    return true;
+  });
+  ipcMain.handle(IpcChannel.app.quit, () => {
+    app.quit();
+  });
+  ipcMain.handle(IpcChannel.window.minimize, (event) => {
+    currentWindow(event)?.minimize();
+  });
+  ipcMain.handle(IpcChannel.window.maximize, (event) => {
+    const win = currentWindow(event);
+    if (!win) return;
+    if (win.isMaximized()) win.unmaximize();
+    else win.maximize();
+  });
+  ipcMain.handle(IpcChannel.window.close, (event) => {
+    currentWindow(event)?.close();
+  });
+  ipcMain.handle(IpcChannel.window.isMaximized, (event) => currentWindow(event)?.isMaximized() ?? false);
+  ipcMain.handle(IpcChannel.window.openWebGame, (_e, title: string, url: string) => {
+    if (isSafeExternalHttpUrl(url)) openAdBlockedWebGame(title, url);
+  });
+  ipcMain.handle(IpcChannel.window.openFolder, async (_e, folderPath: string) => {
+    if (!folderPath) return;
+    try {
+      if ((await fsp.stat(folderPath)).isDirectory()) {
+        await shell.openPath(folderPath);
+      }
+    } catch {
+      // ignore invalid or non-directory paths
+    }
+  });
+  ipcMain.handle(IpcChannel.window.pickDirectory, async (event) => {
+    const win = currentWindow(event);
+    if (!win) return null;
+    const res = await dialog.showOpenDialog(win, { properties: ['openDirectory'] });
+    return res.canceled || !res.filePaths[0] ? null : res.filePaths[0];
+  });
+  ipcMain.handle(IpcChannel.window.pickExecutable, async (event, defaultDir?: string) => {
+    const win = currentWindow(event);
+    if (!win) return null;
+    const hostOS = detectHostOS(process.platform);
+    const props: Array<'openFile' | 'openDirectory'> =
+      hostOS === 'darwin' ? ['openFile', 'openDirectory'] : ['openFile'];
+    let resolvedDefault: string | undefined;
+    if (defaultDir) {
+      try {
+        await fsp.access(defaultDir);
+        resolvedDefault = defaultDir;
+      } catch {
+        resolvedDefault = undefined;
+      }
+    }
+    const res = await dialog.showOpenDialog(win, {
+      defaultPath: resolvedDefault,
+      properties: props,
+      filters: getExecutablePickerFilters(hostOS),
+    });
+    return res.canceled || !res.filePaths[0] ? null : res.filePaths[0];
+  });
+
+  // --- Storefront ---
+  ipcMain.handle(IpcChannel.store.getHome, (_e, forceRefresh?: boolean) => getHomeData(Boolean(forceRefresh)));
+  ipcMain.handle(IpcChannel.store.getCatalog, (_e, query: CatalogQuery) => getCatalog(query || ({} as CatalogQuery)));
+  ipcMain.handle(IpcChannel.store.getGameDetail, (_e, slug: string, forceRefresh?: boolean, version?: string) =>
+    getGameDetail(slug, Boolean(forceRefresh), version)
+  );
+  ipcMain.handle(IpcChannel.store.getTags, (_e, forceRefresh?: boolean) =>
+    getDynamicCatalogTags(Boolean(forceRefresh))
+  );
+  ipcMain.handle(IpcChannel.store.searchQuick, (_e, q: string) => searchQuick(q || ''));
+  ipcMain.handle(IpcChannel.store.getVersionNotes, (_e, slug: string, versionId: number) =>
+    getVersionNotes(slug, versionId)
+  );
+  ipcMain.handle(IpcChannel.store.getGameStats, (_e, slug: string) => getGameStats(slug));
+  ipcMain.handle(IpcChannel.store.getGameComments, (_e, gameId: number) => getGameComments(gameId));
+  ipcMain.handle(IpcChannel.store.getDevelopers, (_e, forceRefresh?: boolean) =>
+    getDevelopers(Boolean(forceRefresh))
+  );
+  ipcMain.handle(IpcChannel.store.getBlogPosts, (_e, forceRefresh?: boolean) =>
+    getBlogPosts(Boolean(forceRefresh))
+  );
+  ipcMain.handle(IpcChannel.store.getAzGames, (_e, forceRefresh?: boolean) =>
+    getAzGames(Boolean(forceRefresh))
+  );
+  ipcMain.handle(IpcChannel.store.getLeaderboard, (_e, forceRefresh?: boolean) =>
+    getLeaderboard(Boolean(forceRefresh))
+  );
+  ipcMain.handle(IpcChannel.store.getCommunityLists, (_e, forceRefresh?: boolean) =>
+    getCommunityLists(Boolean(forceRefresh))
+  );
+  ipcMain.handle(IpcChannel.store.getListGames, (_e, listRef?: string) => getListGames(String(listRef || '')));
+  ipcMain.handle(IpcChannel.store.clearCache, () => clearStoreCache());
+  ipcMain.handle(IpcChannel.store.getCacheStats, async () => {
+    await hydrateStoreCache().catch(() => undefined);
+    return getStoreCacheStats();
+  });
+
+  // --- Managed 7-Zip tool ---
+  ipcMain.handle(IpcChannel.sevenzip.getStatus, () => deps.getSevenZipService().getStatus());
+  ipcMain.handle(IpcChannel.sevenzip.download, () => deps.getSevenZipService().downloadManaged());
+
+  // --- LewdZone auth (password sign-in only) ---
+  ipcMain.handle(IpcChannel.auth.getState, () => getAuthState());
+  ipcMain.handle(IpcChannel.auth.refresh, () => refreshAuthState());
+  ipcMain.handle(IpcChannel.auth.loginWithCredentials, (_e, usernameOrEmail: string, password: string) =>
+    loginWithCredentials(usernameOrEmail, password)
+  );
+  ipcMain.handle(IpcChannel.auth.logout, () => logoutLewdZone());
+
+  // --- Downloads ---
+  ipcMain.handle(IpcChannel.downloads.list, async () => {
+    await waitForStoreReady();
+    await initDownloadManager();
+    return listDownloadTasks();
+  });
+  ipcMain.handle(
+    IpcChannel.downloads.smartInstall,
+    (_e, game: GameDetail, platform?: MirrorPlatform, variant?: string) =>
+      startSmartInstall(game, platform || hostOSToMirrorPlatform(detectHostOS(process.platform)), variant)
+  );
+  ipcMain.handle(IpcChannel.downloads.installMirror, (_e, game: GameDetail, mirror: MirrorLink) =>
+    startMirrorInstall(game, mirror)
+  );
+  ipcMain.handle(IpcChannel.downloads.installSplitGroup, (_e, game: GameDetail, mirrors: MirrorLink[]) =>
+    startSplitGroupInstall(game, mirrors)
+  );
+  ipcMain.handle(IpcChannel.downloads.pause, (_e, taskId: string) => pauseDownloadTask(taskId));
+  ipcMain.handle(IpcChannel.downloads.resume, (_e, taskId: string) => resumeDownloadTask(taskId));
+  ipcMain.handle(IpcChannel.downloads.reorder, (_e, taskId: string, direction: 'up' | 'down') =>
+    reorderDownloadTask(taskId, direction)
+  );
+  ipcMain.handle(IpcChannel.downloads.cancel, (_e, taskId: string) => cancelDownloadTask(taskId));
+  ipcMain.handle(IpcChannel.downloads.remove, (_e, taskId: string) => removeDownloadTask(taskId));
+  ipcMain.handle(IpcChannel.downloads.clearCompleted, () => clearFinishedDownloadTasks());
+  ipcMain.handle(IpcChannel.downloads.getMirrorHealth, () => getAllMirrorHealth());
+
+  // --- Library & launcher ---
+  ipcMain.handle(IpcChannel.library.list, async () => {
+    await waitForStoreReady();
+    return getLibraryGames();
+  });
+  ipcMain.handle(IpcChannel.library.getRunning, () => getRunningGames());
+  ipcMain.handle(IpcChannel.library.launch, async (_e, slug: string) => {
+    await waitForStoreReady();
+    return launchLibraryGame(slug);
+  });
+  ipcMain.handle(IpcChannel.library.stop, (_e, slug: string) => stopRunningGame(slug));
+  ipcMain.handle(IpcChannel.library.toggleFavorite, async (_e, slug: string) => {
+    await waitForStoreReady();
+    const existing = getLibraryGame(slug);
+    if (!existing) return null;
+    return patchLibraryGame(slug, { favorite: !existing.favorite });
+  });
+  ipcMain.handle(IpcChannel.library.setExecutable, (_e, slug: string, exePath: string) => {
+    const lower = exePath.toLowerCase();
+    const type = /\.html?$/.test(lower)
+      ? 'html'
+      : lower.endsWith('.apk')
+        ? 'apk'
+        : lower.endsWith('.dmg')
+          ? 'dmg'
+          : 'native';
+    return patchLibraryGame(slug, { executablePath: exePath, executableType: type });
+  });
+  ipcMain.handle(IpcChannel.library.setCustomSaveDir, (_e, slug: string, saveDir: string) =>
+    patchLibraryGame(slug, { customSaveDir: saveDir || undefined })
+  );
+  ipcMain.handle(IpcChannel.library.setGameCollections, (_e, slug: string, collectionIds: string[]) =>
+    patchLibraryGame(slug, { collections: collectionIds })
+  );
+  ipcMain.handle(IpcChannel.library.listCollections, async () => {
+    await waitForStoreReady();
+    return getCollections();
+  });
+  ipcMain.handle(IpcChannel.library.createCollection, async (_e, name: string, color?: string) => {
+    await waitForStoreReady();
+    return createCollection(name, color);
+  });
+  ipcMain.handle(IpcChannel.library.deleteCollection, async (_e, id: string) => {
+    await waitForStoreReady();
+    return deleteCollection(id);
+  });
+  ipcMain.handle(IpcChannel.library.uninstall, async (_e, slug: string, deleteFiles: boolean) => {
+    await waitForStoreReady();
+    const existing = getLibraryGame(slug);
+    stopRunningGame(slug);
+    if (deleteFiles && existing?.installDir) {
+      await fsp.rm(existing.installDir, { recursive: true, force: true });
+    }
+    removeLibraryGame(slug);
+  });
+  ipcMain.handle(IpcChannel.library.importLocal, async (_e, payload: ImportLocalPayload) => {
+    await waitForStoreReady();
+    const slug = slugifyTitle(payload.title);
+    let diskSizeBytes: number;
+    try {
+      await fsp.access(payload.installDir);
+      diskSizeBytes = await computeDirectorySize(payload.installDir);
+    } catch {
+      diskSizeBytes = 0;
+    }
+    return upsertLibraryGame({
+      slug,
+      title: payload.title,
+      developer: payload.developer || 'Local Import',
+      engine: payload.engine || 'Other',
+      coverUrl: '',
+      installedVersion: payload.version || 'Local',
+      installDir: payload.installDir,
+      executablePath: payload.executablePath,
+      executableType: /\.html?$/.test(payload.executablePath) ? 'html' : 'native',
+      diskSizeBytes,
+      installedAt: Date.now(),
+      playtimeSeconds: 0,
+      favorite: false,
+      tags: ['Imported'],
+    });
+  });
+  ipcMain.handle(IpcChannel.library.checkUpdates, async () => {
+    await waitForStoreReady();
+    const games = getLibraryGames();
+    let checked = 0;
+    let updatesFound = 0;
+    for (const g of games) {
+      if (!g.postId && g.developer === 'Local Import') continue;
+      try {
+        const fresh = await getGameDetail(g.slug, true);
+        checked++;
+        const latest = (fresh.version || '').trim();
+        const installed = (g.installedVersion || '').trim();
+        const hasUpdate = Boolean(latest && installed && latest.toLowerCase() !== installed.toLowerCase());
+        if (hasUpdate) updatesFound++;
+        patchLibraryGame(g.slug, {
+          latestKnownVersion: latest || g.latestKnownVersion,
+          hasUpdate,
+        });
+      } catch {
+        // skip unreachable titles
+      }
+    }
+    return { checked, updatesFound };
+  });
+
+  // --- System, settings, privacy, vault, AdShield ---
+  ipcMain.handle(IpcChannel.system.getHostOS, () => detectHostOS(process.platform));
+
+  ipcMain.handle(IpcChannel.settings.get, async () => {
+    await waitForStoreReady();
+    return getSettings();
+  });
+  ipcMain.handle(IpcChannel.settings.update, async (_e, patch: Partial<AppSettings>) => {
+    await waitForStoreReady();
+    const updated = updateSettings(patch);
+    if (typeof patch.adBlockEnabled === 'boolean') {
+      setAdBlockEnabled(patch.adBlockEnabled);
+    }
+    if (typeof patch.maxConcurrentDownloads === 'number') {
+      pumpDownloadQueue();
+    }
+    return updated;
+  });
+
+  ipcMain.handle(IpcChannel.privacy.hasPin, async () => {
+    await waitForStoreReady();
+    return hasPrivacyPin();
+  });
+  ipcMain.handle(IpcChannel.privacy.setPin, async (_e, pin: string) => {
+    await waitForStoreReady();
+    return setPrivacyPin(pin);
+  });
+  ipcMain.handle(IpcChannel.privacy.verifyPin, async (_e, pin: string) => {
+    await waitForStoreReady();
+    return verifyPrivacyPin(pin);
+  });
+  ipcMain.handle(IpcChannel.privacy.clearPin, async () => {
+    await waitForStoreReady();
+    return clearPrivacyPin();
+  });
+  ipcMain.handle(IpcChannel.privacy.triggerBossKey, () => deps.triggerBossKey());
+
+  ipcMain.handle(IpcChannel.vault.getSummary, () => getHostVaultSummary());
+  ipcMain.handle(IpcChannel.vault.setCredential, (_e, key: unknown, value: string) =>
+    setVaultCredential(asVaultKey(key), value)
+  );
+  ipcMain.handle(IpcChannel.vault.clearCredential, (_e, key: unknown) =>
+    clearVaultCredential(asVaultKey(key))
+  );
+
+  ipcMain.handle(IpcChannel.adblock.getStats, () => getAdBlockStats());
+  ipcMain.handle(IpcChannel.adblock.resetStats, () => resetAdBlockStats());
+}

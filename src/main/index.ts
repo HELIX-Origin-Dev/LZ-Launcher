@@ -8,13 +8,42 @@
  * Composition root: services are constructed in `whenReady` and injected
  * through narrow interfaces as they land (Phase 2).
  */
-import { app, BrowserWindow, ipcMain, Menu, screen, shell } from 'electron';
+import { app, BrowserWindow, globalShortcut, Menu, nativeImage, screen, session, shell, Tray } from 'electron';
 import fs from 'node:fs';
 import { mkdir } from 'node:fs/promises';
 import path from 'node:path';
 import { getPlatform } from './platform';
-import { IpcChannel } from '../shared/ipc';
-import type { AppInfo } from '../shared/types';
+import { IpcEvent } from '../shared/ipc';
+import { registerIpcHandlers } from './services/ipcHandlers';
+import {
+  flushStore,
+  getSettings,
+  hasPrivacyPin,
+  initStore,
+  onCollectionsChanged,
+  onLibraryChanged,
+  updateSettings,
+  waitForStoreReady,
+} from './services/store';
+import {
+  flushDownloadQueue,
+  initDownloadManager,
+  listDownloadTasks,
+  onDownloadsChanged,
+  setDownloadParentWindow,
+} from './services/downloadManager';
+import { flushCredentialsVault, initCredentialsVault } from './services/credentialsVault';
+import { clearStoreCache, hydrateStoreCache } from './services/lewdzoneClient';
+import {
+  onAuthStateChanged,
+  refreshAuthState,
+  setAuthServiceContext,
+  userAgent,
+} from './services/authService';
+import { attachAdBlockerToSession, initAdBlocker, onAdBlockStats } from './services/adblocker';
+import { onRunningGamesChanged } from './services/gameLauncher';
+import { hardenSessionPermissions } from './services/security';
+import { SevenZipService } from './services/sevenZipService';
 
 /**
  * Compiled layout, relative to `dist-electron/main/`:
@@ -57,6 +86,109 @@ app.setPath('userData', appDirs.dataDir);
 // default application menu entirely (startup cost, Electron perf docs).
 Menu.setApplicationMenu(null);
 
+let mainWindow: BrowserWindow | null = null;
+let appTray: Tray | null = null;
+let isQuitting = false;
+
+function broadcast(channel: string, payload: unknown): void {
+  if (mainWindow && !mainWindow.isDestroyed()) {
+    mainWindow.webContents.send(channel, payload);
+  }
+}
+
+let sevenZipService: SevenZipService | null = null;
+function getSevenZipService(): SevenZipService {
+  if (!sevenZipService) {
+    sevenZipService = new SevenZipService(appDirs.cacheDir, (progress) =>
+      broadcast(IpcEvent.sevenzipProgress, progress)
+    );
+  }
+  return sevenZipService;
+}
+
+function showMainWindow(): void {
+  if (!mainWindow || mainWindow.isDestroyed()) return;
+  if (mainWindow.isMinimized()) mainWindow.restore();
+  mainWindow.show();
+  mainWindow.focus();
+}
+
+/** Boss Key: blur covers, then hide to tray (or minimize when no tray). */
+function triggerBossKeyAction(): void {
+  const cur = getSettings();
+  if (!cur.sfwBlurCovers) {
+    updateSettings({ sfwBlurCovers: true });
+  }
+  broadcast(IpcEvent.privacyBossKey, true);
+  if (mainWindow && !mainWindow.isDestroyed()) {
+    if (cur.minimizeToTray && appTray) mainWindow.hide();
+    else mainWindow.minimize();
+  }
+}
+
+async function setupSystemTray(): Promise<void> {
+  if (appTray) return;
+  const iconPath = resolveAppIconPath();
+  if (!iconPath) return;
+  try {
+    const img = nativeImage.createFromPath(iconPath);
+    appTray = new Tray(getPlatform().id === 'macos' ? img.resize({ width: 18, height: 18 }) : img);
+    appTray.setToolTip('LZ Launcher');
+
+    const rebuildMenu = () => {
+      const s = getSettings();
+      const activeCount = listDownloadTasks().filter(
+        (d) => d.stage !== 'completed' && d.stage !== 'failed' && d.stage !== 'cancelled' && d.stage !== 'paused'
+      ).length;
+      const menu = Menu.buildFromTemplate([
+        { label: 'Show LZ Launcher', click: () => showMainWindow() },
+        {
+          label: activeCount > 0 ? `Active Downloads (${activeCount})` : 'Downloads',
+          click: () => showMainWindow(),
+        },
+        { type: 'separator' },
+        {
+          label: s.sfwBlurCovers ? 'Disable Cover Blur' : 'Enable Cover Blur',
+          click: () => {
+            updateSettings({ sfwBlurCovers: !s.sfwBlurCovers });
+            broadcast(IpcEvent.privacyBossKey, false);
+          },
+        },
+        ...(hasPrivacyPin()
+          ? [
+              {
+                label: 'Lock Launcher Now',
+                click: () => broadcast(IpcEvent.privacyLockRequested, true),
+              },
+            ]
+          : []),
+        {
+          label: 'Boss Key (Hide & Blur)',
+          click: () => triggerBossKeyAction(),
+        },
+        { type: 'separator' },
+        {
+          label: 'Quit LZ Launcher',
+          click: () => {
+            isQuitting = true;
+            app.quit();
+          },
+        },
+      ]);
+      appTray?.setContextMenu(menu);
+    };
+
+    appTray.on('click', () => {
+      if (mainWindow?.isVisible()) mainWindow.focus();
+      else showMainWindow();
+    });
+    appTray.on('right-click', rebuildMenu);
+    rebuildMenu();
+  } catch (err) {
+    console.warn('[Tray] Could not initialize system tray:', err);
+  }
+}
+
 /** Set by `scripts/dev/electron.mjs` when running against the Vite dev server. */
 function rendererUrl(): string | null {
   return process.env.ELECTRON_RENDERER_URL ?? null;
@@ -86,6 +218,10 @@ function openExternalSafe(url: string): boolean {
 }
 
 function createWindow(): BrowserWindow {
+  session.defaultSession.setUserAgent(userAgent());
+  hardenSessionPermissions(session.defaultSession);
+  attachAdBlockerToSession(session.defaultSession);
+
   const workArea = screen.getPrimaryDisplay().workAreaSize;
   const width = Math.min(1440, Math.max(1024, Math.floor(workArea.width * 0.9)));
   const height = Math.min(900, Math.max(700, Math.floor(workArea.height * 0.9)));
@@ -140,43 +276,40 @@ function createWindow(): BrowserWindow {
   } else {
     void win.loadFile(RENDERER_HTML);
   }
+
+  mainWindow = win;
+  setDownloadParentWindow(win);
+
+  // Close hides to tray when enabled (or downloads are active) instead
+  // of quitting; the tray Quit item sets isQuitting and exits for real.
+  win.on('close', (event) => {
+    const settings = getSettings();
+    const hasActiveDls = listDownloadTasks().some(
+      (d) =>
+        d.stage !== 'completed' &&
+        d.stage !== 'failed' &&
+        d.stage !== 'cancelled' &&
+        d.stage !== 'paused'
+    );
+    if (!isQuitting && appTray && (settings.minimizeToTray || hasActiveDls)) {
+      event.preventDefault();
+      win.hide();
+    }
+  });
+
+  win.on('closed', () => {
+    if (mainWindow === win) mainWindow = null;
+    setDownloadParentWindow(null);
+  });
+
   return win;
 }
 
-function getCurrentWindow(event: Electron.IpcMainInvokeEvent): BrowserWindow | null {
-  return BrowserWindow.fromWebContents(event.sender);
-}
-
-function registerIpcHandlers(): void {
-  ipcMain.handle(IpcChannel.app.info, (): AppInfo => ({
-    name: app.getName(),
-    version: app.getVersion(),
-    electron: process.versions.electron ?? '',
-    chrome: process.versions.chrome ?? '',
-    node: process.versions.node ?? '',
-    platform: process.platform,
-    windowControls: getPlatform().windowChrome().controls,
-    isPackaged: app.isPackaged,
-  }));
-  ipcMain.handle(IpcChannel.app.openExternal, async (_event, url: unknown): Promise<boolean> => {
-    if (typeof url !== 'string' || !openExternalSafe(url)) return false;
-    await shell.openExternal(url);
-    return true;
-  });
-  ipcMain.handle(IpcChannel.app.quit, () => {
-    app.quit();
-  });
-  ipcMain.handle(IpcChannel.window.minimize, (event) => {
-    getCurrentWindow(event)?.minimize();
-  });
-  ipcMain.handle(IpcChannel.window.maximize, (event) => {
-    const win = getCurrentWindow(event);
-    if (!win) return;
-    if (win.isMaximized()) win.unmaximize();
-    else win.maximize();
-  });
-  ipcMain.handle(IpcChannel.window.close, (event) => {
-    getCurrentWindow(event)?.close();
+function registerAllIpcHandlers(): void {
+  registerIpcHandlers({
+    getMainWindow: () => mainWindow,
+    triggerBossKey: triggerBossKeyAction,
+    getSevenZipService,
   });
 }
 
@@ -192,7 +325,7 @@ if (!gotLock) {
     }
   });
 
-  void app.whenReady().then(() => {
+  void app.whenReady().then(async () => {
     // Directory creation is off the critical path (async, unawaited):
     // nothing at window-create time depends on these existing yet.
     void Promise.allSettled(
@@ -200,15 +333,69 @@ if (!gotLock) {
         mkdir(dir, { recursive: true })
       )
     );
-    registerIpcHandlers();
+
+    setAuthServiceContext({
+      onSessionChanged: () => {
+        void clearStoreCache();
+      },
+    });
+
+    registerAllIpcHandlers();
+
+    // Service change feeds → renderer broadcasts.
+    onDownloadsChanged((all) => broadcast(IpcEvent.downloadsUpdated, all));
+    onLibraryChanged((games) => broadcast(IpcEvent.libraryUpdated, games));
+    onCollectionsChanged((cols) => broadcast(IpcEvent.libraryCollections, cols));
+    onRunningGamesChanged((running) => broadcast(IpcEvent.libraryRunning, running));
+    onAdBlockStats((stats) => broadcast(IpcEvent.adblockUpdated, stats));
+    onAuthStateChanged((state) => broadcast(IpcEvent.authUpdated, state));
+
     createWindow();
+    await setupSystemTray();
+
+    // Hydrate persisted store, encrypted vault, queue, and cache in
+    // the background while the UI initializes from in-memory defaults.
+    void initStore().then(() => {
+      void refreshAuthState();
+      return initDownloadManager().then(() => {
+        broadcast(IpcEvent.downloadsUpdated, listDownloadTasks());
+      });
+    });
+    void initCredentialsVault();
+    void hydrateStoreCache().catch(() => undefined);
+
+    // Boss Key global shortcut (Ctrl+Shift+B): blur covers & hide/minimize.
+    try {
+      globalShortcut.register('CommandOrControl+Shift+B', () => triggerBossKeyAction());
+    } catch {
+      // ignore shortcut conflict
+    }
+
+    // EasyList/EasyPrivacy engine init stays off the startup path.
+    void waitForStoreReady().then(() => initAdBlocker());
 
     app.on('activate', () => {
       if (BrowserWindow.getAllWindows().length === 0) createWindow();
+      else showMainWindow();
+    });
+  });
+
+  app.on('before-quit', () => {
+    isQuitting = true;
+    globalShortcut.unregisterAll();
+  });
+
+  let cleanedUpOnQuit = false;
+  app.on('will-quit', (event) => {
+    if (cleanedUpOnQuit) return;
+    event.preventDefault();
+    cleanedUpOnQuit = true;
+    void Promise.allSettled([flushStore(), flushDownloadQueue(), flushCredentialsVault()]).finally(() => {
+      app.quit();
     });
   });
 
   app.on('window-all-closed', () => {
-    if (getPlatform().id !== 'macos') app.quit();
+    if (getPlatform().id !== 'macos' && (!appTray || isQuitting)) app.quit();
   });
 }

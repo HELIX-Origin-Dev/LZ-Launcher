@@ -121,6 +121,36 @@ async function scenario(cdp) {
   check(info?.name === 'LZ Launcher', 'bridge app info name');
   check(typeof info?.version === 'string' && info.version.length > 0, 'bridge app info version');
 
+  // Phase 2 service surface: every bridge group answers without a
+  // renderer reload. Storefront fetching is exercised by the parser
+  // fixture lane instead (no network dependency in this smoke).
+  const services = await cdp.evaluate(
+    `(async () => {
+       const d = window.desktop;
+       if (!d) return null;
+       const [settings, downloads, library, auth, hostOS, vault, sevenzip, adblock] = await Promise.all([
+         d.settings.get().then((v) => ({ ok: true, keys: Object.keys(v).length })).catch((e) => ({ ok: false, error: String(e) })),
+         d.downloads.list().then((v) => ({ ok: true, count: v.length })).catch((e) => ({ ok: false, error: String(e) })),
+         d.library.list().then((v) => ({ ok: true, count: v.length })).catch((e) => ({ ok: false, error: String(e) })),
+         d.auth.getState().then((v) => ({ ok: true, authed: v.isAuthenticated })).catch((e) => ({ ok: false, error: String(e) })),
+         d.system.getHostOS().then((v) => ({ ok: true, hostOS: v })).catch((e) => ({ ok: false, error: String(e) })),
+         d.vault.getSummary().then((v) => ({ ok: true, hosts: Object.keys(v.configuredHosts || {}).length })).catch((e) => ({ ok: false, error: String(e) })),
+         d.sevenzip.getStatus().then((v) => ({ ok: true, available: v.available })).catch((e) => ({ ok: false, error: String(e) })),
+         d.adblock.getStats().then((v) => ({ ok: true, enabled: v.enabled })).catch((e) => ({ ok: false, error: String(e) })),
+       ]);
+       return { settings, downloads, library, auth, hostOS, vault, sevenzip, adblock };
+     })()`
+  );
+  log.info(SCOPE, `services: ${JSON.stringify(services)}`);
+  check(services?.settings?.ok === true && services.settings.keys > 5, 'bridge settings.get');
+  check(services?.downloads?.ok === true, 'bridge downloads.list');
+  check(services?.library?.ok === true, 'bridge library.list');
+  check(services?.auth?.ok === true && services.auth.authed === false, 'bridge auth.getState (guest)');
+  check(services?.hostOS?.ok === true && typeof services.hostOS.hostOS === 'string', 'bridge system.getHostOS');
+  check(services?.vault?.ok === true, 'bridge vault.getSummary');
+  check(services?.sevenzip?.ok === true, 'bridge sevenzip.getStatus');
+  check(services?.adblock?.ok === true, 'bridge adblock.getStats');
+
   // Custom caption controls render on frameless platforms (Windows
   // dev box included); native-chrome platforms skip by design.
   const controls = await cdp.evaluate(

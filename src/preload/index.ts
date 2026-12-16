@@ -27,8 +27,112 @@ const IpcChannel = {
     minimize: 'win:minimize',
     maximize: 'win:maximize',
     close: 'win:close',
+    isMaximized: 'win:isMaximized',
+    openWebGame: 'win:openWebGame',
+    openFolder: 'win:openFolder',
+    pickDirectory: 'win:pickDirectory',
+    pickExecutable: 'win:pickExecutable',
   },
-};
+  store: {
+    getHome: 'store:getHome',
+    getCatalog: 'store:getCatalog',
+    getGameDetail: 'store:getGameDetail',
+    getTags: 'store:getTags',
+    searchQuick: 'store:searchQuick',
+    getVersionNotes: 'store:getVersionNotes',
+    getGameStats: 'store:getGameStats',
+    getGameComments: 'store:getGameComments',
+    getDevelopers: 'store:getDevelopers',
+    getBlogPosts: 'store:getBlogPosts',
+    getAzGames: 'store:getAzGames',
+    getLeaderboard: 'store:getLeaderboard',
+    getCommunityLists: 'store:getCommunityLists',
+    getListGames: 'store:getListGames',
+    clearCache: 'store:clearCache',
+    getCacheStats: 'store:getCacheStats',
+  },
+  sevenzip: {
+    getStatus: 'sevenzip:getStatus',
+    download: 'sevenzip:download',
+  },
+  auth: {
+    getState: 'auth:getState',
+    refresh: 'auth:refresh',
+    loginWithCredentials: 'auth:loginWithCredentials',
+    logout: 'auth:logout',
+  },
+  downloads: {
+    list: 'downloads:list',
+    smartInstall: 'downloads:smartInstall',
+    installMirror: 'downloads:installMirror',
+    installSplitGroup: 'downloads:installSplitGroup',
+    pause: 'downloads:pause',
+    resume: 'downloads:resume',
+    reorder: 'downloads:reorder',
+    cancel: 'downloads:cancel',
+    remove: 'downloads:remove',
+    clearCompleted: 'downloads:clearCompleted',
+    getMirrorHealth: 'downloads:getMirrorHealth',
+  },
+  library: {
+    list: 'library:list',
+    getRunning: 'library:getRunning',
+    launch: 'library:launch',
+    stop: 'library:stop',
+    toggleFavorite: 'library:toggleFavorite',
+    setExecutable: 'library:setExecutable',
+    setCustomSaveDir: 'library:setCustomSaveDir',
+    setGameCollections: 'library:setGameCollections',
+    listCollections: 'library:listCollections',
+    createCollection: 'library:createCollection',
+    deleteCollection: 'library:deleteCollection',
+    uninstall: 'library:uninstall',
+    importLocal: 'library:importLocal',
+    checkUpdates: 'library:checkUpdates',
+  },
+  system: {
+    getHostOS: 'system:getHostOS',
+  },
+  settings: {
+    get: 'settings:get',
+    update: 'settings:update',
+  },
+  privacy: {
+    hasPin: 'privacy:hasPin',
+    setPin: 'privacy:setPin',
+    verifyPin: 'privacy:verifyPin',
+    clearPin: 'privacy:clearPin',
+    triggerBossKey: 'privacy:triggerBossKey',
+  },
+  vault: {
+    getSummary: 'vault:getSummary',
+    setCredential: 'vault:setCredential',
+    clearCredential: 'vault:clearCredential',
+  },
+  adblock: {
+    getStats: 'adblock:getStats',
+    resetStats: 'adblock:resetStats',
+  },
+} as const;
+
+/** Mirrors IpcEvent in src/shared/ipc.ts — see header. */
+const IpcEvent = {
+  downloadsUpdated: 'downloads:updated',
+  libraryUpdated: 'library:updated',
+  libraryCollections: 'library:collections',
+  libraryRunning: 'library:running',
+  authUpdated: 'auth:updated',
+  adblockUpdated: 'adblock:updated',
+  sevenzipProgress: 'sevenzip:progress',
+  privacyBossKey: 'privacy:bossKey',
+  privacyLockRequested: 'privacy:lockRequested',
+} as const;
+
+function subscribe<T>(channel: string, cb: (payload: T) => void): () => void {
+  const listener = (_event: unknown, payload: T) => cb(payload);
+  ipcRenderer.on(channel, listener);
+  return () => ipcRenderer.removeListener(channel, listener);
+}
 
 const bridge: DesktopBridge = {
   app: {
@@ -40,6 +144,106 @@ const bridge: DesktopBridge = {
     minimize: () => ipcRenderer.invoke(IpcChannel.window.minimize),
     maximize: () => ipcRenderer.invoke(IpcChannel.window.maximize),
     close: () => ipcRenderer.invoke(IpcChannel.window.close),
+    isMaximized: () => ipcRenderer.invoke(IpcChannel.window.isMaximized),
+    openWebGame: (title, url) => ipcRenderer.invoke(IpcChannel.window.openWebGame, title, url),
+    openFolder: (folderPath) => ipcRenderer.invoke(IpcChannel.window.openFolder, folderPath),
+    pickDirectory: () => ipcRenderer.invoke(IpcChannel.window.pickDirectory),
+    pickExecutable: (defaultDir) => ipcRenderer.invoke(IpcChannel.window.pickExecutable, defaultDir),
+  },
+  store: {
+    getHome: (forceRefresh) => ipcRenderer.invoke(IpcChannel.store.getHome, forceRefresh),
+    getCatalog: (query) => ipcRenderer.invoke(IpcChannel.store.getCatalog, query),
+    getGameDetail: (slug, forceRefresh, version) =>
+      ipcRenderer.invoke(IpcChannel.store.getGameDetail, slug, forceRefresh, version),
+    getTags: (forceRefresh) => ipcRenderer.invoke(IpcChannel.store.getTags, forceRefresh),
+    searchQuick: (query) => ipcRenderer.invoke(IpcChannel.store.searchQuick, query),
+    getVersionNotes: (slug, versionId) => ipcRenderer.invoke(IpcChannel.store.getVersionNotes, slug, versionId),
+    getGameStats: (slug) => ipcRenderer.invoke(IpcChannel.store.getGameStats, slug),
+    getGameComments: (gameId) => ipcRenderer.invoke(IpcChannel.store.getGameComments, gameId),
+    getDevelopers: (forceRefresh) => ipcRenderer.invoke(IpcChannel.store.getDevelopers, forceRefresh),
+    getBlogPosts: (forceRefresh) => ipcRenderer.invoke(IpcChannel.store.getBlogPosts, forceRefresh),
+    getAzGames: (forceRefresh) => ipcRenderer.invoke(IpcChannel.store.getAzGames, forceRefresh),
+    getLeaderboard: (forceRefresh) => ipcRenderer.invoke(IpcChannel.store.getLeaderboard, forceRefresh),
+    getCommunityLists: (forceRefresh) => ipcRenderer.invoke(IpcChannel.store.getCommunityLists, forceRefresh),
+    getListGames: (listRef) => ipcRenderer.invoke(IpcChannel.store.getListGames, listRef),
+    clearCache: () => ipcRenderer.invoke(IpcChannel.store.clearCache),
+    getCacheStats: () => ipcRenderer.invoke(IpcChannel.store.getCacheStats),
+  },
+  sevenzip: {
+    getStatus: () => ipcRenderer.invoke(IpcChannel.sevenzip.getStatus),
+    download: () => ipcRenderer.invoke(IpcChannel.sevenzip.download),
+    onProgress: (cb) => subscribe(IpcEvent.sevenzipProgress, cb),
+  },
+  auth: {
+    getState: () => ipcRenderer.invoke(IpcChannel.auth.getState),
+    refresh: () => ipcRenderer.invoke(IpcChannel.auth.refresh),
+    loginWithCredentials: (usernameOrEmail, password) =>
+      ipcRenderer.invoke(IpcChannel.auth.loginWithCredentials, usernameOrEmail, password),
+    logout: () => ipcRenderer.invoke(IpcChannel.auth.logout),
+    onStateChanged: (cb) => subscribe(IpcEvent.authUpdated, cb),
+  },
+  downloads: {
+    list: () => ipcRenderer.invoke(IpcChannel.downloads.list),
+    smartInstall: (game, platform, variant) =>
+      ipcRenderer.invoke(IpcChannel.downloads.smartInstall, game, platform, variant),
+    installMirror: (game, mirror) => ipcRenderer.invoke(IpcChannel.downloads.installMirror, game, mirror),
+    installSplitGroup: (game, mirrors) =>
+      ipcRenderer.invoke(IpcChannel.downloads.installSplitGroup, game, mirrors),
+    pause: (taskId) => ipcRenderer.invoke(IpcChannel.downloads.pause, taskId),
+    resume: (taskId) => ipcRenderer.invoke(IpcChannel.downloads.resume, taskId),
+    reorder: (taskId, direction) => ipcRenderer.invoke(IpcChannel.downloads.reorder, taskId, direction),
+    cancel: (taskId) => ipcRenderer.invoke(IpcChannel.downloads.cancel, taskId),
+    remove: (taskId) => ipcRenderer.invoke(IpcChannel.downloads.remove, taskId),
+    clearCompleted: () => ipcRenderer.invoke(IpcChannel.downloads.clearCompleted),
+    getMirrorHealth: () => ipcRenderer.invoke(IpcChannel.downloads.getMirrorHealth),
+    onUpdated: (cb) => subscribe(IpcEvent.downloadsUpdated, cb),
+  },
+  library: {
+    list: () => ipcRenderer.invoke(IpcChannel.library.list),
+    getRunning: () => ipcRenderer.invoke(IpcChannel.library.getRunning),
+    launch: (slug) => ipcRenderer.invoke(IpcChannel.library.launch, slug),
+    stop: (slug) => ipcRenderer.invoke(IpcChannel.library.stop, slug),
+    toggleFavorite: (slug) => ipcRenderer.invoke(IpcChannel.library.toggleFavorite, slug),
+    setExecutable: (slug, exePath) => ipcRenderer.invoke(IpcChannel.library.setExecutable, slug, exePath),
+    setCustomSaveDir: (slug, saveDir) =>
+      ipcRenderer.invoke(IpcChannel.library.setCustomSaveDir, slug, saveDir),
+    setGameCollections: (slug, collectionIds) =>
+      ipcRenderer.invoke(IpcChannel.library.setGameCollections, slug, collectionIds),
+    listCollections: () => ipcRenderer.invoke(IpcChannel.library.listCollections),
+    createCollection: (name, color) => ipcRenderer.invoke(IpcChannel.library.createCollection, name, color),
+    deleteCollection: (id) => ipcRenderer.invoke(IpcChannel.library.deleteCollection, id),
+    uninstall: (slug, deleteFiles) => ipcRenderer.invoke(IpcChannel.library.uninstall, slug, deleteFiles),
+    importLocal: (payload) => ipcRenderer.invoke(IpcChannel.library.importLocal, payload),
+    checkUpdates: () => ipcRenderer.invoke(IpcChannel.library.checkUpdates),
+    onUpdated: (cb) => subscribe(IpcEvent.libraryUpdated, cb),
+    onCollections: (cb) => subscribe(IpcEvent.libraryCollections, cb),
+    onRunning: (cb) => subscribe(IpcEvent.libraryRunning, cb),
+  },
+  system: {
+    getHostOS: () => ipcRenderer.invoke(IpcChannel.system.getHostOS),
+  },
+  settings: {
+    get: () => ipcRenderer.invoke(IpcChannel.settings.get),
+    update: (patch) => ipcRenderer.invoke(IpcChannel.settings.update, patch),
+  },
+  privacy: {
+    hasPin: () => ipcRenderer.invoke(IpcChannel.privacy.hasPin),
+    setPin: (pin) => ipcRenderer.invoke(IpcChannel.privacy.setPin, pin),
+    verifyPin: (pin) => ipcRenderer.invoke(IpcChannel.privacy.verifyPin, pin),
+    clearPin: () => ipcRenderer.invoke(IpcChannel.privacy.clearPin),
+    triggerBossKey: () => ipcRenderer.invoke(IpcChannel.privacy.triggerBossKey),
+    onBossKey: (cb) => subscribe(IpcEvent.privacyBossKey, cb),
+    onLockRequested: (cb) => subscribe(IpcEvent.privacyLockRequested, cb),
+  },
+  vault: {
+    getSummary: () => ipcRenderer.invoke(IpcChannel.vault.getSummary),
+    setCredential: (key, value) => ipcRenderer.invoke(IpcChannel.vault.setCredential, key, value),
+    clearCredential: (key) => ipcRenderer.invoke(IpcChannel.vault.clearCredential, key),
+  },
+  adblock: {
+    getStats: () => ipcRenderer.invoke(IpcChannel.adblock.getStats),
+    resetStats: () => ipcRenderer.invoke(IpcChannel.adblock.resetStats),
+    onUpdated: (cb) => subscribe(IpcEvent.adblockUpdated, cb),
   },
 };
 

@@ -193,6 +193,11 @@ export interface DownloadTask {
   partTotal?: number;
 }
 
+export interface CacheStats {
+  entries: number;
+  bytes: number;
+}
+
 export interface ManagedToolStatus {
   available: boolean;
   version: string | null;
