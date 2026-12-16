@@ -60,8 +60,6 @@ const IpcChannel = {
   downloads: {
     list: 'downloads:list',
     smartInstall: 'downloads:smartInstall',
-    installMirror: 'downloads:installMirror',
-    installSplitGroup: 'downloads:installSplitGroup',
     pause: 'downloads:pause',
     resume: 'downloads:resume',
     reorder: 'downloads:reorder',
@@ -176,9 +174,6 @@ const bridge: DesktopBridge = {
     list: () => ipcRenderer.invoke(IpcChannel.downloads.list),
     smartInstall: (game, platform, variant) =>
       ipcRenderer.invoke(IpcChannel.downloads.smartInstall, game, platform, variant),
-    installMirror: (game, mirror) => ipcRenderer.invoke(IpcChannel.downloads.installMirror, game, mirror),
-    installSplitGroup: (game, mirrors) =>
-      ipcRenderer.invoke(IpcChannel.downloads.installSplitGroup, game, mirrors),
     pause: (taskId) => ipcRenderer.invoke(IpcChannel.downloads.pause, taskId),
     resume: (taskId) => ipcRenderer.invoke(IpcChannel.downloads.resume, taskId),
     reorder: (taskId, direction) => ipcRenderer.invoke(IpcChannel.downloads.reorder, taskId, direction),

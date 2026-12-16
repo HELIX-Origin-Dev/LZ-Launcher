@@ -10,7 +10,6 @@ import {
   MessageSquare,
   Play,
   RefreshCw,
-  Server,
   Square,
   Star,
 } from 'lucide-react';
@@ -21,13 +20,11 @@ import type {
   GameStatsSummary,
   LewdZoneAuthState,
   LibraryGame,
-  MirrorLink,
   MirrorPlatform,
 } from '../../shared/types';
 import { getGameStateTone, getPlatformLabel } from '../../shared/format';
 import { LEWDZONE_BASE_URL } from '../../shared/lewdzoneParser';
 import { GameCard } from '../components/GameCard';
-import { MirrorPickerModal } from '../components/MirrorPickerModal';
 import { Button } from '../components/ui/Button';
 import { Badge } from '../components/ui/Badge';
 import { EmptyState } from '../components/ui/EmptyState';
@@ -79,7 +76,6 @@ export function GameDetailPage({
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
-  const [mirrorOpen, setMirrorOpen] = useState(false);
   const [lightboxImg, setLightboxImg] = useState<string | null>(null);
   const [targetPlatform, setTargetPlatform] = useState<MirrorPlatform>(preferredPlatform);
   const [selectedVer, setSelectedVer] = useState<string | undefined>(undefined);
@@ -164,26 +160,6 @@ export function GameDetailPage({
     try {
       await window.desktop?.downloads.smartInstall(game, targetPlatform);
       report('Smart Install queued — track it in Downloads.');
-    } catch (err: unknown) {
-      report(errorMessage(err));
-    }
-  };
-
-  const installMirror = async (mirror: MirrorLink) => {
-    if (!game) return;
-    try {
-      await window.desktop?.downloads.installMirror(game, mirror);
-      report('Download queued — track it in Downloads.');
-    } catch (err: unknown) {
-      report(errorMessage(err));
-    }
-  };
-
-  const installSplitGroup = async (mirrors: MirrorLink[]) => {
-    if (!game) return;
-    try {
-      await window.desktop?.downloads.installSplitGroup(game, mirrors);
-      report('Split archive install queued — parts download sequentially.');
     } catch (err: unknown) {
       report(errorMessage(err));
     }
@@ -322,26 +298,9 @@ export function GameDetailPage({
               </Button>
             ) : hasDownloadMirrors ? (
               <>
-                {availablePlatforms.length > 1 && (
-                  <select
-                    className={styles.platformSelect}
-                    value={targetPlatform}
-                    onChange={(e) => setTargetPlatform(e.target.value as MirrorPlatform)}
-                    aria-label="Target platform"
-                  >
-                    {availablePlatforms.map((p) => (
-                      <option key={p} value={p}>
-                        {getPlatformLabel(p)}
-                      </option>
-                    ))}
-                  </select>
-                )}
                 <Button variant="primary" size="lg" onClick={() => void smartInstall()}>
                   <Download size={15} />{' '}
                   {installed ? 'Reinstall / Update' : `Install (${getPlatformLabel(targetPlatform)})`}
-                </Button>
-                <Button variant="secondary" size="lg" onClick={() => setMirrorOpen(true)}>
-                  <Server size={15} /> Mirrors ({game.mirrors.length})
                 </Button>
               </>
             ) : null}
@@ -626,15 +585,6 @@ export function GameDetailPage({
           </div>
         </section>
       )}
-
-      <MirrorPickerModal
-        open={mirrorOpen}
-        game={game}
-        preferredPlatform={targetPlatform}
-        onClose={() => setMirrorOpen(false)}
-        onSelectMirror={(m) => void installMirror(m)}
-        onSelectSplitGroup={(ms) => void installSplitGroup(ms)}
-      />
 
       {lightboxImg && (
         <div className={styles.lightbox} onClick={() => setLightboxImg(null)} role="presentation">

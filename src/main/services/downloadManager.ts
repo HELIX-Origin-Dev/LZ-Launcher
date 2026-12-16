@@ -441,8 +441,13 @@ async function tryMultiSourceDownload(
   game: GameDetail,
   candidates: MirrorLink[],
   destDir: string,
-  signal: AbortSignal
+  signal: AbortSignal,
+  opts?: { allowSplit?: boolean }
 ): Promise<{ filePath: string; fileName: string; checksumVerified: 'sha256' | 'md5' | 'none' } | null> {
+  // Split parts must never pool with each other (equal-sized parts from
+  // different hosts would assemble into a corrupt single file) unless
+  // the caller already restricted the pool to one part number.
+  const poolInput = opts?.allowSplit ? candidates : candidates.filter((m) => !m.splitPart);
   const fallbackName = sanitizeFileName(`${game.slug}-${game.version || 'latest'}.zip`);
   updateTask(taskId, { stage: 'resolving_host', stageMessage: 'Resolving multi-source mirrors...' }, true);
 
@@ -451,7 +456,7 @@ async function tryMultiSourceDownload(
   const pool: SegmentSource[] = [];
   let canonicalName = fallbackName;
   const resolutions = await Promise.allSettled(
-    candidates.slice(0, 6).map(async (mirror) => {
+    poolInput.slice(0, 6).map(async (mirror) => {
       if (signal.aborted) return null;
       const target = await resolveMirrorHttpTarget(mirror, signal).catch(() => null);
       if (!target || seenUrls.has(target.url)) return null;
@@ -1469,11 +1474,75 @@ function runTaskPipeline(entry: ActiveTaskState): void {
           settings.mirrorPriority,
           spec.variant
         );
+        const singleCandidates = candidates.filter((m) => !m.splitPart);
+
+        // Split-only releases: assemble the complete part set
+        // automatically (per-part multi-source, then per-part sequential
+        // failover) — no manual part/mirror picking anywhere.
+        if (singleCandidates.length === 0 && candidates.some((m) => m.splitPart)) {
+          const groups = new Map<string, MirrorLink[]>();
+          for (const m of candidates.filter((x) => x.splitPart)) {
+            const key = m.splitGroup || m.variant;
+            groups.set(key, [...(groups.get(key) || []), m]);
+          }
+          let bestGroup: MirrorLink[] | null = null;
+          let bestParts: number[] = [];
+          for (const group of groups.values()) {
+            const parts = [...new Set(group.map((m) => m.splitPart as number))].sort((a, b) => a - b);
+            const contiguous = parts.every((p, i) => p === i + 1);
+            if (contiguous && parts.length > bestParts.length) {
+              bestGroup = group;
+              bestParts = parts;
+            }
+          }
+          if (!bestGroup) throw new Error('Split archive is incomplete (missing parts for this platform).');
+          const downloadedFiles: string[] = [];
+          let verified: 'sha256' | 'md5' | 'none' = 'none';
+          for (let pi = 0; pi < bestParts.length; pi++) {
+            if (signal.aborted) throw entry.pauseRequested ? new PauseAbortError() : new Error('Cancelled');
+            const partNum = bestParts[pi];
+            updateTask(id, { partIndex: pi + 1, partTotal: bestParts.length }, true);
+            const partMirrors = bestGroup.filter((m) => m.splitPart === partNum);
+            let partResult: Awaited<ReturnType<typeof executeSingleMirror>> | null = null;
+            let partError = '';
+            try {
+              const multi = await tryMultiSourceDownload(id, spec.game, partMirrors, spec.destDir, signal, {
+                allowSplit: true,
+              });
+              if (multi) partResult = { ...multi };
+            } catch (err: unknown) {
+              if (err instanceof PauseAbortError || entry.pauseRequested) throw new PauseAbortError({ cause: err });
+              if (signal.aborted || errorMessage(err) === 'Cancelled') throw new Error('Cancelled', { cause: err });
+              partError = errorMessage(err);
+              appendLog(id, `Part ${partNum} multi-source failed (${partError}); trying its mirrors sequentially...`);
+            }
+            if (!partResult) {
+              for (const mirror of partMirrors) {
+                try {
+                  partResult = await executeSingleMirror(id, spec.game, mirror, spec.destDir, signal);
+                  recordMirrorHealth(mirror, 'ok');
+                  break;
+                } catch (err: unknown) {
+                  if (err instanceof PauseAbortError || entry.pauseRequested) throw new PauseAbortError({ cause: err });
+                  if (signal.aborted || errorMessage(err) === 'Cancelled') throw new Error('Cancelled', { cause: err });
+                  partError = errorMessage(err);
+                  recordMirrorHealth(mirror, classifyMirrorError(partError), partError);
+                }
+              }
+            }
+            if (!partResult) throw new Error(`Split part ${partNum} failed: ${partError || 'no working mirror'}`);
+            downloadedFiles.push(partResult.filePath);
+            verified = partResult.checksumVerified;
+          }
+          await finalizeInstall(id, spec.game, spec.platform, downloadedFiles, verified, signal, 'split');
+          return;
+        }
+
         // Multi-source first: when 2+ native mirrors support Range for
         // the same total size, aggregate them segment-wise. Falls back
         // to the sequential smart path when not applicable/failed.
         try {
-          const multi = await tryMultiSourceDownload(id, spec.game, candidates, spec.destDir, signal);
+          const multi = await tryMultiSourceDownload(id, spec.game, singleCandidates, spec.destDir, signal);
           if (multi) {
             appendLog(id, 'Multi-source download complete');
             await finalizeInstall(id, spec.game, spec.platform, [multi.filePath], multi.checksumVerified, signal);
@@ -1486,11 +1555,11 @@ function runTaskPipeline(entry: ActiveTaskState): void {
         }
 
         let lastError = 'All mirrors failed';
-        for (let i = 0; i < candidates.length; i++) {
+        for (let i = 0; i < singleCandidates.length; i++) {
           if (signal.aborted) break;
-          const mirror = candidates[i];
+          const mirror = singleCandidates[i];
           try {
-            appendLog(id, `Trying mirror ${i + 1}/${candidates.length}: ${mirror.hostLabel} (${mirror.variant})`);
+            appendLog(id, `Trying mirror ${i + 1}/${singleCandidates.length}: ${mirror.hostLabel} (${mirror.variant})`);
             const res = await executeSingleMirror(id, spec.game, mirror, spec.destDir, signal);
             recordMirrorHealth(mirror, 'ok');
             await finalizeInstall(id, spec.game, mirror.platform, [res.filePath], res.checksumVerified, signal);
@@ -1605,36 +1674,11 @@ export function startSmartInstall(
   return { ...entry.task };
 }
 
-export function startMirrorInstall(game: GameDetail, mirror: MirrorLink): DownloadTask {
-  const settings = getSettings();
-  const destDir = path.join(settings.downloadsDir, game.slug);
-  const entry = createTaskShell(game, mirror.platform, mirror.variant, mirror.hostLabel, {
-    mode: 'mirror',
-    game,
-    platform: mirror.platform,
-    mirror,
-    destDir,
-  });
-  pumpDownloadQueue();
-  return { ...entry.task };
-}
-
-export function startSplitGroupInstall(game: GameDetail, mirrors: MirrorLink[]): DownloadTask {
-  const sorted = [...mirrors].sort((a, b) => (a.splitPart || 0) - (b.splitPart || 0));
-  if (sorted.length === 0) throw new Error('Split archive group is empty');
-  const settings = getSettings();
-  const first = sorted[0];
-  const destDir = path.join(settings.downloadsDir, game.slug);
-  const entry = createTaskShell(game, first.platform, first.splitGroup || first.variant, first.hostLabel, {
-    mode: 'split',
-    game,
-    platform: first.platform,
-    mirrors: sorted,
-    destDir,
-  });
-  pumpDownloadQueue();
-  return { ...entry.task };
-}
+// Manual per-mirror/split launchers removed with the source-selection
+// UI: Smart Install routes internally (multi-source aggregation,
+// sequential failover, automatic split assembly). Persisted tasks with
+// mode 'mirror'/'split' from older versions still execute via their
+// runTask branches on restore.
 
 export function reorderDownloadTask(taskId: string, direction: 'up' | 'down'): void {
   const activeIds = queueOrder.filter((id) => {

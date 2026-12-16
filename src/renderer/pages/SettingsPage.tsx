@@ -1,8 +1,6 @@
 import { useEffect, useState } from 'react';
 import {
   AlertTriangle,
-  ArrowDown,
-  ArrowUp,
   Bell,
   ExternalLink,
   FolderCog,
@@ -12,7 +10,6 @@ import {
   Palette,
   RefreshCw,
   RotateCcw,
-  Server,
   ShieldCheck,
   Sliders,
   Trash2,
@@ -26,7 +23,6 @@ import type {
   PlatformFilter,
   TagItem,
 } from '../../shared/types';
-import { DEFAULT_MIRROR_PRIORITY, getHostMeta } from '../../shared/hosts';
 import { LAUNCHER_ISSUES_URL, LEWDZONE_DISCORD_DISCLAIMER, LEWDZONE_DISCORD_URL } from '../../shared/links';
 import { Button } from '../components/ui/Button';
 import { Badge } from '../components/ui/Badge';
@@ -130,14 +126,6 @@ export function SettingsPage({ settings, authState, onSettingsPatch, navigate }:
       unsubStats?.();
     };
   }, []);
-
-  const moveHost = (idx: number, delta: -1 | 1) => {
-    const next = [...settings.mirrorPriority];
-    const target = idx + delta;
-    if (target < 0 || target >= next.length) return;
-    [next[idx], next[target]] = [next[target], next[idx]];
-    void onSettingsPatch({ mirrorPriority: next });
-  };
 
   const toggleExcludedTag = (slug: string) => {
     const cur = settings.globalExcludedTags || [];
@@ -489,47 +477,6 @@ export function SettingsPage({ settings, authState, onSettingsPatch, navigate }:
           >
             <RotateCcw size={13} /> Reset Counters
           </Button>
-        </div>
-      </section>
-
-      <section className={styles.card}>
-        <div className={styles.cardHeader}>
-          <h2>
-            <Server size={16} /> Smart Install Mirror Priority
-          </h2>
-          <Button variant="ghost" size="sm" onClick={() => void onSettingsPatch({ mirrorPriority: [...DEFAULT_MIRROR_PRIORITY] })}>
-            <RotateCcw size={13} /> Reset Default Order
-          </Button>
-        </div>
-        <div className={styles.priorityList}>
-          {settings.mirrorPriority.slice(0, 12).map((slug, idx) => {
-            const meta = getHostMeta(slug);
-            return (
-              <div key={slug} className={styles.priorityRow}>
-                <div className={styles.priorityInfo}>
-                  <span className={styles.priorityIndex}>#{idx + 1}</span>
-                  <strong>{meta.label}</strong>
-                  <Badge tone={meta.tier === 'native' ? 'success' : 'info'}>
-                    {meta.tier === 'native' ? 'Auto' : 'Safe View'}
-                  </Badge>
-                </div>
-                <div className={styles.priorityControls}>
-                  <Button variant="ghost" size="sm" disabled={idx === 0} onClick={() => moveHost(idx, -1)} aria-label={`Move ${meta.label} up`}>
-                    <ArrowUp size={13} />
-                  </Button>
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    disabled={idx === settings.mirrorPriority.slice(0, 12).length - 1}
-                    onClick={() => moveHost(idx, 1)}
-                    aria-label={`Move ${meta.label} down`}
-                  >
-                    <ArrowDown size={13} />
-                  </Button>
-                </div>
-              </div>
-            );
-          })}
         </div>
       </section>
 
