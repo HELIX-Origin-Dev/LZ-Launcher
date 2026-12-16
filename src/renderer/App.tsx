@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import {
   Download,
   Gamepad2,
@@ -24,6 +24,37 @@ import { CatalogPage } from './pages/CatalogPage';
 import { GameDetailPage } from './pages/GameDetailPage';
 import { LibraryPage } from './pages/LibraryPage';
 import { DownloadsPage } from './pages/DownloadsPage';
+import { SettingsPage } from './pages/SettingsPage';
+import { ProfilePage } from './pages/ProfilePage';
+
+/** Accent preset triplets applied as CSS variables on the shell. */
+const ACCENT_VARS: Record<string, Record<string, string>> = {
+  crimson: {},
+  cyan: {
+    '--color-accent': '#22b8cf',
+    '--color-accent-hover': '#4fd4e8',
+    '--color-accent-soft': 'rgba(34, 184, 207, 0.14)',
+    '--color-accent-text': '#7be4f5',
+  },
+  violet: {
+    '--color-accent': '#a855f7',
+    '--color-accent-hover': '#bf7dfa',
+    '--color-accent-soft': 'rgba(168, 85, 247, 0.14)',
+    '--color-accent-text': '#d8b4fe',
+  },
+  emerald: {
+    '--color-accent': '#10b981',
+    '--color-accent-hover': '#34d399',
+    '--color-accent-soft': 'rgba(16, 185, 129, 0.14)',
+    '--color-accent-text': '#6ee7b7',
+  },
+  amber: {
+    '--color-accent': '#f59e0b',
+    '--color-accent-hover': '#fbbf24',
+    '--color-accent-soft': 'rgba(245, 158, 11, 0.14)',
+    '--color-accent-text': '#fcd34d',
+  },
+};
 import { Button } from './components/ui/Button';
 import type { Route } from './routes';
 import styles from './App.module.scss';
@@ -194,9 +225,10 @@ export default function App() {
 
   const customControls = info?.windowControls === 'custom';
   const sfwBlur = Boolean(settings?.sfwBlurCovers) || bossBlur;
+  const accentVars = ACCENT_VARS[settings?.accentPreset || 'crimson'] as CSSProperties | undefined;
 
   return (
-    <div className={styles.shell} data-sfw={sfwBlur ? 'true' : 'false'}>
+    <div className={styles.shell} data-sfw={sfwBlur ? 'true' : 'false'} style={accentVars}>
       <header className={styles.titlebar}>
         <div className={styles.brand}>
           <Gamepad2 size={16} className={styles.brandIcon} />
@@ -316,9 +348,23 @@ export default function App() {
           ) : route.page === 'downloads' ? (
             <DownloadsPage downloads={downloads} settings={settings} navigate={navigate} openGame={openGame} />
           ) : route.page === 'settings' ? (
-            <PlaceholderPage title="Settings" />
+            settings ? (
+              <SettingsPage
+                settings={settings}
+                authState={authState}
+                onSettingsPatch={patchSettings}
+                navigate={navigate}
+              />
+            ) : (
+              <PlaceholderPage title="Settings" />
+            )
           ) : (
-            <PlaceholderPage title="Profile" />
+            <ProfilePage
+              authState={authState}
+              library={library}
+              navigate={navigate}
+              openGame={openGame}
+            />
           )}
         </main>
       </div>

@@ -196,6 +196,15 @@ async function scenario(cdp) {
   await waitFor(cdp, `document.querySelector('h1')?.textContent?.includes('Downloads') === true`, 'downloads heading');
   check(true, 'downloads rendered');
 
+  // Phase 3e Settings + Profile: both pages render their account /
+  // configuration surfaces on the isolated profile.
+  await cdp.evaluate(`[...document.querySelectorAll('nav button')].find((b) => b.getAttribute('aria-label') === 'Settings')?.click()`);
+  await waitFor(cdp, `document.querySelector('h1')?.textContent?.includes('Settings') === true && document.body.textContent.includes('AdShield')`, 'settings sections');
+  check(true, 'settings rendered');
+  await cdp.evaluate(`[...document.querySelectorAll('nav button')].find((b) => b.getAttribute('aria-label') === 'Profile')?.click()`);
+  await waitFor(cdp, `document.querySelector('h1')?.textContent?.includes('Profile') === true && document.body.textContent.includes('Sign In')`, 'profile sign-in');
+  check(true, 'profile rendered with sign-in');
+
   // Custom caption controls render on frameless platforms (Windows
   // dev box included); native-chrome platforms skip by design.
   const controls = await cdp.evaluate(

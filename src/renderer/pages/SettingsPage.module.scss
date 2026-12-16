@@ -1,0 +1,338 @@
+@use 'tokens' as t;
+
+.page {
+  display: flex;
+  flex-direction: column;
+  gap: t.$space-5;
+  padding: t.$space-6;
+  max-width: 920px;
+  margin: 0 auto;
+  width: 100%;
+}
+
+.header {
+  h1 {
+    font-size: t.$font-size-2xl;
+  }
+
+  p {
+    color: t.$color-text-muted;
+    margin-top: t.$space-1;
+  }
+}
+
+.notice {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: t.$space-3;
+  padding: t.$space-3 t.$space-4;
+  border-radius: t.$radius-md;
+  background: t.$color-accent-soft;
+  border: 1px solid t.$color-border-strong;
+  font-size: t.$font-size-sm;
+}
+
+.noticeClose {
+  color: t.$color-text-muted;
+  font-size: t.$font-size-lg;
+  line-height: 1;
+  padding: 0 t.$space-1;
+
+  &:hover {
+    color: t.$color-text;
+  }
+}
+
+.successIcon {
+  color: t.$color-success;
+}
+
+.card {
+  background: t.$color-surface;
+  border: 1px solid t.$color-border;
+  border-radius: t.$radius-lg;
+  padding: t.$space-5;
+  display: flex;
+  flex-direction: column;
+  gap: t.$space-4;
+
+  h2 {
+    display: flex;
+    align-items: center;
+    gap: t.$space-2;
+    font-size: t.$font-size-lg;
+  }
+}
+
+.cardHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: t.$space-3;
+  flex-wrap: wrap;
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: t.$space-4;
+  flex-wrap: wrap;
+  padding-bottom: t.$space-4;
+  border-bottom: 1px solid t.$color-border;
+
+  &:last-child {
+    border-bottom: none;
+    padding-bottom: 0;
+  }
+}
+
+.rowLast {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: t.$space-4;
+  flex-wrap: wrap;
+  padding-top: t.$space-2;
+}
+
+.rowInfo {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 240px;
+  flex: 1;
+
+  strong {
+    display: flex;
+    align-items: center;
+    gap: t.$space-2;
+    font-size: t.$font-size-md;
+  }
+
+  span {
+    font-size: t.$font-size-sm;
+    color: t.$color-text-muted;
+  }
+}
+
+.labelWithBadge {
+  display: flex;
+  align-items: center;
+  gap: t.$space-2;
+}
+
+.rowActions {
+  display: flex;
+  gap: t.$space-2;
+  align-items: center;
+  flex-wrap: wrap;
+}
+
+.pathBox {
+  display: flex;
+  align-items: center;
+  gap: t.$space-2;
+  max-width: 460px;
+  flex: 1;
+  justify-content: flex-end;
+
+  code {
+    font-family: t.$font-mono;
+    font-size: t.$font-size-xs;
+    color: t.$color-text-muted;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+}
+
+.select {
+  background: t.$color-bg;
+  border: 1px solid t.$color-border-strong;
+  border-radius: t.$radius-md;
+  color: t.$color-text;
+  padding: t.$space-2 t.$space-3;
+  cursor: pointer;
+}
+
+.vaultInputRow {
+  display: flex;
+  gap: t.$space-2;
+  align-items: center;
+  flex-wrap: wrap;
+
+  input {
+    background: t.$color-bg;
+    border: 1px solid t.$color-border-strong;
+    border-radius: t.$radius-md;
+    color: t.$color-text;
+    padding: t.$space-2 t.$space-3;
+    width: 240px;
+  }
+}
+
+.vaultWarning {
+  color: t.$color-warning;
+  font-size: t.$font-size-sm;
+}
+
+// ── Accent swatches ─────────────────────────────────────────────────────────
+
+.swatches {
+  display: flex;
+  gap: t.$space-2;
+  flex-wrap: wrap;
+}
+
+.swatch {
+  display: inline-flex;
+  align-items: center;
+  gap: t.$space-2;
+  padding: t.$space-1 t.$space-3;
+  border-radius: t.$radius-full;
+  border: 1px solid t.$color-border-strong;
+  background: t.$color-bg;
+  color: t.$color-text-muted;
+  font-size: t.$font-size-sm;
+  font-weight: t.$font-weight-medium;
+
+  &:hover {
+    color: t.$color-text;
+  }
+}
+
+.swatchActive {
+  border-color: t.$color-accent;
+  color: t.$color-text;
+}
+
+.swatchDot {
+  width: 12px;
+  height: 12px;
+  border-radius: t.$radius-full;
+  flex: none;
+}
+
+// ── AdShield stats ──────────────────────────────────────────────────────────
+
+.statsGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+  gap: t.$space-3;
+}
+
+.statBox {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: t.$space-4;
+  background: t.$color-bg;
+  border: 1px solid t.$color-border;
+  border-radius: t.$radius-md;
+  text-align: center;
+
+  strong {
+    font-size: t.$font-size-2xl;
+  }
+
+  span {
+    font-size: t.$font-size-sm;
+    color: t.$color-text-subtle;
+  }
+}
+
+.resetRow {
+  display: flex;
+  justify-content: flex-end;
+}
+
+// ── Mirror priority ─────────────────────────────────────────────────────────
+
+.priorityList {
+  display: flex;
+  flex-direction: column;
+  gap: t.$space-2;
+}
+
+.priorityRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: t.$space-3;
+  padding: t.$space-2 t.$space-3;
+  background: t.$color-bg;
+  border: 1px solid t.$color-border;
+  border-radius: t.$radius-md;
+}
+
+.priorityInfo {
+  display: flex;
+  align-items: center;
+  gap: t.$space-3;
+}
+
+.priorityIndex {
+  width: 26px;
+  color: t.$color-text-subtle;
+  font-weight: t.$font-weight-bold;
+  font-variant-numeric: tabular-nums;
+}
+
+.priorityControls {
+  display: flex;
+  gap: 4px;
+}
+
+// ── Tags ────────────────────────────────────────────────────────────────────
+
+.tagGrid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: t.$space-2;
+  max-height: 240px;
+  overflow-y: auto;
+}
+
+.tagBtn {
+  padding: 2px t.$space-3;
+  border-radius: t.$radius-full;
+  border: 1px solid t.$color-border-strong;
+  background: t.$color-bg;
+  color: t.$color-text-muted;
+  font-size: t.$font-size-sm;
+
+  &:hover {
+    color: t.$color-text;
+  }
+}
+
+.tagExcluded {
+  background: rgba(239, 68, 68, 0.14);
+  border-color: rgba(239, 68, 68, 0.5);
+  color: t.$color-danger;
+}
+
+// ── Disclaimer ──────────────────────────────────────────────────────────────
+
+.disclaimerBox {
+  display: flex;
+  gap: t.$space-3;
+  padding: t.$space-4;
+  background: rgba(245, 158, 11, 0.08);
+  border: 1px solid rgba(245, 158, 11, 0.35);
+  border-radius: t.$radius-md;
+  font-size: t.$font-size-sm;
+  color: t.$color-text-muted;
+
+  p {
+    margin-top: t.$space-1;
+  }
+}
+
+.disclaimerIcon {
+  color: t.$color-warning;
+  flex: none;
+  margin-top: 2px;
+}
