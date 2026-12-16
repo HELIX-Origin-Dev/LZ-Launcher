@@ -34,13 +34,17 @@ export function resolveAppIconPath(): string | undefined {
 }
 
 /**
- * Decoded window/taskbar icon (NH-reader pattern): the BrowserWindow
- * `icon:` option alone is honoured inconsistently across platforms and
- * dev launches, so callers pass this NativeImage AND apply it via
- * `win.setIcon()`. PNG sources decode reliably everywhere; the Windows
- * `.ico` from the kit is kept for the stamped exe resource. Missing or
- * undecodable icons warn loudly instead of silently falling back to
- * the stock Electron icon.
+ * Decoded window/taskbar icon. Windows icon handling (MSDN/Electron
+ * docs): every OS surface — exe resource, taskbar, Alt-Tab, tray,
+ * notifications — uses the multi-resolution `.ico`; PNG is only for
+ * the app's own in-window UI (titlebar brand image). Electron's
+ * nativeImage loads `.ico` from path on Windows and lazy-loads the
+ * right size per DPI context, so prefer the kit `.ico` here and fall
+ * back to its PNG sibling only when the `.ico` is absent/undecodable.
+ * The BrowserWindow `icon:` option alone is honoured inconsistently
+ * across platforms/dev launches, so callers also apply the image via
+ * `win.setIcon()`. Missing/undecodable icons warn loudly instead of
+ * silently falling back to the stock Electron icon.
  */
 export function getWindowIconImage(): NativeImage | undefined {
   const rel = getPlatform().windowChrome().iconFile;
@@ -57,9 +61,9 @@ export function getWindowIconImage(): NativeImage | undefined {
       dir = parent;
     }
   }
-  // Prefer the PNG sibling when the kit provides one (Windows).
+  // Prefer the .ico itself on Windows; PNG sibling only as fallback.
   const pngCandidates = candidates.map((c) => c.replace(/\.ico$/i, '.png'));
-  const iconPath = [...pngCandidates, ...candidates].find((candidate) => fs.existsSync(candidate));
+  const iconPath = [...candidates, ...pngCandidates].find((candidate) => fs.existsSync(candidate));
   if (!iconPath) {
     log.warn(`[main] no window icon found (${rel}) — falling back to the Electron default`);
     return undefined;
