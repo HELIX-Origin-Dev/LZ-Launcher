@@ -17,8 +17,10 @@ import type {
   LewdZoneAuthState,
   LibraryGame,
 } from '../shared/types';
+import { platformFilterToMirrorPlatform } from '../shared/platform';
 import { DashboardPage } from './pages/DashboardPage';
 import { CatalogPage } from './pages/CatalogPage';
+import { GameDetailPage } from './pages/GameDetailPage';
 import { Button } from './components/ui/Button';
 import type { Route } from './routes';
 import styles from './App.module.scss';
@@ -48,6 +50,7 @@ export default function App() {
   const [library, setLibrary] = useState<LibraryGame[]>([]);
   const [downloads, setDownloads] = useState<DownloadTask[]>([]);
   const [authState, setAuthState] = useState<LewdZoneAuthState>({ isAuthenticated: false, user: null });
+  const [runningSlugs, setRunningSlugs] = useState<Set<string>>(new Set());
   const [route, setRoute] = useState<Route>({ page: 'dashboard' });
   const [catalogQuery, setCatalogQuery] = useState<CatalogQuery>({ page: 1, sort: 'Last Update' });
   const [bossBlur, setBossBlur] = useState(false);
@@ -98,8 +101,18 @@ export default function App() {
       })
       .catch(() => undefined);
 
+    void window.desktop?.library
+      .getRunning()
+      .then((value) => {
+        if (!cancelled) setRunningSlugs(new Set(value.map((r) => r.slug)));
+      })
+      .catch(() => undefined);
+
     const unsubscribes = [
       window.desktop?.library.onUpdated(setLibrary),
+      window.desktop?.library.onRunning((value) =>
+        setRunningSlugs(new Set(value.map((r) => r.slug)))
+      ),
       window.desktop?.downloads.onUpdated(setDownloads),
       window.desktop?.auth.onStateChanged(setAuthState),
       window.desktop?.privacy.onBossKey(setBossBlur),
@@ -267,7 +280,18 @@ export default function App() {
               openGame={openGame}
             />
           ) : route.page === 'game' ? (
-            <PlaceholderPage title="Game Details" />
+            <GameDetailPage
+              slug={route.slug}
+              version={route.version}
+              preferredPlatform={platformFilterToMirrorPlatform(settings?.defaultPlatform)}
+              library={library}
+              downloads={downloads}
+              runningSlugs={runningSlugs}
+              authState={authState}
+              installedSlugs={installedSlugs}
+              navigate={navigate}
+              openGame={openGame}
+            />
           ) : route.page === 'library' ? (
             <PlaceholderPage title="Library" />
           ) : route.page === 'downloads' ? (
@@ -280,10 +304,13 @@ export default function App() {
         </main>
       </div>
 
-      {/* Org-standard shell (ELECTRON-STANDARDS §6): icon-only bottom
-          dock. LZ's flat six-destination nav gains nothing from a
-          sidebar over the dock, so it follows the standard; counts
-          ride as badges on the dock icons. */}
+      {/* Bottom navigation, NH-style floating pill dock (icon + label):
+          LZ is a wide-window consumer storefront whose destinations
+          carry live counts (downloads/updates) and whose pages end in
+          pagination/footers — labels aid first-run discoverability,
+          and the centered pill leaves the wide window edges as
+          intentional background instead of an empty full-width bar
+          (the r34v pattern). In-flow, so content never hides under it. */}
       <nav className={styles.dock} aria-label="Primary">
         {NAV_ITEMS.map((item) => {
           const Icon = item.icon;
@@ -305,6 +332,7 @@ export default function App() {
               aria-current={active ? 'page' : undefined}
             >
               <Icon size={20} aria-hidden />
+              <span className={styles.dockLabel}>{item.label}</span>
               {badge !== null && <span className={styles.dockBadge}>{badge}</span>}
             </button>
           );

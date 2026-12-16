@@ -7,11 +7,12 @@ export type ButtonSize = 'sm' | 'md' | 'lg';
 interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
   variant?: ButtonVariant;
   size?: ButtonSize;
+  fullWidth?: boolean;
   children: ReactNode;
 }
 
-export function Button({ variant = 'primary', size = 'md', className, children, ...rest }: ButtonProps) {
-  const classes = [styles.button, styles[variant], styles[size], className ?? ''].filter(Boolean).join(' ');
+export function Button({ variant = 'primary', size = 'md', fullWidth = false, className, children, ...rest }: ButtonProps) {
+  const classes = [styles.button, styles[variant], styles[size], fullWidth ? styles.fullWidth : '', className ?? ''].filter(Boolean).join(' ');
   return (
     <button type="button" className={classes} {...rest}>
       {children}

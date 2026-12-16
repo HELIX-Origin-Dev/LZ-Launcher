@@ -81,26 +81,33 @@
   min-height: 0;
 }
 
-// ── Bottom dock (org standard, ELECTRON-STANDARDS §6) ───────────────────────
+// ── Floating bottom dock (NH pattern, chosen over r34v's full-width bar) ────
+// Centered pill in flow at the shell bottom: icon + tiny label stacked,
+// count badges on destinations. In-flow so content never hides beneath it.
 .dock {
   display: flex;
   align-items: center;
-  justify-content: center;
-  gap: t.$space-2;
-  padding: t.$space-2;
+  gap: t.$space-1;
+  align-self: center;
+  max-width: calc(100% - t.$space-6);
+  margin: 0 auto t.$space-3;
+  padding: t.$space-1 t.$space-2;
   background: t.$color-bg-raised;
-  border-top: 1px solid t.$color-border;
+  border: 1px solid t.$color-border;
+  border-radius: t.$radius-full;
+  box-shadow: t.$shadow-md;
+  overflow-x: auto;
   flex: none;
 }
 
 .dockButton {
   position: relative;
   display: flex;
+  flex-direction: column;
   align-items: center;
-  justify-content: center;
-  width: 2.75rem;
-  height: 2.25rem;
-  border-radius: t.$radius-md;
+  gap: 0.1rem;
+  padding: t.$space-2 t.$space-3;
+  border-radius: t.$radius-full;
   color: t.$color-text-muted;
   transition: background t.$duration-fast, color t.$duration-fast;
 
@@ -115,20 +122,26 @@
   color: t.$color-accent-text;
 }
 
+.dockLabel {
+  font-size: t.$font-size-xs;
+  font-weight: t.$font-weight-medium;
+  white-space: nowrap;
+}
+
 .dockBadge {
   position: absolute;
-  top: 2px;
-  right: 2px;
-  min-width: 16px;
-  height: 16px;
-  padding: 0 4px;
+  top: t.$space-1;
+  inset-inline-end: t.$space-1;
+  min-width: 1.1rem;
+  padding: 0 0.3rem;
   border-radius: t.$radius-full;
   background: t.$color-accent;
   color: t.$color-on-accent;
-  font-size: 10px;
+  font-size: 0.65rem;
   font-weight: t.$font-weight-bold;
-  line-height: 16px;
+  line-height: 1.4;
   text-align: center;
+  font-variant-numeric: tabular-nums;
 }
 
 .main {

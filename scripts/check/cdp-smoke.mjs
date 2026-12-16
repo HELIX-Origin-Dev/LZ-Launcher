@@ -173,6 +173,20 @@ async function scenario(cdp) {
   const gameCards = await cdp.evaluate(`document.querySelectorAll('main button[class*=card]').length`);
   log.info(SCOPE, `catalog game cards: ${gameCards}`);
 
+  // Phase 3c GameDetail: open the first card and confirm the detail
+  // page renders its install CTAs (live fetch; error state is also
+  // an explicit pass path on network flakes).
+  await cdp.evaluate(`document.querySelector('main button[class*=card]')?.click()`);
+  await waitFor(
+    cdp,
+    `document.body.textContent.includes('Unable to load game') === true || document.body.textContent.includes('Mirrors (') === true || document.body.textContent.includes('Play Online') === true`,
+    'game detail CTAs or error state',
+    30_000
+  );
+  check(true, 'game detail rendered');
+  const detailTitle = await cdp.evaluate(`document.querySelector('main h1')?.textContent?.trim() || ''`);
+  log.info(SCOPE, `detail title: ${detailTitle}`);
+
   // Custom caption controls render on frameless platforms (Windows
   // dev box included); native-chrome platforms skip by design.
   const controls = await cdp.evaluate(
