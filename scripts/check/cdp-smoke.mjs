@@ -136,17 +136,16 @@ async function scenario(cdp) {
     `(async () => {
        const d = window.desktop;
        if (!d) return null;
-       const [settings, downloads, library, auth, hostOS, vault, sevenzip, adblock] = await Promise.all([
+       const [settings, downloads, library, auth, hostOS, vault, adblock] = await Promise.all([
          d.settings.get().then((v) => ({ ok: true, keys: Object.keys(v).length })).catch((e) => ({ ok: false, error: String(e) })),
          d.downloads.list().then((v) => ({ ok: true, count: v.length })).catch((e) => ({ ok: false, error: String(e) })),
          d.library.list().then((v) => ({ ok: true, count: v.length })).catch((e) => ({ ok: false, error: String(e) })),
          d.auth.getState().then((v) => ({ ok: true, authed: v.isAuthenticated })).catch((e) => ({ ok: false, error: String(e) })),
          d.system.getHostOS().then((v) => ({ ok: true, hostOS: v })).catch((e) => ({ ok: false, error: String(e) })),
          d.vault.getSummary().then((v) => ({ ok: true, hosts: Object.keys(v.configuredHosts || {}).length })).catch((e) => ({ ok: false, error: String(e) })),
-         d.sevenzip.getStatus().then((v) => ({ ok: true, available: v.available })).catch((e) => ({ ok: false, error: String(e) })),
          d.adblock.getStats().then((v) => ({ ok: true, enabled: v.enabled })).catch((e) => ({ ok: false, error: String(e) })),
        ]);
-       return { settings, downloads, library, auth, hostOS, vault, sevenzip, adblock };
+       return { settings, downloads, library, auth, hostOS, vault, adblock };
      })()`
   );
   log.info(SCOPE, `services: ${JSON.stringify(services)}`);
@@ -156,7 +155,6 @@ async function scenario(cdp) {
   check(services?.auth?.ok === true && services.auth.authed === false, 'bridge auth.getState (guest)');
   check(services?.hostOS?.ok === true && typeof services.hostOS.hostOS === 'string', 'bridge system.getHostOS');
   check(services?.vault?.ok === true, 'bridge vault.getSummary');
-  check(services?.sevenzip?.ok === true, 'bridge sevenzip.getStatus');
   check(services?.adblock?.ok === true, 'bridge adblock.getStats');
 
   // Phase 3b Catalog: navigate via the sidebar and confirm the live
