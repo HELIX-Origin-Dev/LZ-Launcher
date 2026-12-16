@@ -87,7 +87,7 @@ import {
   openAdBlockedWebGame,
   stopRunningGame,
 } from './gameLauncher';
-import { computeDirectorySize, getExtractorStatus } from './extractor';
+import { computeDirectorySize } from './extractor';
 import { scanConfiguredFolders } from './libraryScan';
 import {
   clearVaultCredential,
@@ -247,7 +247,6 @@ export function registerIpcHandlers(deps: IpcHandlerDeps): void {
   });
 
   // --- Archive extractor status (installed tools + bundled 7-Zip) ---
-  ipcMain.handle(IpcChannel.extractor.getStatus, () => getExtractorStatus());
 
   // --- LewdZone auth (password sign-in only) ---
   ipcMain.handle(IpcChannel.auth.getState, () => getAuthState());

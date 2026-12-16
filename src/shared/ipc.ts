@@ -45,7 +45,6 @@ import type {
   ProfileListItem,
   QuickSearchItem,
   RunningGameState,
-  ExtractorStatus,
   TagItem,
 } from './types';
 import type { HostOS } from './platform';
@@ -86,10 +85,6 @@ export const IpcChannel = {
     getListGames: 'store:getListGames',
     clearCache: 'store:clearCache',
     getCacheStats: 'store:getCacheStats',
-  },
-
-  extractor: {
-    getStatus: 'extractor:getStatus',
   },
 
   auth: {
@@ -232,10 +227,6 @@ export interface DesktopBridge {
     getListGames: (listRef: string) => Promise<import('./types').GameSummary[]>;
     clearCache: () => Promise<void>;
     getCacheStats: () => Promise<CacheStats>;
-  };
-
-  extractor: {
-    getStatus: () => Promise<ExtractorStatus>;
   };
 
   auth: {

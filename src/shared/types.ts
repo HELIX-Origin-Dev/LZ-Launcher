@@ -198,21 +198,7 @@ export interface CacheStats {
   bytes: number;
 }
 
-export type ExtractorTier = 'installed' | 'bundled' | 'os';
-
-export interface ExtractorToolInfo {
-  id: string;
-  label: string;
-  tier: ExtractorTier;
-  binary: string;
-  version: string | null;
-  formats: string[];
-}
-
-export interface ExtractorStatus {
-  tools: ExtractorToolInfo[];
-  bundledVersion: string | null;
-}
+export type ExtractorTier = 'bundled' | 'os';
 
 /** Sidecar identity file written into every install folder (see libraryScan). */
 export interface LzGameMetadata {

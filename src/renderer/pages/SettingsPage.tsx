@@ -1,7 +1,6 @@
 import { useEffect, useState } from 'react';
 import {
   AlertTriangle,
-  Archive,
   ArrowDown,
   ArrowUp,
   Bell,
@@ -24,7 +23,6 @@ import type {
   AppSettings,
   HostVaultSummary,
   LewdZoneAuthState,
-  ExtractorStatus,
   PlatformFilter,
   TagItem,
 } from '../../shared/types';
@@ -105,8 +103,6 @@ export function SettingsPage({ settings, authState, onSettingsPatch, navigate }:
   const [vaultDrafts, setVaultDrafts] = useState<Partial<Record<VaultKey, string>>>({});
   const [pinDraft, setPinDraft] = useState('');
   const [notice, setNotice] = useState<string | null>(null);
-  const [extractorStatus, setExtractorStatus] = useState<ExtractorStatus | null>(null);
-  const [extractorBusy, setExtractorBusy] = useState(false);
   const [adblockStats, setAdblockStats] = useState<AdBlockStats | null>(null);
   const [catalogTags, setCatalogTags] = useState<TagItem[]>([]);
 
@@ -116,12 +112,6 @@ export function SettingsPage({ settings, authState, onSettingsPatch, navigate }:
       .getSummary()
       .then(setVault)
       .catch(() => setVault(null));
-    void window.desktop?.extractor
-      .getStatus()
-      .then((s) => {
-        if (alive) setExtractorStatus(s);
-      })
-      .catch(() => undefined);
     void window.desktop?.adblock
       .getStats()
       .then((s) => {
@@ -140,18 +130,6 @@ export function SettingsPage({ settings, authState, onSettingsPatch, navigate }:
       unsubStats?.();
     };
   }, []);
-
-  const refreshExtractorStatus = async () => {
-    setExtractorBusy(true);
-    try {
-      const status = await window.desktop?.extractor.getStatus();
-      if (status) setExtractorStatus(status);
-    } catch (err: unknown) {
-      setNotice(errorMessage(err));
-    } finally {
-      setExtractorBusy(false);
-    }
-  };
 
   const moveHost = (idx: number, delta: -1 | 1) => {
     const next = [...settings.mirrorPriority];
@@ -215,46 +193,6 @@ export function SettingsPage({ settings, authState, onSettingsPatch, navigate }:
           </button>
         </div>
       )}
-
-      <section className={styles.card}>
-        <h2>
-          <Archive size={16} /> Archive Extraction
-        </h2>
-        <div className={styles.rowInfo}>
-          <strong>Extraction tiers — nothing is downloaded at runtime</strong>
-          <span>
-            Installed archivers are preferred when present; the bundled 7-Zip set ships with the app so extraction always
-            works; the OS tar handler is the floor. The tool used is logged on every install.
-          </span>
-        </div>
-        {extractorStatus ? (
-          extractorStatus.tools.map((tool) => (
-            <div key={tool.id} className={styles.row}>
-              <div className={styles.rowInfo}>
-                <strong className={styles.labelWithBadge}>
-                  {tool.label}
-                  <Badge tone={tool.tier === 'installed' ? 'success' : tool.tier === 'bundled' ? 'accent' : 'neutral'}>
-                    {tool.tier === 'installed' ? 'Installed' : tool.tier === 'bundled' ? 'Bundled' : 'OS floor'}
-                  </Badge>
-                  {tool.version && <span>v{tool.version}</span>}
-                </strong>
-                <span>{tool.binary}</span>
-              </div>
-            </div>
-          ))
-        ) : (
-          <div className={styles.row}>
-            <div className={styles.rowInfo}>
-              <strong>Checking available extractors…</strong>
-            </div>
-          </div>
-        )}
-        <div className={styles.rowActions}>
-          <Button variant="secondary" size="sm" disabled={extractorBusy} onClick={() => void refreshExtractorStatus()}>
-            <RefreshCw size={13} /> {extractorBusy ? 'Probing…' : 'Re-probe Installed Tools'}
-          </Button>
-        </div>
-      </section>
 
       <section className={styles.card}>
         <h2>

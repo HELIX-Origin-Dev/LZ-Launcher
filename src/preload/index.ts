@@ -51,9 +51,6 @@ const IpcChannel = {
     clearCache: 'store:clearCache',
     getCacheStats: 'store:getCacheStats',
   },
-  extractor: {
-    getStatus: 'extractor:getStatus',
-  },
   auth: {
     getState: 'auth:getState',
     refresh: 'auth:refresh',
@@ -166,9 +163,6 @@ const bridge: DesktopBridge = {
     getListGames: (listRef) => ipcRenderer.invoke(IpcChannel.store.getListGames, listRef),
     clearCache: () => ipcRenderer.invoke(IpcChannel.store.clearCache),
     getCacheStats: () => ipcRenderer.invoke(IpcChannel.store.getCacheStats),
-  },
-  extractor: {
-    getStatus: () => ipcRenderer.invoke(IpcChannel.extractor.getStatus),
   },
   auth: {
     getState: () => ipcRenderer.invoke(IpcChannel.auth.getState),
