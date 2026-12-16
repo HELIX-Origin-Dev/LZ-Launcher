@@ -8,7 +8,9 @@ export type Route =
   | { page: 'library' }
   | { page: 'downloads' }
   | { page: 'settings' }
-  | { page: 'profile' };
+  | { page: 'profile' }
+  | { page: 'community' }
+  | { page: 'requests' };
 
 export type Navigate = (route: Route) => void;
 export type OpenGame = (slug: string, version?: string) => void;

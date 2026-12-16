@@ -1,0 +1,334 @@
+@use '../styles/tokens' as *;
+
+.page {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.topBar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.header {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+
+  h2 {
+    margin: 0;
+    font-size: 22px;
+    font-weight: 700;
+    color: $text-primary;
+  }
+}
+
+.meta {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  color: $text-muted;
+  font-size: 12.5px;
+}
+
+.metaItem {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.description {
+  margin: 0;
+  color: $text-secondary;
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 340px;
+  gap: 18px;
+  // Fixed total height matching the rows column exactly:
+  // 28 (sort) + 12 (gap) + 736 (6x116 rows + gaps) + 12 (gap) + 28 (pager).
+  height: 816px;
+  align-items: stretch;
+}
+
+.rowsCol {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+  height: 100%;
+}
+
+.sortRow {
+  height: 28px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.sortLabel {
+  color: $text-muted;
+  font-size: 12px;
+}
+
+.sortBtn {
+  height: 28px;
+  display: inline-flex;
+  align-items: center;
+  padding: 4px 12px;
+  border: 1px solid $border-subtle;
+  border-radius: $radius-pill;
+  background: rgba(255, 255, 255, 0.03);
+  color: $text-secondary;
+  font-size: 12px;
+  cursor: pointer;
+  transition: all $transition-fast;
+
+  &:hover {
+    color: $text-primary;
+    border-color: $accent-border;
+  }
+}
+
+.sortBtnActive {
+  background: $accent-muted;
+  border-color: $accent-border;
+  color: $text-primary;
+  font-weight: 600;
+}
+
+.rows {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+// Fixed row height (96px thumb + 2x10px padding). No flex stretching:
+// selecting a row or enriching its data can never resize any row.
+.gameRow {
+  flex: none;
+  height: 116px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  padding: 10px 12px;
+  text-align: left;
+  color: $text-primary;
+  background: $bg-card;
+  border: 1px solid $border-subtle;
+  border-radius: $radius-md;
+  cursor: pointer;
+  transition: border-color $transition-fast, background $transition-fast;
+
+  &:hover {
+    border-color: $accent-border;
+    background: rgba(255, 255, 255, 0.04);
+  }
+}
+
+.gameRowActive {
+  border-color: $accent-border;
+  background: $accent-muted;
+}
+
+.pager {
+  height: 28px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  color: $text-muted;
+  font-size: 12px;
+}
+
+.pagerBtn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border: 1px solid $border-subtle;
+  border-radius: $radius-sm;
+  background: $bg-card;
+  color: $text-primary;
+  cursor: pointer;
+  transition: all $transition-fast;
+
+  &:hover:not(:disabled) {
+    border-color: $accent-border;
+  }
+
+  &:disabled {
+    opacity: 0.35;
+    cursor: default;
+  }
+}
+
+.rowThumb,
+.rowThumbFallback {
+  flex: 0 0 168px;
+  width: 168px;
+  height: 96px;
+  border-radius: $radius-sm;
+  object-fit: cover;
+  background: $bg-input;
+}
+
+.rowThumbFallback {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: $text-secondary;
+}
+
+.blurred {
+  filter: blur(14px) brightness(0.75);
+}
+
+.rowBody {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+
+  strong {
+    font-size: 13.5px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+}
+
+.rowMeta {
+  color: $text-secondary;
+  font-size: 12px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.rowExcerpt {
+  color: $text-muted;
+  font-size: 12px;
+  line-height: 1.45;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.rowStats {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  color: $text-muted;
+  font-size: 11.5px;
+}
+
+.statItem {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.previewCol {
+  position: sticky;
+  top: 16px;
+  // Fixed height matching the rows column (see .layout). Sections keep
+  // uniform spacing; only the excerpt area flexes/scrolls internally,
+  // so the pane size never changes with the selected item.
+  height: 100%;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px;
+  background: $bg-card;
+  border: 1px solid $border-subtle;
+  border-radius: $radius-md;
+
+  // No hover zoom on the main preview image (unneeded GPU work).
+  .previewMain:hover img {
+    transform: none;
+    transition: none;
+  }
+
+  h3 {
+    margin: 0;
+    font-size: 16px;
+    font-weight: 700;
+    color: $text-primary;
+  }
+}
+
+.previewMeta {
+  color: $text-secondary;
+  font-size: 12.5px;
+}
+
+.previewExcerpt {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  margin: 0;
+  color: $text-secondary;
+  font-size: 12.5px;
+  line-height: 1.55;
+}
+
+.previewThumbs {
+  display: flex;
+  gap: 8px;
+}
+
+.previewThumb {
+  display: block;
+  width: 72px;
+  height: 44px;
+  border-radius: $radius-sm;
+  object-fit: cover;
+  background: $bg-input;
+}
+
+.previewTags {
+  color: $accent;
+  font-size: 11.5px;
+  line-height: 1.5;
+}
+
+.previewActions {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+@media (max-width: 900px) {
+  .layout {
+    grid-template-columns: 1fr;
+    height: auto;
+  }
+
+  .previewCol {
+    position: static;
+    order: -1;
+    height: auto;
+    overflow: visible;
+  }
+
+  .previewExcerpt {
+    flex: none;
+    overflow-y: visible;
+  }
+}

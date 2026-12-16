@@ -1,12 +1,14 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import {
   Download,
+  Inbox,
   LayoutDashboard,
   LibraryBig,
   Lock,
   Settings as SettingsIcon,
   Sparkles,
   User,
+  Users,
 } from 'lucide-react';
 import type {
   AppInfo,
@@ -25,6 +27,8 @@ import { LibraryPage } from './pages/LibraryPage';
 import { DownloadsPage } from './pages/DownloadsPage';
 import { SettingsPage } from './pages/SettingsPage';
 import { ProfilePage } from './pages/ProfilePage';
+import { CommunityPage } from './pages/CommunityPage';
+import { RequestsPage } from './pages/RequestsPage';
 import appIcon from './assets/app-icon.png';
 
 /** Accent preset triplets applied as CSS variables on the shell. */
@@ -64,6 +68,8 @@ const NAV_ITEMS: { page: Route['page']; label: string; icon: typeof LayoutDashbo
   { page: 'catalog', label: 'Catalog', icon: Sparkles },
   { page: 'library', label: 'Library', icon: LibraryBig },
   { page: 'downloads', label: 'Downloads', icon: Download },
+  { page: 'community', label: 'Community', icon: Users },
+  { page: 'requests', label: 'Requests', icon: Inbox },
   { page: 'settings', label: 'Settings', icon: SettingsIcon },
   { page: 'profile', label: 'Profile', icon: User },
 ];
@@ -92,6 +98,17 @@ export default function App() {
   const [locked, setLocked] = useState(false);
   const [pinInput, setPinInput] = useState('');
   const [pinError, setPinError] = useState<string | null>(null);
+  const [toast, setToast] = useState<string | null>(null);
+
+  const notify = useCallback((message: string) => {
+    setToast(message);
+  }, []);
+
+  useEffect(() => {
+    if (!toast) return;
+    const t = setTimeout(() => setToast(null), 4000);
+    return () => clearTimeout(t);
+  }, [toast]);
 
   const refreshSettings = useCallback(async () => {
     try {
@@ -353,6 +370,14 @@ export default function App() {
             ) : (
               <PlaceholderPage title="Settings" />
             )
+          ) : route.page === 'community' ? (
+            <CommunityPage
+              openGame={openGame}
+              blur={Boolean(settings?.sfwBlurCovers)}
+              notify={notify}
+            />
+          ) : route.page === 'requests' ? (
+            <RequestsPage authState={authState} navigate={navigate} notify={notify} />
           ) : (
             <ProfilePage
               authState={authState}
@@ -362,6 +387,12 @@ export default function App() {
             />
           )}
       </main>
+
+      {toast && (
+        <div className={styles.toast} role="status">
+          {toast}
+        </div>
+      )}
 
       {/* Bottom navigation bar (r34v pattern): icon-only buttons,
           names in tooltips/aria-labels, counts as icon badges.

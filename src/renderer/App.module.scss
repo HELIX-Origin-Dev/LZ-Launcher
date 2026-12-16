@@ -9,6 +9,23 @@
   color: t.$color-text;
 }
 
+.toast {
+  position: absolute;
+  left: 50%;
+  bottom: 64px;
+  transform: translateX(-50%);
+  z-index: 60;
+  max-width: min(560px, 90vw);
+  padding: 10px 16px;
+  border-radius: t.$radius-md;
+  border: 1px solid t.$color-border;
+  background: t.$color-bg-raised;
+  color: t.$color-text;
+  font-size: t.$font-size-sm;
+  box-shadow: t.$shadow-lg;
+  pointer-events: none;
+}
+
 .titlebar {
   position: relative;
   display: flex;

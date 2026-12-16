@@ -202,3 +202,25 @@ $z-dropdown: 200;
 $z-overlay: 300;
 $z-modal: 400;
 $z-toast: 500;
+
+// ── Backup-stylesheet aliases ───────────────────────────────────────────────
+// Community/Requests/ListGamesView stylesheets ported from the backup app
+// use its token names; map them onto the canonical rebuild tokens above.
+$text-primary: $color-text;
+$text-secondary: $color-text-muted;
+$text-muted: $color-text-subtle;
+$accent: $color-accent;
+$accent-text: $color-accent-text;
+$accent-subtle: $color-accent-soft;
+$accent-muted: $color-accent-soft;
+$accent-border: color-mix(in srgb, $color-accent 45%, transparent);
+$bg-surface: $color-bg-raised;
+$bg-elevated: $color-bg-raised;
+$bg-card: $color-surface;
+$bg-input: $color-surface;
+$border-subtle: $color-border;
+$border-default: $color-border;
+$border-strong: $color-border-strong;
+$radius-xs: 6px;
+$radius-pill: $radius-full;
+$transition-fast: $duration-fast $ease-standard;
