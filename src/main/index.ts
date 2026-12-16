@@ -368,10 +368,7 @@ function registerAllIpcHandlers(): void {
   });
 }
 
-const gotLock = app.requestSingleInstanceLock();
-if (!gotLock) {
-  app.quit();
-} else {
+function beginLifecycle(): void {
   app.on('second-instance', () => {
     const win = BrowserWindow.getAllWindows()[0];
     if (win) {
@@ -457,4 +454,26 @@ if (!gotLock) {
   app.on('window-all-closed', () => {
     if (getPlatform().id !== 'macos' && (!appTray || isQuitting)) app.quit();
   });
+}
+
+// Single-instance lock, with dev-restart tolerance: the dev watcher
+// kills then respawns this process, and the old instance can still
+// hold the lock (and userData cache handles) while tearing down. A
+// fresh instance that initializes against that half-dead profile
+// produces disk-cache "Access is denied (0x5)" failures. Retry for
+// up to ~10s for the lock to free up — still strictly one instance:
+// the lifecycle only begins once this process holds the lock.
+if (!app.requestSingleInstanceLock()) {
+  void (async () => {
+    for (let i = 0; i < 40; i++) {
+      await new Promise((resolve) => setTimeout(resolve, 250));
+      if (app.requestSingleInstanceLock()) {
+        beginLifecycle();
+        return;
+      }
+    }
+    app.quit();
+  })();
+} else {
+  beginLifecycle();
 }

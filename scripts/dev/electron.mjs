@@ -16,6 +16,7 @@
  */
 import fs from 'node:fs';
 import path from 'node:path';
+import { execFileSync } from 'node:child_process';
 import {
   run,
   spawnBackground,
@@ -82,15 +83,34 @@ async function main() {
   // returning does not mean file handles are released yet, and the
   // Unix SIGTERM path is async outright).
   let restartPending = false;
-  // Extra settle window after the old process exits: the direct child
-  // (electron shim) can exit slightly before the real Electron process
-  // has released its userData cache handles. Relaunching inside that
-  // gap reproduces the same access-denied cache errors.
-  let restartSettleUntil = 0;
+  // After the old process exits, poll until no Electron process for
+  // THIS app remains: the direct child (electron shim) can exit while
+  // the real Electron/GPU processes are still tearing down and holding
+  // userData cache handles — a fixed settle delay proved too short
+  // under load and still produced access-denied cache errors.
+  let waitingForTeardown = false;
+
+  const appElectronStillRunning = () => {
+    if (process.platform !== 'win32') return false;
+    try {
+      const out = execFileSync(
+        'powershell',
+        [
+          '-NoProfile',
+          '-Command',
+          `(Get-CimInstance Win32_Process -Filter "Name='electron.exe'" | Where-Object { $_.CommandLine -like '*lz-launcher*dist-electron*' }).Count`,
+        ],
+        { encoding: 'utf8', timeout: 5000 }
+      );
+      return Number(String(out).trim()) > 0;
+    } catch {
+      return false;
+    }
+  };
 
   const tryLaunch = () => {
     if (!exists(ELECTRON_ENTRY)) return;
-    if (Date.now() < restartSettleUntil) return;
+    if (waitingForTeardown) return;
     // Relaunch only when the compiled entry actually changed. Polling every
     // 500ms with an unconditional kill+relaunch (the previous behaviour)
     // restarted Electron forever and it never survived startup.
@@ -124,8 +144,15 @@ async function main() {
       }
       if (restartOnChange && restartPending) {
         restartPending = false;
-        restartSettleUntil = Date.now() + 1500;
-        setTimeout(tryLaunch, 1600);
+        waitingForTeardown = true;
+        void (async () => {
+          const deadline = Date.now() + 10_000;
+          while (appElectronStillRunning() && Date.now() < deadline) {
+            await new Promise((resolve) => setTimeout(resolve, 250));
+          }
+          waitingForTeardown = false;
+          tryLaunch();
+        })();
         return;
       }
       if (!restartOnChange) {
