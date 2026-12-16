@@ -8,7 +8,7 @@
  * Composition root: services are constructed in `whenReady` and injected
  * through narrow interfaces as they land (Phase 2).
  */
-import { app, BrowserWindow, globalShortcut, Menu, nativeImage, screen, session, shell, Tray } from 'electron';
+import { app, BrowserWindow, globalShortcut, Menu, nativeImage, protocol, screen, session, shell, Tray } from 'electron';
 import fs from 'node:fs';
 import { mkdir } from 'node:fs/promises';
 import path from 'node:path';
@@ -17,6 +17,7 @@ import { IpcEvent } from '../shared/ipc';
 import { registerIpcHandlers } from './services/ipcHandlers';
 import {
   flushStore,
+  getLibraryGame,
   getSettings,
   hasPrivacyPin,
   initStore,
@@ -44,7 +45,8 @@ import { attachAdBlockerToSession, initAdBlocker, onAdBlockStats } from './servi
 import { onRunningGamesChanged } from './services/gameLauncher';
 import { hardenSessionPermissions } from './services/security';
 import { clampWindowGeometry } from './services/windowSizing';
-import { scanConfiguredFolders } from './services/libraryScan';
+import { GAME_METADATA_ZIP, scanConfiguredFolders } from './services/libraryScan';
+import { readZipEntryMatching } from './services/sidecarZip';
 
 /**
  * Compiled layout, relative to `dist-electron/main/`:
@@ -83,6 +85,51 @@ function resolveAppIconPath(): string | undefined {
 // explicitly from the canonical app name.
 app.setName('LZ Launcher');
 app.setPath('userData', appDirs.dataDir);
+
+// lzsidecar:// streams images straight out of per-game sidecar archives
+// (lz-metadata.cbz: images/cover.*, images/screenshots/*) so cards never
+// refetch cover art from the network. Must register before ready.
+protocol.registerSchemesAsPrivileged([
+  { scheme: 'lzsidecar', privileges: { standard: true, secure: true, supportFetchAPI: true } },
+]);
+
+const SIDECAR_MIME: Record<string, string> = {
+  jpg: 'image/jpeg',
+  jpeg: 'image/jpeg',
+  png: 'image/png',
+  webp: 'image/webp',
+  gif: 'image/gif',
+  avif: 'image/avif',
+};
+
+function registerSidecarProtocol(): void {
+  protocol.handle('lzsidecar', async (request) => {
+    try {
+      const url = new URL(request.url);
+      const parts = url.pathname.split('/').filter(Boolean).map(decodeURIComponent);
+      const slug = parts[0];
+      const kind = parts[1];
+      if (url.hostname !== 'game' || !slug || !kind) return new Response('bad request', { status: 400 });
+      const game = getLibraryGame(slug);
+      const installDir = game?.installDir;
+      if (!installDir) return new Response('not found', { status: 404 });
+      const zipPath = path.join(installDir, GAME_METADATA_ZIP);
+      const hit =
+        kind === 'cover'
+          ? readZipEntryMatching(zipPath, (n) => n.startsWith('images/cover.'))
+          : kind === 'shot'
+            ? readZipEntryMatching(zipPath, (n) => n.startsWith(`images/screenshots/${parts[2]}.`))
+            : null;
+      if (!hit) return new Response('not found', { status: 404 });
+      const ext = hit.name.split('.').pop()?.toLowerCase() || '';
+      return new Response(new Uint8Array(hit.data), {
+        headers: { 'Content-Type': SIDECAR_MIME[ext] || 'application/octet-stream' },
+      });
+    } catch {
+      return new Response('error', { status: 500 });
+    }
+  });
+}
 // Frameless app with renderer-drawn controls: skip building the
 // default application menu entirely (startup cost, Electron perf docs).
 Menu.setApplicationMenu(null);
@@ -318,6 +365,7 @@ if (!gotLock) {
   });
 
   void app.whenReady().then(async () => {
+    registerSidecarProtocol();
     // Directory creation is off the critical path (async, unawaited):
     // nothing at window-create time depends on these existing yet.
     void Promise.allSettled(

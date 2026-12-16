@@ -231,6 +231,21 @@ export interface LzGameMetadata {
   executableType: LibraryGame['executableType'];
   source: 'smart' | 'mirror' | 'split' | 'scan';
   installedAt: number;
+  // Full catalog metadata captured at install/enrichment time, so the
+  // folder re-identifies completely offline and detail-adjacent UI
+  // never needs a re-fetch for identity data. All optional: scan-born
+  // sidecars may only have what discovery could prove.
+  url?: string;
+  state?: string;
+  censorship?: string;
+  synopsis?: string;
+  screenshots?: string[];
+  ratingAverage?: number;
+  ratingVotes?: number;
+  releaseDate?: string;
+  views?: string;
+  expectedSizeBytes?: number;
+  developerUrl?: string;
 }
 
 export interface SaveBackupSnapshot {

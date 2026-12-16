@@ -31,30 +31,100 @@ import {
 import { discoverLaunchTarget } from './gameLauncher';
 import { computeDirectorySize } from './extractor';
 import { getGameDetail, searchQuick } from './lewdzoneClient';
+import { buildZip, listZipEntries, readZipEntry, type ZipEntryData } from './sidecarZip';
 
 export const GAME_METADATA_FILE = 'lz-metadata.json';
+/** CBZ-style archive (zip of images + metadata.json) — streams well. */
+export const GAME_METADATA_ZIP = 'lz-metadata.cbz';
+const METADATA_ENTRY = 'metadata.json';
 
+/** Renderer-facing URL served from the sidecar zip by main (index.ts). */
+export function sidecarCoverUrl(slug: string): string {
+  return `lzsidecar://game/${encodeURIComponent(slug)}/cover`;
+}
+
+export function hasSidecarCover(folder: string): boolean {
+  return listZipEntries(path.join(folder, GAME_METADATA_ZIP)).some((n) => n.startsWith('images/cover.'));
+}
+
+const IMAGE_EXT_BY_TYPE: Record<string, string> = {
+  'image/jpeg': 'jpg',
+  'image/png': 'png',
+  'image/webp': 'webp',
+  'image/gif': 'gif',
+  'image/avif': 'avif',
+};
+
+/** Best-effort bounded image fetch for sidecar bundling (never fatal). */
+export async function fetchSidecarImage(
+  url: string
+): Promise<{ ext: string; data: Buffer } | null> {
+  if (!url || !/^https?:\/\//i.test(url)) return null;
+  try {
+    const res = await fetch(url, {
+      headers: { 'User-Agent': 'Mozilla/5.0 LZ-Launcher sidecar' },
+      signal: AbortSignal.timeout(10_000),
+    });
+    if (!res.ok) return null;
+    const typeExt = IMAGE_EXT_BY_TYPE[(res.headers.get('content-type') || '').split(';')[0].trim()];
+    const pathExt = url.split('?')[0].split('.').pop()?.toLowerCase();
+    const ext = typeExt || (pathExt && /^[a-z0-9]{2,5}$/.test(pathExt) ? pathExt : 'jpg');
+    const data = Buffer.from(await res.arrayBuffer());
+    if (!data.length || data.length > 8 * 1024 * 1024) return null;
+    return { ext, data };
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Write the game sidecar as a small zip: `metadata.json` (full identity
+ * + catalog metadata) plus `images/cover.*` and up to six screenshots,
+ * downloaded once so cards/detail can stream them locally forever.
+ * Replaces any legacy plain-json sidecar. Returns whether a cover was
+ * bundled (callers then point coverUrl at the lzsidecar:// stream).
+ */
 export async function writeGameMetadata(
   installDir: string,
   meta: Omit<LzGameMetadata, 'app' | 'kind'>
-): Promise<void> {
+): Promise<{ hasCover: boolean }> {
   const payload: LzGameMetadata = { app: 'lz-launcher', kind: 'game-install', ...meta };
   try {
     await fsp.mkdir(installDir, { recursive: true });
-    const target = path.join(installDir, GAME_METADATA_FILE);
+    const entries: ZipEntryData[] = [
+      { name: METADATA_ENTRY, data: Buffer.from(`${JSON.stringify(payload, null, 2)}\n`, 'utf8') },
+    ];
+    let hasCover = false;
+    const cover = await fetchSidecarImage(meta.coverUrl || '');
+    if (cover) {
+      entries.push({ name: `images/cover.${cover.ext}`, data: cover.data });
+      hasCover = true;
+    }
+    const shots = (meta.screenshots || []).slice(0, 6);
+    for (let i = 0; i < shots.length; i++) {
+      const shot = await fetchSidecarImage(shots[i]);
+      if (shot) entries.push({ name: `images/screenshots/${i}.${shot.ext}`, data: shot.data });
+    }
+    const target = path.join(installDir, GAME_METADATA_ZIP);
     const tmp = `${target}.tmp`;
-    await fsp.writeFile(tmp, `${JSON.stringify(payload, null, 2)}\n`, 'utf8');
+    await fsp.writeFile(tmp, buildZip(entries));
     await fsp.rename(tmp, target);
+    await fsp.rm(path.join(installDir, GAME_METADATA_FILE), { force: true }).catch(() => undefined);
+    return { hasCover };
   } catch {
     // Sidecar is an optimization for re-identification; the library
     // entry itself is already persisted. Never fail an install on it.
+    return { hasCover: false };
   }
 }
 
 async function readGameMetadata(dir: string): Promise<LzGameMetadata | null> {
+  // Zip sidecar first, legacy plain-json second.
+  const fromZip = readZipEntry(path.join(dir, GAME_METADATA_ZIP), METADATA_ENTRY);
+  const raw = fromZip ? fromZip.toString('utf8') : null;
   try {
-    const raw = await fsp.readFile(path.join(dir, GAME_METADATA_FILE), 'utf8');
-    const parsed = JSON.parse(raw) as Partial<LzGameMetadata>;
+    const text = raw ?? (await fsp.readFile(path.join(dir, GAME_METADATA_FILE), 'utf8'));
+    const parsed = JSON.parse(text) as Partial<LzGameMetadata>;
     if (parsed.app !== 'lz-launcher' || parsed.kind !== 'game-install' || !parsed.slug) return null;
     return parsed as LzGameMetadata;
   } catch {
@@ -105,6 +175,34 @@ interface SiteMatch {
   postId?: number;
   version?: string;
   tags: string[];
+  // Full-metadata extras for the generated sidecar (from game detail).
+  url?: string;
+  state?: string;
+  censorship?: string;
+  synopsis?: string;
+  screenshots?: string[];
+  ratingAverage?: number;
+  ratingVotes?: number;
+  releaseDate?: string;
+  views?: string;
+  expectedSizeBytes?: number;
+  developerUrl?: string;
+}
+
+function matchSidecarExtras(match: SiteMatch): Partial<LzGameMetadata> {
+  return {
+    url: match.url,
+    state: match.state,
+    censorship: match.censorship,
+    synopsis: match.synopsis,
+    screenshots: match.screenshots,
+    ratingAverage: match.ratingAverage,
+    ratingVotes: match.ratingVotes,
+    releaseDate: match.releaseDate,
+    views: match.views,
+    expectedSizeBytes: match.expectedSizeBytes,
+    developerUrl: match.developerUrl,
+  };
 }
 
 function normalizeTitle(s: string): string {
@@ -177,6 +275,17 @@ async function findSiteMatch(title: string, folderName: string): Promise<SiteMat
         postId: detail.postId || best.postId,
         version: detail.version || best.version,
         tags: (detail.tags || []).map((t) => t.label),
+        url: detail.url || best.url,
+        state: detail.state || best.state,
+        censorship: detail.censorship || best.censorship,
+        synopsis: detail.synopsis || best.synopsis,
+        screenshots: detail.screenshots?.length ? detail.screenshots : best.screenshots,
+        ratingAverage: detail.rating?.average ?? best.ratingAverage,
+        ratingVotes: detail.rating?.votes ?? best.ratingVotes,
+        releaseDate: detail.releaseDate || best.releaseDate,
+        views: detail.views || best.views,
+        expectedSizeBytes: detail.expectedSizeBytes ?? best.expectedSizeBytes,
+        developerUrl: detail.developerUrl || best.developerUrl,
       };
     }
   } catch {
@@ -186,8 +295,13 @@ async function findSiteMatch(title: string, folderName: string): Promise<SiteMat
 }
 
 /** Rewrite the sidecar from a (possibly enriched) library entry. */
-async function writeSidecarFromGame(folder: string, game: LibraryGame, platform: string): Promise<void> {
-  await writeGameMetadata(folder, {
+async function writeSidecarFromGame(
+  folder: string,
+  game: LibraryGame,
+  platform: string,
+  extras: Partial<LzGameMetadata> = {}
+): Promise<{ hasCover: boolean }> {
+  return writeGameMetadata(folder, {
     slug: game.slug,
     title: game.title,
     developer: game.developer,
@@ -200,6 +314,7 @@ async function writeSidecarFromGame(folder: string, game: LibraryGame, platform:
     executableType: game.executableType,
     source: 'scan',
     installedAt: game.installedAt,
+    ...extras,
   });
 }
 
@@ -257,7 +372,13 @@ async function enrichExistingEntry(folder: string, folderName: string): Promise<
   }
   if (updated) {
     const settings = getSettings();
-    await writeSidecarFromGame(folder, updated, String(settings.defaultPlatform || ''));
+    const { hasCover } = await writeSidecarFromGame(
+      folder,
+      updated,
+      String(settings.defaultPlatform || ''),
+      matchSidecarExtras(match)
+    );
+    if (hasCover) patchLibraryGame(updated.slug, { coverUrl: sidecarCoverUrl(updated.slug) });
     return true;
   }
   return false;
@@ -266,7 +387,13 @@ async function enrichExistingEntry(folder: string, folderName: string): Promise<
 async function dirHasAnyFile(dir: string): Promise<boolean> {
   try {
     const entries = await fsp.readdir(dir, { withFileTypes: true });
-    return entries.some((e) => e.isFile() && !e.name.endsWith('.part') && !e.name.endsWith('.tmp'));
+    return entries.some(
+      (e) =>
+        e.isFile() &&
+        !e.name.endsWith('.part') &&
+        !e.name.endsWith('.tmp') &&
+        e.name !== 'lz-download.json'
+    );
   } catch {
     return false;
   }
@@ -295,7 +422,7 @@ async function adoptFolder(folder: string, folderName: string): Promise<LibraryG
       title: meta.title,
       developer: meta.developer || 'Unknown',
       engine: meta.engine || 'Other',
-      coverUrl: meta.coverUrl || '',
+      coverUrl: hasSidecarCover(folder) ? sidecarCoverUrl(meta.slug) : meta.coverUrl || '',
       installedVersion: meta.version || 'Local',
       managedByLauncher: meta.source !== 'scan',
       installDir: folder,
@@ -343,7 +470,16 @@ async function adoptFolder(folder: string, folderName: string): Promise<LibraryG
   });
   // Persist what the scan identified so the next launch binds the
   // folder by metadata instead of re-deriving it heuristically.
-  await writeSidecarFromGame(folder, game, String(platform));
+  const { hasCover } = await writeSidecarFromGame(
+    folder,
+    game,
+    String(platform),
+    match ? matchSidecarExtras(match) : {}
+  );
+  if (hasCover) {
+    // Stream the bundled cover from the sidecar archive from now on.
+    return patchLibraryGame(game.slug, { coverUrl: sidecarCoverUrl(game.slug) }) ?? game;
+  }
   return game;
 }
 

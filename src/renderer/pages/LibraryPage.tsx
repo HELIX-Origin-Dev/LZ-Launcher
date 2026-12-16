@@ -11,7 +11,6 @@ import {
   List,
   Play,
   Plus,
-  RefreshCw,
   Save,
   Square,
   Trash2,
@@ -62,7 +61,6 @@ export function LibraryPage({
 }: LibraryPageProps) {
   const [filterText, setFilterText] = useState('');
   const [selectedCollection, setSelectedCollection] = useState<string>('all');
-  const [checkingUpdates, setCheckingUpdates] = useState(false);
   const [updatingAll, setUpdatingAll] = useState(false);
   const [importOpen, setImportOpen] = useState(false);
   const [propsSlug, setPropsSlug] = useState<string | null>(null);
@@ -101,7 +99,6 @@ export function LibraryPage({
   );
 
   const totalDisk = useMemo(() => library.reduce((sum, g) => sum + (g.diskSizeBytes || 0), 0), [library]);
-  const pendingUpdates = useMemo(() => library.filter((g) => g.hasUpdate).length, [library]);
   // Bulk targets: flagged managed updates + every site-matched local
   // copy (convertible whether or not Check Updates flagged it).
   const bulkTargets = useMemo(
@@ -132,40 +129,29 @@ export function LibraryPage({
     }
   };
 
-  const onCheckUpdates = async () => {
-    setCheckingUpdates(true);
-    try {
-      const res = await window.desktop?.library.checkUpdates();
-      if (res) {
-        const parts: string[] = [];
-        if (res.updatesFound > 0) parts.push(`${res.updatesFound} update(s) available`);
-        if (res.convertibleFound > 0) {
-          parts.push(
-            `${res.convertibleFound} local cop${res.convertibleFound === 1 ? 'y' : 'ies'} can convert by downloading the latest version over it`
-          );
-        }
-        setNotice(
-          parts.length > 0
-            ? `Checked ${res.checked} games: ${parts.join(' · ')}.`
-            : `Checked ${res.checked} games: everything is up to date.`
-        );
-      }
-    } catch (err: unknown) {
-      setNotice(errorMessage(err));
-    } finally {
-      setCheckingUpdates(false);
-    }
-  };
-
+  // Update All is the single update entry point: main first refreshes
+  // versions (the old Check Updates pass), then queues flagged managed
+  // games plus every site-matched local copy for conversion.
   const onUpdateAll = async () => {
     setUpdatingAll(true);
     try {
       const res = await window.desktop?.library.updateAll();
       if (res) {
+        const parts: string[] = [`checked ${res.checked} game${res.checked === 1 ? '' : 's'}`];
+        if (res.updatesFound > 0) parts.push(`${res.updatesFound} update(s)`);
+        if (res.convertibleFound > 0) {
+          parts.push(
+            `${res.convertibleFound} local cop${res.convertibleFound === 1 ? 'y' : 'ies'} converting`
+          );
+        }
+        if (res.queued > 0) {
+          parts.push(`queued ${res.queued} install${res.queued === 1 ? '' : 's'}`);
+        }
+        if (res.skipped > 0) parts.push(`${res.skipped} skipped`);
         setNotice(
           res.queued > 0
-            ? `Queued ${res.queued} update/reinstall${res.queued === 1 ? '' : 's'} — see Downloads. Saves are preserved; local copies convert to launcher-managed.`
-            : 'No flagged games could be queued (already downloading or site unreachable).'
+            ? `${parts.join(' · ')} — see Downloads. Saves are preserved.`
+            : parts.join(' · ')
         );
         if (res.queued > 0) navigate({ page: 'downloads' });
       }
@@ -240,22 +226,14 @@ export function LibraryPage({
           >
             <List size={14} />
           </Button>
-          <Button variant="secondary" size="sm" onClick={() => void onCheckUpdates()} disabled={checkingUpdates || library.length === 0}>
-            <RefreshCw size={14} />{' '}
-            {checkingUpdates ? 'Checking...' : pendingUpdates > 0 ? `Updates (${pendingUpdates})` : 'Check Updates'}
-          </Button>
           <Button
             variant="primary"
             size="sm"
             onClick={() => void onUpdateAll()}
-            disabled={bulkTargets === 0 || updatingAll}
-            title={
-              bulkTargets === 0
-                ? 'Nothing to queue — run Check Updates to flag managed updates (site-matched local copies are always included)'
-                : 'Queue latest-version installs over flagged games and every site-matched local copy (converts them to launcher-managed; saves preserved)'
-            }
+            disabled={library.length === 0 || updatingAll}
+            title="Check every game against the site, then queue latest-version installs over games with updates and over site-matched local copies (converting them to launcher-managed; saves preserved)"
           >
-            <Download size={14} /> {updatingAll ? 'Queueing...' : `Update All (${bulkTargets})`}
+            <Download size={14} /> {updatingAll ? 'Checking & queueing...' : `Update All (${bulkTargets})`}
           </Button>
           <Button variant="primary" size="sm" onClick={() => setImportOpen(true)}>
             <FolderPlus size={14} /> Import Local Game

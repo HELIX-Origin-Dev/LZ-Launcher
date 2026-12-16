@@ -51,6 +51,7 @@ import {
 import {
   cancelDownloadTask,
   clearFinishedDownloadTasks,
+  forgetDownloadsForSlug,
   initDownloadManager,
   listDownloadTasks,
   pauseDownloadTask,
@@ -334,7 +335,10 @@ export function registerIpcHandlers(deps: IpcHandlerDeps): void {
     const existing = getLibraryGame(slug);
     stopRunningGame(slug);
     if (deleteFiles && existing?.installDir) {
+      // Removing the install folder takes its lz-metadata.json sidecar
+      // with it; also drop any queued downloads + download sidecar.
       await fsp.rm(existing.installDir, { recursive: true, force: true });
+      forgetDownloadsForSlug(slug);
     }
     removeLibraryGame(slug);
   });
@@ -366,8 +370,14 @@ export function registerIpcHandlers(deps: IpcHandlerDeps): void {
       tags: ['Imported'],
     });
   });
-  ipcMain.handle(IpcChannel.library.checkUpdates, async () => {
-    await waitForStoreReady();
+  // Internal update check (no standalone IPC/UI anymore — Update All
+  // runs it first, then queues). Flags managed games with newer site
+  // versions and counts site-matched local copies as convertible.
+  const runUpdateCheck = async (): Promise<{
+    checked: number;
+    updatesFound: number;
+    convertibleFound: number;
+  }> => {
     const games = getLibraryGames();
     let checked = 0;
     let updatesFound = 0;
@@ -404,17 +414,18 @@ export function registerIpcHandlers(deps: IpcHandlerDeps): void {
       }
     }
     return { checked, updatesFound, convertibleFound };
-  });
+  };
 
-  // Bulk update/reinstall: enqueue a latest-version smart install over
+  // Bulk update/reinstall (the single update entry point): refresh
+  // versions first, then enqueue a latest-version smart install over
   // every flagged managed game plus every site-matched local copy
-  // (convertible — whether or not checkUpdates flagged it; conversion
-  // is the point even when the version already matches).
-  // finalizeInstall installs into the existing folder, preserves saves,
-  // and flips local copies to launcher-managed. Games already
-  // queued/active are skipped.
+  // (convertible — conversion is the point even when the version
+  // already matches). finalizeInstall installs into the existing
+  // folder, preserves saves, and flips local copies to
+  // launcher-managed. Games already queued/active are skipped.
   ipcMain.handle(IpcChannel.library.updateAll, async () => {
     await waitForStoreReady();
+    const check = await runUpdateCheck();
     const busy = new Set(
       listDownloadTasks()
         .filter((t) => !['completed', 'failed', 'cancelled'].includes(t.stage))
@@ -442,7 +453,7 @@ export function registerIpcHandlers(deps: IpcHandlerDeps): void {
         skipped++;
       }
     }
-    return { queued, skipped };
+    return { ...check, queued, skipped };
   });
 
   // --- System, settings, privacy, vault, AdShield ---

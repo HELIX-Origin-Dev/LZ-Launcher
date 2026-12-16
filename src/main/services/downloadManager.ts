@@ -17,11 +17,12 @@ import { rankMirrorsForSmartInstall, resolveHostDownload, ResolvedStreamTarget }
 import { runInteractiveDownload } from './interactiveDownload';
 import { extractArchive, isSupportedArchive, computeDirectorySize } from './extractor';
 import { discoverLaunchTarget } from './gameLauncher';
-import { writeGameMetadata } from './libraryScan';
+import { fetchSidecarImage, sidecarCoverUrl, writeGameMetadata } from './libraryScan';
+import { buildZip, readZipEntry } from './sidecarZip';
 import { backupGameSaves, stashLocalSavesForInPlaceUpdate } from './saveManager';
 import { BandwidthThrottleStream } from './throttle';
 import { classifyMirrorError, recordMirrorHealth } from './mirrorHealth';
-import { getLibraryGame, getSettings, upsertLibraryGame } from './store';
+import { getLibraryGame, getSettings, patchLibraryGame, upsertLibraryGame } from './store';
 import { getAppDirectories } from './appDirectories';
 import { userAgent } from './authService';
 import {
@@ -74,6 +75,100 @@ async function pathExists(p: string): Promise<boolean> {
 
 function persistedQueuePath(): string {
   return path.join(getAppDirectories().cacheDir, 'downloads-state.json');
+}
+
+/**
+ * Per-task sidecar in the configured downloads folder
+ * (`<downloadsDir>/<slug>/lz-download.json`). This — not the cache-dir
+ * legacy file — is the queue's persistence across launches: it follows
+ * the downloads folder the user configured, is restored at startup by
+ * scanning that folder, and is deleted when the task leaves the queue
+ * (remove/clear/uninstall). Cancelled tasks get no sidecar.
+ */
+export const DOWNLOAD_METADATA_FILE = 'lz-download.json';
+const DOWNLOAD_SIDECAR_ZIP = 'lz-download.zip';
+const DOWNLOAD_ENTRY = 'download.json';
+const downloadCoverCache = new Map<string, { ext: string; data: Buffer } | null>();
+
+interface DownloadSidecar {
+  app: 'lz-launcher';
+  kind: 'download-task';
+  task: DownloadTask;
+  resumeSpec?: ResumeJobSpec;
+  savedAt: number;
+}
+
+function downloadSidecarPath(slug: string): string {
+  return path.join(getSettings().downloadsDir, slug, DOWNLOAD_SIDECAR_ZIP);
+}
+
+const knownSidecarPaths = new Set<string>();
+
+function syncDownloadSidecars(): void {
+  const desired = new Map<string, PersistedDownloadEntry>();
+  for (const entry of tasks.values()) {
+    if (entry.task.stage === 'cancelled') continue;
+    desired.set(downloadSidecarPath(entry.task.gameSlug), {
+      task: entry.task,
+      resumeSpec:
+        entry.task.stage === 'completed' ? undefined : entry.resumeSpec,
+    });
+  }
+  const job = async () => {
+    for (const [sidecarPath, item] of desired) {
+      try {
+        await fsp.mkdir(path.dirname(sidecarPath), { recursive: true });
+        const payload: DownloadSidecar = {
+          app: 'lz-launcher',
+          kind: 'download-task',
+          task: item.task,
+          resumeSpec: item.resumeSpec,
+          savedAt: Date.now(),
+        };
+        const entries: { name: string; data: Buffer }[] = [
+          { name: DOWNLOAD_ENTRY, data: Buffer.from(`${JSON.stringify(payload, null, 2)}\n`, 'utf8') },
+        ];
+        const coverUrl = payload.task.gameCover || '';
+        if (coverUrl) {
+          if (!downloadCoverCache.has(coverUrl)) {
+            downloadCoverCache.set(coverUrl, await fetchSidecarImage(coverUrl));
+          }
+          const cover = downloadCoverCache.get(coverUrl);
+          if (cover) entries.push({ name: `images/cover.${cover.ext}`, data: cover.data });
+        }
+        const tmp = `${sidecarPath}.tmp`;
+        await fsp.writeFile(tmp, buildZip(entries));
+        await fsp.rename(tmp, sidecarPath);
+        knownSidecarPaths.add(sidecarPath);
+      } catch {
+        // sidecar is persistence, never worth failing a download over
+      }
+    }
+    for (const stale of [...knownSidecarPaths]) {
+      if (!desired.has(stale)) {
+        await fsp.rm(stale, { force: true }).catch(() => undefined);
+        knownSidecarPaths.delete(stale);
+      }
+    }
+  };
+  queueWritePromise = queueWritePromise.then(job, job).catch(() => undefined);
+}
+
+/** Remove every queued task (and its sidecar) for a game — used by uninstall. */
+export function forgetDownloadsForSlug(slug: string): void {
+  for (const [id, entry] of tasks.entries()) {
+    if (entry.task.gameSlug !== slug) continue;
+    const finished = ['completed', 'failed', 'cancelled'].includes(entry.task.stage);
+    if (!finished) {
+      entry.pauseRequested = false;
+      entry.abortController.abort();
+    }
+    tasks.delete(id);
+    const qIdx = queueOrder.indexOf(id);
+    if (qIdx !== -1) queueOrder.splice(qIdx, 1);
+  }
+  knownSidecarPaths.add(downloadSidecarPath(slug));
+  emitTasks(true);
 }
 
 function savePersistedQueue(): void {
@@ -137,6 +232,46 @@ export function initDownloadManager(): Promise<void> {
     } catch {
       // fresh queue
     }
+    // Primary restore path: per-download sidecars in the configured
+    // downloads folder (survives cache clears and folder moves).
+    try {
+      const root = getSettings().downloadsDir;
+      const dirs = await fsp.readdir(root, { withFileTypes: true, encoding: 'utf8' });
+      for (const dir of dirs) {
+        if (!dir.isDirectory() || dir.name.startsWith('.')) continue;
+        const sidecarPath = path.join(root, dir.name, DOWNLOAD_SIDECAR_ZIP);
+        let parsed: Partial<DownloadSidecar> | null = null;
+        try {
+          const fromZip = readZipEntry(sidecarPath, DOWNLOAD_ENTRY);
+          const text = fromZip
+            ? fromZip.toString('utf8')
+            : await fsp.readFile(path.join(root, dir.name, DOWNLOAD_METADATA_FILE), 'utf8');
+          parsed = JSON.parse(text) as Partial<DownloadSidecar>;
+        } catch {
+          continue;
+        }
+        if (parsed.app !== 'lz-launcher' || parsed.kind !== 'download-task' || !parsed.task?.id) continue;
+        knownSidecarPaths.add(sidecarPath);
+        if (tasks.has(parsed.task.id)) continue;
+        const task: DownloadTask = { ...parsed.task };
+        if (task.stage !== 'paused' && task.stage !== 'failed' && task.stage !== 'completed' && task.stage !== 'cancelled') {
+          // Interrupted mid-flight: park it as paused when resumable.
+          task.stage = parsed.resumeSpec ? 'paused' : 'queued';
+        }
+        task.canResume = Boolean(parsed.resumeSpec);
+        task.speedBytesPerSec = 0;
+        task.etaSeconds = undefined;
+        tasks.set(task.id, {
+          task,
+          abortController: new AbortController(),
+          pauseRequested: task.stage === 'paused',
+          resumeSpec: parsed.resumeSpec,
+        });
+        if (!queueOrder.includes(task.id)) queueOrder.push(task.id);
+      }
+    } catch {
+      // no downloads folder yet — fresh queue
+    }
   })();
   return initQueuePromise;
 }
@@ -174,7 +309,10 @@ function emitTasks(force = false): void {
   lastEmitMs = now;
   const snapshot = listDownloadTasks();
   for (const cb of listeners) cb(snapshot);
-  if (force) savePersistedQueue();
+  if (force) {
+    savePersistedQueue();
+    syncDownloadSidecars();
+  }
 }
 
 function updateTask(id: string, patch: Partial<DownloadTask>, forceEmit = false): void {
@@ -807,8 +945,9 @@ async function finalizeInstall(
     tags: game.tags.map((t) => t.label),
   });
 
-  // Sidecar identity for library scans (see libraryScan.ts).
-  await writeGameMetadata(installDir, {
+  // Sidecar identity for library scans (see libraryScan.ts). Carries
+  // the full catalog metadata from the detail fetch at install time.
+  const { hasCover: bundledCover } = await writeGameMetadata(installDir, {
     slug: game.slug,
     title: game.title,
     developer: game.developer,
@@ -822,7 +961,21 @@ async function finalizeInstall(
     executableType: discovered.executableType,
     source,
     installedAt: existing?.installedAt || Date.now(),
+    url: game.url || undefined,
+    state: game.state || undefined,
+    censorship: game.censorship || undefined,
+    synopsis: game.synopsis || undefined,
+    screenshots: game.screenshots?.length ? game.screenshots : undefined,
+    ratingAverage: game.rating?.average,
+    ratingVotes: game.rating?.votes,
+    releaseDate: game.releaseDate || undefined,
+    views: game.views || undefined,
+    expectedSizeBytes: game.expectedSizeBytes,
+    developerUrl: game.developerUrl,
   });
+  if (bundledCover) {
+    patchLibraryGame(game.slug, { coverUrl: sidecarCoverUrl(game.slug) });
+  }
 
   appendLog(
     taskId,
