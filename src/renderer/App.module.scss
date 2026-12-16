@@ -76,63 +76,59 @@
 
 .body {
   display: flex;
+  flex-direction: column;
   flex: 1;
   min-height: 0;
 }
 
-.sidebar {
-  width: t.$sidebar-width;
-  flex: none;
-  display: flex;
-  flex-direction: column;
-  gap: t.$space-1;
-  padding: t.$space-3;
-  background: t.$color-bg-raised;
-  border-right: 1px solid t.$color-border;
-}
-
-.navItem {
+// ── Bottom dock (org standard, ELECTRON-STANDARDS §6) ───────────────────────
+.dock {
   display: flex;
   align-items: center;
-  gap: t.$space-3;
-  padding: t.$space-2 t.$space-3;
+  justify-content: center;
+  gap: t.$space-2;
+  padding: t.$space-2;
+  background: t.$color-bg-raised;
+  border-top: 1px solid t.$color-border;
+  flex: none;
+}
+
+.dockButton {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 2.75rem;
+  height: 2.25rem;
   border-radius: t.$radius-md;
   color: t.$color-text-muted;
-  font-weight: t.$font-weight-medium;
-  text-align: left;
   transition: background t.$duration-fast, color t.$duration-fast;
 
   &:hover {
-    background: t.$color-surface;
+    background: t.$color-surface-hover;
     color: t.$color-text;
   }
 }
 
-.navItemActive {
+.dockActive {
   background: t.$color-accent-soft;
   color: t.$color-accent-text;
 }
 
-.navBadge {
-  margin-left: auto;
-  min-width: 22px;
-  padding: 0 t.$space-2;
+.dockBadge {
+  position: absolute;
+  top: 2px;
+  right: 2px;
+  min-width: 16px;
+  height: 16px;
+  padding: 0 4px;
   border-radius: t.$radius-full;
   background: t.$color-accent;
   color: t.$color-on-accent;
-  font-size: t.$font-size-xs;
+  font-size: 10px;
   font-weight: t.$font-weight-bold;
+  line-height: 16px;
   text-align: center;
-}
-
-.sidebarFooter {
-  margin-top: auto;
-  padding: t.$space-2 t.$space-3;
-}
-
-.sidebarMeta {
-  font-size: t.$font-size-xs;
-  color: t.$color-text-disabled;
 }
 
 .main {

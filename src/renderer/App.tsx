@@ -216,39 +216,6 @@ export default function App() {
       </header>
 
       <div className={styles.body}>
-        <nav className={styles.sidebar} aria-label="Primary">
-          {NAV_ITEMS.map((item) => {
-            const Icon = item.icon;
-            const active = route.page === item.page || (item.page === 'catalog' && route.page === 'game');
-            return (
-              <button
-                key={item.page}
-                type="button"
-                className={`${styles.navItem} ${active ? styles.navItemActive : ''}`}
-                onClick={() => navigate({ page: item.page } as Route)}
-                aria-current={active ? 'page' : undefined}
-              >
-                <Icon size={17} />
-                <span>{item.label}</span>
-                {item.page === 'downloads' && activeDownloadsCount > 0 && (
-                  <span className={styles.navBadge}>{activeDownloadsCount}</span>
-                )}
-                {item.page === 'library' && library.some((g) => g.hasUpdate) && (
-                  <span className={styles.navBadge}>{library.filter((g) => g.hasUpdate).length}</span>
-                )}
-              </button>
-            );
-          })}
-          <div className={styles.sidebarFooter}>
-            {info && (
-              <span className={styles.sidebarMeta}>
-                v{info.version}
-                {info.isPackaged ? '' : ' · dev'}
-              </span>
-            )}
-          </div>
-        </nav>
-
         <main className={styles.main}>
           {locked ? (
             <div className={styles.lockScreen}>
@@ -312,6 +279,37 @@ export default function App() {
           )}
         </main>
       </div>
+
+      {/* Org-standard shell (ELECTRON-STANDARDS §6): icon-only bottom
+          dock. LZ's flat six-destination nav gains nothing from a
+          sidebar over the dock, so it follows the standard; counts
+          ride as badges on the dock icons. */}
+      <nav className={styles.dock} aria-label="Primary">
+        {NAV_ITEMS.map((item) => {
+          const Icon = item.icon;
+          const active = route.page === item.page || (item.page === 'catalog' && route.page === 'game');
+          const badge =
+            item.page === 'downloads' && activeDownloadsCount > 0
+              ? activeDownloadsCount
+              : item.page === 'library'
+                ? library.filter((g) => g.hasUpdate).length || null
+                : null;
+          return (
+            <button
+              key={item.page}
+              type="button"
+              className={`${styles.dockButton} ${active ? styles.dockActive : ''}`}
+              onClick={() => navigate({ page: item.page } as Route)}
+              title={item.label}
+              aria-label={item.label}
+              aria-current={active ? 'page' : undefined}
+            >
+              <Icon size={20} aria-hidden />
+              {badge !== null && <span className={styles.dockBadge}>{badge}</span>}
+            </button>
+          );
+        })}
+      </nav>
     </div>
   );
 }

@@ -117,11 +117,11 @@ async function scenario(cdp) {
   check(brand === true, 'titlebar brand present');
 
   const navLabels = await cdp.evaluate(
-    `[...document.querySelectorAll('nav button')].map((b) => b.textContent.trim())`
+    `[...document.querySelectorAll('nav button')].map((b) => b.getAttribute('aria-label'))`
   );
   check(
-    Array.isArray(navLabels) && navLabels.some((l) => l.includes('Dashboard')) && navLabels.some((l) => l.includes('Catalog')),
-    'sidebar nav present'
+    Array.isArray(navLabels) && navLabels.includes('Dashboard') && navLabels.includes('Catalog'),
+    'dock nav present'
   );
 
   const info = await cdp.evaluate(`window.desktop?.app.getInfo().then((i) => ({ name: i.name, version: i.version, platform: i.platform })) || null`);
@@ -161,7 +161,7 @@ async function scenario(cdp) {
 
   // Phase 3b Catalog: navigate via the sidebar and confirm the live
   // catalog renders game cards (or the explicit error state).
-  await cdp.evaluate(`[...document.querySelectorAll('nav button')].find((b) => b.textContent.includes('Catalog'))?.click()`);
+  await cdp.evaluate(`[...document.querySelectorAll('nav button')].find((b) => b.getAttribute('aria-label') === 'Catalog')?.click()`);
   await waitFor(cdp, `document.querySelector('h1')?.textContent?.includes('Browse Catalog') === true`, 'catalog heading');
   await waitFor(
     cdp,
