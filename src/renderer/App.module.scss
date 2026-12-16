@@ -64,6 +64,10 @@
 .captionControls {
   display: flex;
   gap: 6px;
+  // NH/r34v pattern: the controls container opts out of the
+  // titlebar drag region so native drag-rect hit-testing doesn't
+  // eat button clicks as window drags.
+  -webkit-app-region: no-drag;
 }
 
 .captionButton {
