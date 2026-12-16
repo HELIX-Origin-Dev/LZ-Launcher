@@ -15,12 +15,15 @@ import type {
   CatalogQuery,
   DownloadTask,
   LewdZoneAuthState,
+  LibraryCollection,
   LibraryGame,
 } from '../shared/types';
 import { platformFilterToMirrorPlatform } from '../shared/platform';
 import { DashboardPage } from './pages/DashboardPage';
 import { CatalogPage } from './pages/CatalogPage';
 import { GameDetailPage } from './pages/GameDetailPage';
+import { LibraryPage } from './pages/LibraryPage';
+import { DownloadsPage } from './pages/DownloadsPage';
 import { Button } from './components/ui/Button';
 import type { Route } from './routes';
 import styles from './App.module.scss';
@@ -51,6 +54,7 @@ export default function App() {
   const [downloads, setDownloads] = useState<DownloadTask[]>([]);
   const [authState, setAuthState] = useState<LewdZoneAuthState>({ isAuthenticated: false, user: null });
   const [runningSlugs, setRunningSlugs] = useState<Set<string>>(new Set());
+  const [collections, setCollections] = useState<LibraryCollection[]>([]);
   const [route, setRoute] = useState<Route>({ page: 'dashboard' });
   const [catalogQuery, setCatalogQuery] = useState<CatalogQuery>({ page: 1, sort: 'Last Update' });
   const [bossBlur, setBossBlur] = useState(false);
@@ -88,6 +92,12 @@ export default function App() {
         if (!cancelled) setDownloads(value);
       })
       .catch(() => undefined);
+    void window.desktop?.library
+      .listCollections()
+      .then((value) => {
+        if (!cancelled) setCollections(value);
+      })
+      .catch(() => undefined);
     void window.desktop?.auth
       .getState()
       .then((value) => {
@@ -113,6 +123,7 @@ export default function App() {
       window.desktop?.library.onRunning((value) =>
         setRunningSlugs(new Set(value.map((r) => r.slug)))
       ),
+      window.desktop?.library.onCollections(setCollections),
       window.desktop?.downloads.onUpdated(setDownloads),
       window.desktop?.auth.onStateChanged(setAuthState),
       window.desktop?.privacy.onBossKey(setBossBlur),
@@ -293,9 +304,17 @@ export default function App() {
               openGame={openGame}
             />
           ) : route.page === 'library' ? (
-            <PlaceholderPage title="Library" />
+            <LibraryPage
+              library={library}
+              collections={collections}
+              runningSlugs={runningSlugs}
+              settings={settings}
+              onSettingsPatch={patchSettings}
+              navigate={navigate}
+              openGame={openGame}
+            />
           ) : route.page === 'downloads' ? (
-            <PlaceholderPage title="Downloads" />
+            <DownloadsPage downloads={downloads} settings={settings} navigate={navigate} openGame={openGame} />
           ) : route.page === 'settings' ? (
             <PlaceholderPage title="Settings" />
           ) : (

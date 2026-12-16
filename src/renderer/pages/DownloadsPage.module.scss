@@ -1,0 +1,207 @@
+@use 'tokens' as t;
+
+.page {
+  display: flex;
+  flex-direction: column;
+  gap: t.$space-4;
+  padding: t.$space-6;
+  max-width: t.$content-max-width;
+  margin: 0 auto;
+  width: 100%;
+}
+
+.header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: t.$space-4;
+  flex-wrap: wrap;
+
+  h1 {
+    font-size: t.$font-size-2xl;
+  }
+
+  p {
+    color: t.$color-text-muted;
+    margin-top: t.$space-1;
+  }
+}
+
+.limitNote {
+  color: t.$color-warning;
+}
+
+.summary {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: t.$space-3;
+}
+
+.summaryCard {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: t.$space-3 t.$space-4;
+  background: t.$color-surface;
+  border: 1px solid t.$color-border;
+  border-radius: t.$radius-lg;
+
+  strong {
+    font-size: t.$font-size-xl;
+  }
+}
+
+.summaryLabel {
+  font-size: t.$font-size-xs;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: t.$color-text-subtle;
+}
+
+.filters {
+  display: flex;
+  gap: t.$space-2;
+  flex-wrap: wrap;
+}
+
+.filterBtn {
+  padding: t.$space-1 t.$space-3;
+  border-radius: t.$radius-full;
+  border: 1px solid t.$color-border-strong;
+  background: t.$color-surface;
+  color: t.$color-text-muted;
+  font-size: t.$font-size-sm;
+  font-weight: t.$font-weight-medium;
+
+  &:hover {
+    color: t.$color-text;
+  }
+}
+
+.filterActive {
+  background: t.$color-accent;
+  border-color: transparent;
+  color: t.$color-on-accent;
+}
+
+.list {
+  display: flex;
+  flex-direction: column;
+  gap: t.$space-3;
+}
+
+.card {
+  background: t.$color-surface;
+  border: 1px solid t.$color-border;
+  border-radius: t.$radius-lg;
+  padding: t.$space-4;
+  display: flex;
+  flex-direction: column;
+  gap: t.$space-3;
+}
+
+.top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: t.$space-3;
+  flex-wrap: wrap;
+}
+
+.left {
+  display: flex;
+  align-items: center;
+  gap: t.$space-3;
+  min-width: 0;
+}
+
+.thumb {
+  width: 88px;
+  height: 50px;
+  object-fit: cover;
+  border-radius: t.$radius-sm;
+  flex: none;
+}
+
+.titleGroup {
+  display: flex;
+  flex-direction: column;
+  gap: t.$space-1;
+
+  h3 {
+    font-size: t.$font-size-md;
+    cursor: pointer;
+
+    &:hover {
+      color: t.$color-accent-text;
+    }
+  }
+}
+
+.sub {
+  display: flex;
+  align-items: center;
+  gap: t.$space-2;
+  flex-wrap: wrap;
+  font-size: t.$font-size-sm;
+  color: t.$color-text-subtle;
+}
+
+.controls {
+  display: flex;
+  align-items: center;
+  gap: t.$space-2;
+  flex-wrap: wrap;
+}
+
+.progressTrack {
+  height: 8px;
+  border-radius: t.$radius-full;
+  background: t.$color-surface-active;
+  overflow: hidden;
+}
+
+.progressFill {
+  height: 100%;
+  background: t.$color-accent;
+  transition: width t.$duration-base;
+}
+
+.progressDone {
+  background: t.$color-success;
+}
+
+.progressError {
+  background: t.$color-danger;
+}
+
+.statsRow {
+  display: flex;
+  justify-content: space-between;
+  gap: t.$space-3;
+  flex-wrap: wrap;
+  font-size: t.$font-size-sm;
+  color: t.$color-text-muted;
+}
+
+.doneMessage {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: t.$color-success;
+}
+
+.logs {
+  background: t.$color-bg;
+  border: 1px solid t.$color-border;
+  border-radius: t.$radius-md;
+  padding: t.$space-3;
+  font-family: t.$font-mono;
+  font-size: t.$font-size-xs;
+  color: t.$color-text-muted;
+  max-height: 200px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}

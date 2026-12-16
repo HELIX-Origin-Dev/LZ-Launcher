@@ -187,6 +187,15 @@ async function scenario(cdp) {
   const detailTitle = await cdp.evaluate(`document.querySelector('main h1')?.textContent?.trim() || ''`);
   log.info(SCOPE, `detail title: ${detailTitle}`);
 
+  // Phase 3d Library + Downloads: dock navigation renders both pages
+  // (empty states on the isolated test profile).
+  await cdp.evaluate(`[...document.querySelectorAll('nav button')].find((b) => b.getAttribute('aria-label') === 'Library')?.click()`);
+  await waitFor(cdp, `document.querySelector('h1')?.textContent?.includes('My Library') === true`, 'library heading');
+  check(true, 'library rendered');
+  await cdp.evaluate(`[...document.querySelectorAll('nav button')].find((b) => b.getAttribute('aria-label') === 'Downloads')?.click()`);
+  await waitFor(cdp, `document.querySelector('h1')?.textContent?.includes('Downloads') === true`, 'downloads heading');
+  check(true, 'downloads rendered');
+
   // Custom caption controls render on frameless platforms (Windows
   // dev box included); native-chrome platforms skip by design.
   const controls = await cdp.evaluate(

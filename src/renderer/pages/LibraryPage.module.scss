@@ -1,0 +1,339 @@
+@use 'tokens' as t;
+
+.page {
+  display: flex;
+  flex-direction: column;
+  gap: t.$space-4;
+  padding: t.$space-6;
+  max-width: t.$content-max-width;
+  margin: 0 auto;
+  width: 100%;
+}
+
+.header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: t.$space-4;
+  flex-wrap: wrap;
+
+  h1 {
+    font-size: t.$font-size-2xl;
+  }
+
+  p {
+    color: t.$color-text-muted;
+    margin-top: t.$space-1;
+  }
+}
+
+.headerActions {
+  display: flex;
+  gap: t.$space-2;
+  align-items: center;
+  flex-wrap: wrap;
+}
+
+.notice {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: t.$space-3;
+  padding: t.$space-3 t.$space-4;
+  border-radius: t.$radius-md;
+  background: t.$color-accent-soft;
+  border: 1px solid t.$color-border-strong;
+  font-size: t.$font-size-sm;
+}
+
+.noticeClose {
+  color: t.$color-text-muted;
+  font-size: t.$font-size-lg;
+  line-height: 1;
+  padding: 0 t.$space-1;
+
+  &:hover {
+    color: t.$color-text;
+  }
+}
+
+// ── Collections bar ─────────────────────────────────────────────────────────
+
+.collectionsBar {
+  display: flex;
+  align-items: center;
+  gap: t.$space-2;
+  flex-wrap: wrap;
+}
+
+.colPill {
+  display: inline-flex;
+  align-items: center;
+  gap: t.$space-2;
+  padding: t.$space-1 t.$space-3;
+  border-radius: t.$radius-full;
+  border: 1px solid t.$color-border-strong;
+  background: t.$color-surface;
+  color: t.$color-text-muted;
+  font-size: t.$font-size-sm;
+  font-weight: t.$font-weight-medium;
+
+  &:hover {
+    color: t.$color-text;
+  }
+}
+
+.colPillActive {
+  background: t.$color-accent;
+  border-color: transparent;
+  color: t.$color-on-accent;
+}
+
+.colDot {
+  width: 9px;
+  height: 9px;
+  border-radius: t.$radius-full;
+  flex: none;
+}
+
+.colDelete {
+  display: inline-flex;
+  opacity: 0.7;
+
+  &:hover {
+    opacity: 1;
+  }
+}
+
+.newColForm {
+  display: inline-flex;
+  align-items: center;
+  gap: t.$space-2;
+
+  input {
+    background: t.$color-surface;
+    border: 1px solid t.$color-border-strong;
+    border-radius: t.$radius-md;
+    color: t.$color-text;
+    padding: t.$space-1 t.$space-3;
+    width: 180px;
+  }
+}
+
+.toolbar {
+  display: flex;
+}
+
+.searchInput {
+  flex: 1;
+  max-width: 380px;
+  background: t.$color-surface;
+  border: 1px solid t.$color-border-strong;
+  border-radius: t.$radius-md;
+  color: t.$color-text;
+  padding: t.$space-2 t.$space-3;
+}
+
+.emptyActions {
+  display: flex;
+  gap: t.$space-3;
+  flex-wrap: wrap;
+  justify-content: center;
+}
+
+// ── Cards & layouts ─────────────────────────────────────────────────────────
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(250px, 1fr));
+  gap: t.$space-4;
+}
+
+.listLayout {
+  display: flex;
+  flex-direction: column;
+  gap: t.$space-3;
+
+  .card {
+    flex-direction: row;
+  }
+
+  .coverButton {
+    flex: none;
+  }
+}
+
+.card {
+  display: flex;
+  flex-direction: column;
+  background: t.$color-surface;
+  border: 1px solid t.$color-border;
+  border-radius: t.$radius-lg;
+  overflow: hidden;
+  transition: border-color t.$duration-fast, background t.$duration-fast;
+
+  &:hover {
+    border-color: t.$color-border-strong;
+    background: t.$color-surface-hover;
+  }
+}
+
+.coverButton {
+  padding: 0;
+  display: block;
+  text-align: left;
+}
+
+.body {
+  display: flex;
+  flex-direction: column;
+  gap: t.$space-2;
+  padding: t.$space-3;
+  flex: 1;
+  min-width: 0;
+}
+
+.titleRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: t.$space-2;
+
+  h3 {
+    font-size: t.$font-size-md;
+    cursor: pointer;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+
+    &:hover {
+      color: t.$color-accent-text;
+    }
+  }
+}
+
+.meta {
+  display: flex;
+  gap: t.$space-3;
+  flex-wrap: wrap;
+  font-size: t.$font-size-sm;
+  color: t.$color-text-subtle;
+
+  span {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+  }
+}
+
+.actions {
+  display: flex;
+  gap: t.$space-2;
+  margin-top: t.$space-1;
+}
+
+// ── Modals ──────────────────────────────────────────────────────────────────
+
+.modalHint {
+  color: t.$color-text-muted;
+  font-size: t.$font-size-sm;
+  margin-bottom: t.$space-4;
+}
+
+.modalFooter {
+  display: flex;
+  justify-content: flex-end;
+  gap: t.$space-2;
+  margin-top: t.$space-5;
+  flex-wrap: wrap;
+}
+
+.formGrid {
+  display: flex;
+  flex-direction: column;
+  gap: t.$space-4;
+
+  label {
+    display: flex;
+    flex-direction: column;
+    gap: t.$space-1;
+    font-size: t.$font-size-sm;
+    font-weight: t.$font-weight-medium;
+    color: t.$color-text-muted;
+  }
+
+  input {
+    background: t.$color-surface;
+    border: 1px solid t.$color-border-strong;
+    border-radius: t.$radius-md;
+    color: t.$color-text;
+    padding: t.$space-2 t.$space-3;
+    font-size: t.$font-size-md;
+    width: 100%;
+  }
+}
+
+.pathRow {
+  display: flex;
+  gap: t.$space-2;
+
+  input {
+    flex: 1;
+    min-width: 0;
+  }
+
+  button {
+    flex: none;
+  }
+}
+
+.propsBody {
+  display: flex;
+  flex-direction: column;
+  gap: t.$space-3;
+
+  h4 {
+    margin-top: t.$space-3;
+    font-size: t.$font-size-md;
+  }
+
+  input[type='text'],
+  input:not([type]) {
+    background: t.$color-surface;
+    border: 1px solid t.$color-border-strong;
+    border-radius: t.$radius-md;
+    color: t.$color-text;
+    padding: t.$space-2 t.$space-3;
+  }
+}
+
+.propRow {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-size: t.$font-size-sm;
+
+  span {
+    color: t.$color-text-subtle;
+  }
+
+  code {
+    font-family: t.$font-mono;
+    font-size: t.$font-size-xs;
+    word-break: break-all;
+  }
+}
+
+.colChecks {
+  display: flex;
+  flex-direction: column;
+  gap: t.$space-2;
+}
+
+.colCheck {
+  display: flex;
+  align-items: center;
+  gap: t.$space-2;
+  font-size: t.$font-size-sm;
+  cursor: pointer;
+}
