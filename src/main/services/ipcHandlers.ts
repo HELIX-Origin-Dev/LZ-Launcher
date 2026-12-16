@@ -16,6 +16,7 @@ import type {
   CatalogQuery,
   GameDetail,
   LibraryGame,
+  MirrorLink,
   MirrorPlatform,
 } from '../../shared/types';
 import { IpcChannel, type ImportLocalPayload } from '../../shared/ipc';
@@ -58,7 +59,9 @@ import {
   removeDownloadTask,
   reorderDownloadTask,
   resumeDownloadTask,
+  startMirrorInstall,
   startSmartInstall,
+  startSplitGroupInstall,
 } from './downloadManager';
 import { getAllMirrorHealth } from './mirrorHealth';
 import {
@@ -263,6 +266,12 @@ export function registerIpcHandlers(deps: IpcHandlerDeps): void {
     IpcChannel.downloads.smartInstall,
     (_e, game: GameDetail, platform?: MirrorPlatform, variant?: string) =>
       startSmartInstall(game, platform || hostOSToMirrorPlatform(detectHostOS(process.platform)), variant)
+  );
+  ipcMain.handle(IpcChannel.downloads.installMirror, (_e, game: GameDetail, mirror: MirrorLink) =>
+    startMirrorInstall(game, mirror)
+  );
+  ipcMain.handle(IpcChannel.downloads.installSplitGroup, (_e, game: GameDetail, mirrors: MirrorLink[]) =>
+    startSplitGroupInstall(game, mirrors)
   );
   ipcMain.handle(IpcChannel.downloads.pause, (_e, taskId: string) => pauseDownloadTask(taskId));
   ipcMain.handle(IpcChannel.downloads.resume, (_e, taskId: string) => resumeDownloadTask(taskId));

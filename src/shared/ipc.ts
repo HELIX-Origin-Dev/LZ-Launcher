@@ -40,6 +40,7 @@ import type {
   LibraryCollection,
   LibraryGame,
   MirrorHealthRecord,
+  MirrorLink,
   MirrorPlatform,
   ProfileListItem,
   QuickSearchItem,
@@ -96,6 +97,8 @@ export const IpcChannel = {
   downloads: {
     list: 'downloads:list',
     smartInstall: 'downloads:smartInstall',
+    installMirror: 'downloads:installMirror',
+    installSplitGroup: 'downloads:installSplitGroup',
     pause: 'downloads:pause',
     resume: 'downloads:resume',
     reorder: 'downloads:reorder',
@@ -237,6 +240,8 @@ export interface DesktopBridge {
   downloads: {
     list: () => Promise<DownloadTask[]>;
     smartInstall: (game: GameDetail, platform?: MirrorPlatform, variant?: string) => Promise<DownloadTask>;
+    installMirror: (game: GameDetail, mirror: MirrorLink) => Promise<DownloadTask>;
+    installSplitGroup: (game: GameDetail, mirrors: MirrorLink[]) => Promise<DownloadTask>;
     pause: (taskId: string) => Promise<void>;
     resume: (taskId: string) => Promise<void>;
     reorder: (taskId: string, direction: 'up' | 'down') => Promise<void>;
