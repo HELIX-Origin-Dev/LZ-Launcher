@@ -193,6 +193,22 @@ export interface DownloadTask {
   partTotal?: number;
 }
 
+export interface ManagedToolStatus {
+  available: boolean;
+  version: string | null;
+  source: 'managed' | 'system' | 'bundled' | null;
+  binaryPath: string | null;
+}
+
+export type SevenZipStatus = ManagedToolStatus;
+
+export interface ToolDownloadProgress {
+  phase: 'download' | 'extract' | 'done' | 'error';
+  receivedBytes: number;
+  totalBytes: number | null;
+  message?: string;
+}
+
 export interface SaveBackupSnapshot {
   id: string;
   slug: string;
