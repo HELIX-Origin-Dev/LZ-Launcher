@@ -146,6 +146,7 @@ async function main() {
   }
 
   let child;
+  const launchedAt = Date.now();
   fs.mkdirSync(DATA_ROOT, { recursive: true });
   if (EXE) {
     child = spawn(EXE, [`--remote-debugging-port=${PORT}`], {
@@ -174,6 +175,8 @@ async function main() {
     await cdp.call('Page.enable');
 
     await scenario(cdp);
+    // Startup metric (logged, not gated): spawn → first heading asserted.
+    log.info(SCOPE, `startup: heading ready in ${Date.now() - launchedAt}ms`);
 
     const shot = await cdp.call('Page.captureScreenshot', { format: 'png' });
     fs.mkdirSync(path.dirname(SCREENSHOT), { recursive: true });

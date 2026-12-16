@@ -8,8 +8,9 @@
  * Composition root: services are constructed in `whenReady` and injected
  * through narrow interfaces as they land (Phase 2).
  */
-import { app, BrowserWindow, ipcMain, screen, shell } from 'electron';
+import { app, BrowserWindow, ipcMain, Menu, screen, shell } from 'electron';
 import fs from 'node:fs';
+import { mkdir } from 'node:fs/promises';
 import path from 'node:path';
 import { getPlatform } from './platform';
 import { IpcChannel } from '../shared/ipc';
@@ -52,6 +53,9 @@ function resolveAppIconPath(): string | undefined {
 // explicitly from the canonical app name.
 app.setName('LZ Launcher');
 app.setPath('userData', appDirs.dataDir);
+// Frameless app with renderer-drawn controls: skip building the
+// default application menu entirely (startup cost, Electron perf docs).
+Menu.setApplicationMenu(null);
 
 /** Set by `scripts/dev/electron.mjs` when running against the Vite dev server. */
 function rendererUrl(): string | null {
@@ -189,9 +193,13 @@ if (!gotLock) {
   });
 
   void app.whenReady().then(() => {
-    for (const dir of [appDirs.configDir, appDirs.dataDir, appDirs.cacheDir, appDirs.logsDir]) {
-      fs.mkdirSync(dir, { recursive: true });
-    }
+    // Directory creation is off the critical path (async, unawaited):
+    // nothing at window-create time depends on these existing yet.
+    void Promise.allSettled(
+      [appDirs.configDir, appDirs.dataDir, appDirs.cacheDir, appDirs.logsDir].map((dir) =>
+        mkdir(dir, { recursive: true })
+      )
+    );
     registerIpcHandlers();
     createWindow();
 

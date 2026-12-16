@@ -1,4 +1,5 @@
 import * as cheerio from 'cheerio';
+import type { AnyNode, Element, Text } from 'domhandler';
 import type {
   AzGameEntry,
   BlogPostItem,
@@ -46,10 +47,10 @@ function cleanText(s: string): string {
  * compact SSR markup with no separator ("Play laterSystem0 gamesEdit"),
  * which breaks word-boundary regexes on counts/meta in sibling elements.
  */
-function spacedTextOf($el: cheerio.Cheerio<any>): string {
-  const nodeText = (node: any): string => {
+function spacedTextOf($el: cheerio.Cheerio<AnyNode>): string {
+  const nodeText = (node: AnyNode): string => {
     if (node.type === 'text') return node.data || '';
-    return (node.children || []).map(nodeText).join(' ');
+    return ('children' in node ? node.children : []).map(nodeText).join(' ');
   };
   return cleanText($el.toArray().map(nodeText).join(' '));
 }
@@ -80,7 +81,7 @@ function parseHumanSizeToBytes(sizeText: string): number | undefined {
   return Math.round(val * mult);
 }
 
-function extractCleanTagLabel($a: cheerio.Cheerio<any>): string {
+function extractCleanTagLabel($a: cheerio.Cheerio<Element>): string {
   const $clone = $a.clone();
   $clone.find('.tabular-nums').remove();
   $clone.find('span').each((_, sp) => {
@@ -183,7 +184,7 @@ function engineLabelFromDataAttr(value: string): string {
   }
 }
 
-function parseGcCard($: cheerio.CheerioAPI, el: any): GameSummary | null {
+function parseGcCard($: cheerio.CheerioAPI, el: Element): GameSummary | null {
   const $card = $(el);
   const href =
     $card.find('a.gc-title[href]').first().attr('href') ||
@@ -307,7 +308,7 @@ function parseGcCard($: cheerio.CheerioAPI, el: any): GameSummary | null {
   });
 }
 
-function parseLegacyCompactCard($: cheerio.CheerioAPI, el: any): GameSummary | null {
+function parseLegacyCompactCard($: cheerio.CheerioAPI, el: Element): GameSummary | null {
   const $card = $(el);
   const href = $card.find('a[href*="/game/"]').first().attr('href') || '';
   const slug = slugFromUrl(href);
@@ -934,7 +935,7 @@ export function parseProfileListsHtml(html: string): ProfileListItem[] {
     return labelFirst ? toValue(labelFirst[1], labelFirst[2]) : undefined;
   };
 
-  const imgSrc = ($scope: cheerio.Cheerio<any>): string => {
+  const imgSrc = ($scope: cheerio.Cheerio<AnyNode>): string => {
     const $img = $scope.find('img').first();
     if (!$img.length) return '';
     const direct = $img.attr('src')?.trim() || $img.attr('data-src')?.trim() || '';
@@ -945,20 +946,20 @@ export function parseProfileListsHtml(html: string): ProfileListItem[] {
 
   // Direct text nodes only, so a title fallback does not swallow the
   // description/stats siblings that share the anchor.
-  const directText = ($el: cheerio.Cheerio<any>): string =>
+  const directText = ($el: cheerio.Cheerio<AnyNode>): string =>
     cleanText(
       $el
         .contents()
         .toArray()
-        .filter((node: any) => node.type === 'text')
-        .map((node: any) => node.data || '')
+        .filter((node): node is Text => node.type === 'text')
+        .map((node) => node.data || '')
         .join(' ')
     );
 
-  const spacedText = ($el: cheerio.Cheerio<any>): string => spacedTextOf($el);
+  const spacedText = ($el: cheerio.Cheerio<AnyNode>): string => spacedTextOf($el);
 
   type TitleCandidate = { title: string; quality: number };
-  const titleFrom = ($el: cheerio.Cheerio<any>, isAnchor: boolean): TitleCandidate => {
+  const titleFrom = ($el: cheerio.Cheerio<AnyNode>, isAnchor: boolean): TitleCandidate => {
     const heading = spacedText($el.find('h2, h3, h4').first());
     if (heading) return { title: heading, quality: 5 };
     const semibold = spacedText($el.find('span.font-semibold').first());
@@ -994,12 +995,12 @@ export function parseProfileListsHtml(html: string): ProfileListItem[] {
   // split cover/title cards can share cover/description/stats without a
   // broad grid ancestor leaking another card's fields into this one.
   const cardContainerFor = (
-    $link: cheerio.Cheerio<any>,
+    $link: cheerio.Cheerio<AnyNode>,
     slugKey: string
-  ): cheerio.Cheerio<any> | null => {
+  ): cheerio.Cheerio<AnyNode> | null => {
     let $cursor = $link.parent();
     for (let depth = 0; $cursor.length && depth < 5; depth++) {
-      const tag = (($cursor.get(0) as any)?.tagName || '').toLowerCase();
+      const tag = ($cursor.get(0)?.tagName || '').toLowerCase();
       if (tag === 'body' || tag === 'html') break;
       const slugs = new Set<string>();
       $cursor.find('a[href], [data-href], [data-url], [data-link]').each((_, a) => {
@@ -1018,11 +1019,11 @@ export function parseProfileListsHtml(html: string): ProfileListItem[] {
   // Track which profile section ("My Lists" / "Saved Lists" headings on
   // `/profile/lists/`) each element sits under, in document order. List
   // titles are headings too, so only exact section headings switch state.
-  const sectionByElement = new Map<any, string>();
+  const sectionByElement = new Map<AnyNode, string>();
   {
     let currentSection: string | undefined;
     $('*').each((_, el) => {
-      const tag = ((el as any).tagName || '').toLowerCase();
+      const tag = ('tagName' in el ? el.tagName : '').toLowerCase();
       if (tag === 'h1' || tag === 'h2' || tag === 'h3') {
         const heading = spacedText($(el)).toLowerCase();
         if (heading === 'saved lists' || heading === 'saved') currentSection = 'saved';
@@ -1038,7 +1039,7 @@ export function parseProfileListsHtml(html: string): ProfileListItem[] {
     });
   }
 
-  const ingestElement = ($link: cheerio.Cheerio<any>, href: string, skipChrome: boolean) => {
+  const ingestElement = ($link: cheerio.Cheerio<AnyNode>, href: string, skipChrome: boolean) => {
       if (skipChrome && $link.closest('nav, header, footer').length) return;
       const info = listLinkInfo(href);
       if (!info) return;
@@ -1102,10 +1103,10 @@ export function parseProfileListsHtml(html: string): ProfileListItem[] {
       // visibility / saves instead of duplicating counts as text.
       let visibility: string | undefined;
       let author: string | undefined;
-      const section = sectionByElement.get($link.get(0)) as ProfileListItem['section'] | undefined;
+      const section = sectionByElement.get($link.get(0) as AnyNode) as ProfileListItem['section'] | undefined;
       if (description) {
         const meta = description.match(
-          /^\s*(?:by\s+(.+?)\s*[·•|\-]\s*)?[\d,.]+\s*(?:k|m)?\s+games?(?:\s*[·•|\-]\s*(?:[\d,.]+\s*(?:k|m)?\s+(?:views?|saves?)|public|private|system|unlisted))*\s*$/i
+          /^\s*(?:by\s+(.+?)\s*[·•|-]\s*)?[\d,.]+\s*(?:k|m)?\s+games?(?:\s*[·•|-]\s*(?:[\d,.]+\s*(?:k|m)?\s+(?:views?|saves?)|public|private|system|unlisted))*\s*$/i
         );
         if (meta) {
           if (meta[1]) author = cleanText(meta[1]);
@@ -1189,7 +1190,7 @@ export function parseProfileListsHtml(html: string): ProfileListItem[] {
       }
   };
 
-  const ingest = ($anchors: cheerio.Cheerio<any>, skipChrome: boolean) => {
+  const ingest = ($anchors: cheerio.Cheerio<Element>, skipChrome: boolean) => {
     $anchors.each((_, el) => {
       const $link = $(el);
       ingestElement($link, $link.attr('href') || '', skipChrome);
@@ -1213,7 +1214,8 @@ export function parseProfileListsHtml(html: string): ProfileListItem[] {
   // Only lists the anchor passes missed are added.
   $('*').each((_, el) => {
     const $el = $(el);
-    const tag = (($el.get(0) as any)?.tagName || '').toLowerCase();
+    const firstNode = $el.get(0);
+    const tag = (firstNode && 'tagName' in firstNode ? firstNode.tagName : '').toLowerCase();
     if (tag === 'a') return;
     if ($el.closest('nav, header, footer').length) return;
     let ref = '';
@@ -1261,7 +1263,7 @@ export function parseProfileListsHtml(html: string): ProfileListItem[] {
       }
       return undefined;
     };
-    const pathRe = /\\?"(?:url|href|path)\\?"\s*:\s*\\?"(\/(?:lists?)\/([^\/\\"]+))/g;
+    const pathRe = /\\?"(?:url|href|path)\\?"\s*:\s*\\?"(\/(?:lists?)\/([^/\\"]+))/g;
     let pathMatch: RegExpExecArray | null;
     while ((pathMatch = pathRe.exec(html)) !== null) {
       const slug = pathMatch[2];
@@ -1673,7 +1675,7 @@ function extractReadableFilenameFromUrl(href: string): string | null {
 }
 
 function deriveExtraDisplayLabel(
-  $a: cheerio.Cheerio<any>,
+  $a: cheerio.Cheerio<Element>,
   rawText: string,
   href: string,
   parentHeading: string,
@@ -1720,12 +1722,12 @@ function deriveExtraDisplayLabel(
   return rawText || hostname;
 }
 
-function sanitizeChangelogHtml($el: cheerio.Cheerio<any>): string | undefined {
+function sanitizeChangelogHtml($el: cheerio.Cheerio<AnyNode>): string | undefined {
   if (!$el.length) return undefined;
   const $ = cheerio.load($el.html() || '');
   $('script, style, ins, iframe, object, embed, form, input, meta, link').remove();
   $('*').each((_, node) => {
-    const attribs = (node as any).attribs || {};
+    const attribs = ('attribs' in node ? node.attribs : {}) || {};
     for (const attrName of Object.keys(attribs)) {
       const lower = attrName.toLowerCase();
       const val = String(attribs[attrName] || '').trim();
@@ -1976,7 +1978,7 @@ export function parseGameDetailHtml(html: string, slug: string, url: string): Ga
     if (seenExtras.has(rawHref)) return;
 
     const text = cleanText($a.text());
-    let hostname = '';
+    let hostname: string;
     try {
       hostname = new URL(rawHref).hostname.replace(/^www\./, '');
     } catch {
