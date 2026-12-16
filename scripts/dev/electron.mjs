@@ -17,6 +17,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
+import { stampWindowsExe, readExeProductName } from '../_iconStamp.mjs';
 import {
   run,
   spawnBackground,
@@ -33,6 +34,36 @@ const SCOPE = 'dev:electron';
 
 const ELECTRON_ENTRY = path.join(ROOT_DIR, 'dist-electron', 'main', 'index.js');
 
+/**
+ * Dev taskbar/Explorer icon: Windows shows the HOST EXE's icon resource
+ * for the running process, so the stock node_modules electron.exe
+ * (atom icon) wins over any window icon unless the binary itself is
+ * stamped. Stamp this repo's disposable Electron binary once (same
+ * resedit stamp the packager applies to the payload exe); a fresh
+ * `npm install` simply re-stamps on next dev launch. Best-effort: if
+ * an instance is already running the file is locked — warn and move on.
+ */
+function ensureDevElectronIcon() {
+  if (process.platform !== 'win32') return;
+  const exePath = path.join(ROOT_DIR, 'node_modules', 'electron', 'dist', 'electron.exe');
+  const iconPath = path.join(ROOT_DIR, 'build', 'icons', 'windows', 'icon.ico');
+  if (!exists(exePath) || !exists(iconPath)) return;
+  if (readExeProductName(exePath) === 'LZ Launcher') return;
+  try {
+    const version = JSON.parse(fs.readFileSync(path.join(ROOT_DIR, 'package.json'), 'utf8')).version || '0.0.0';
+    stampWindowsExe(exePath, {
+      iconPath,
+      version,
+      productName: 'LZ Launcher',
+      companyName: 'HELIX Origin',
+      exeName: 'electron.exe',
+    });
+    log.step(SCOPE, 'stamped dev electron.exe with LZ Launcher icon + version info');
+  } catch (err) {
+    log.warn(SCOPE, `could not stamp dev electron.exe (${err instanceof Error ? err.message : String(err)}) — taskbar will show the Electron icon`);
+  }
+}
+
 function launchElectron(env) {
   log.step(SCOPE, `launching ${path.relative(ROOT_DIR, ELECTRON_ENTRY)}`);
   return spawnBackground('electron', [ELECTRON_ENTRY], { env });
@@ -45,6 +76,8 @@ async function main() {
   const prod = parseFlag('prod') === true;
   const devUrl = String(parseFlag('url', 'http://localhost:5174'));
   const restartOnChange = parseFlag('restart') === true;
+
+  ensureDevElectronIcon();
 
   if (prod) {
     log.step(SCOPE, 'production mode — running built output');
