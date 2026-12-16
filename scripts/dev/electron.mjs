@@ -82,9 +82,15 @@ async function main() {
   // returning does not mean file handles are released yet, and the
   // Unix SIGTERM path is async outright).
   let restartPending = false;
+  // Extra settle window after the old process exits: the direct child
+  // (electron shim) can exit slightly before the real Electron process
+  // has released its userData cache handles. Relaunching inside that
+  // gap reproduces the same access-denied cache errors.
+  let restartSettleUntil = 0;
 
   const tryLaunch = () => {
     if (!exists(ELECTRON_ENTRY)) return;
+    if (Date.now() < restartSettleUntil) return;
     // Relaunch only when the compiled entry actually changed. Polling every
     // 500ms with an unconditional kill+relaunch (the previous behaviour)
     // restarted Electron forever and it never survived startup.
@@ -113,7 +119,8 @@ async function main() {
       if (code) log.warn(SCOPE, `electron exited with code ${code}`);
       if (restartOnChange && restartPending) {
         restartPending = false;
-        tryLaunch();
+        restartSettleUntil = Date.now() + 1500;
+        setTimeout(tryLaunch, 1600);
         return;
       }
       if (!restartOnChange) {

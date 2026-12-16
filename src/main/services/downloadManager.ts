@@ -22,7 +22,7 @@ import { buildZip, readZipEntry } from './sidecarZip';
 import { backupGameSaves, stashLocalSavesForInPlaceUpdate } from './saveManager';
 import { BandwidthThrottleStream } from './throttle';
 import { classifyMirrorError, recordMirrorHealth } from './mirrorHealth';
-import { getLibraryGame, getSettings, patchLibraryGame, upsertLibraryGame } from './store';
+import { getLibraryGame, getSettings, patchLibraryGame, upsertLibraryGame, waitForStoreReady } from './store';
 import { getAppDirectories } from './appDirectories';
 import { userAgent } from './authService';
 import {
@@ -208,6 +208,10 @@ export function initDownloadManager(): Promise<void> {
   initQueuePromise = (async () => {
     if (loadedPersisted) return;
     loadedPersisted = true;
+    // Settings must be merged first: the sidecar scan reads the
+    // configured downloadsDir, and scanning the default folder here
+    // would silently restore an empty queue (and cache that result).
+    await waitForStoreReady();
     try {
       const raw = await fsp.readFile(persistedQueuePath(), 'utf8');
       const parsed = JSON.parse(raw) as PersistedDownloadEntry[];
@@ -255,8 +259,10 @@ export function initDownloadManager(): Promise<void> {
         if (tasks.has(parsed.task.id)) continue;
         const task: DownloadTask = { ...parsed.task };
         if (task.stage !== 'paused' && task.stage !== 'failed' && task.stage !== 'completed' && task.stage !== 'cancelled') {
-          // Interrupted mid-flight: park it as paused when resumable.
-          task.stage = parsed.resumeSpec ? 'paused' : 'queued';
+          // Interrupted mid-flight (app closed/restarted during the
+          // download): requeue so it resumes on this launch. Tasks the
+          // user explicitly paused keep their paused stage above.
+          task.stage = 'queued';
         }
         task.canResume = Boolean(parsed.resumeSpec);
         task.speedBytesPerSec = 0;
@@ -272,6 +278,10 @@ export function initDownloadManager(): Promise<void> {
     } catch {
       // no downloads folder yet — fresh queue
     }
+    // Notify subscribers (restore may complete after first paint) and
+    // resume anything restored as queued (interrupted downloads).
+    emitTasks(true);
+    pumpDownloadQueue();
   })();
   return initQueuePromise;
 }
