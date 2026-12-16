@@ -462,9 +462,11 @@ async function buildLinuxAppImage({ outDir, productName, appVersion }) {
 // Official 7-Zip release set pinned by SHA-256, downloaded once into
 // build/tools-cache/ at packaging time and staged into resources/bin/
 // (win/linux) or Contents/Resources/bin/ (mac). The app never downloads
-// an archiver at runtime: installed tools win, this set is the baseline,
-// OS tar is the floor (see src/main/services/extractor.ts). Keep the
-// version in sync with BUNDLED_SEVENZIP_VERSION there.
+// an archiver at runtime: this bundled set is the extractor, OS tar is
+// the floor (see src/main/services/extractor.ts). Keep the version in
+// sync with BUNDLED_SEVENZIP_VERSION there. Note: 26.06 is published on
+// GitHub (ip7z/7zip releases) — www.7-zip.org/a/ only carries older
+// versions and 404s for the Linux/macOS tarballs.
 const SEVENZIP_PIN = {
   version: '26.06',
   win: {
@@ -476,14 +478,14 @@ const SEVENZIP_PIN = {
   },
   linux: {
     file: '7z2606-linux-x64.tar.xz',
-    url: 'https://www.7-zip.org/a/7z2606-linux-x64.tar.xz',
+    url: 'https://github.com/ip7z/7zip/releases/download/26.06/7z2606-linux-x64.tar.xz',
     sha256: '2b539cf067b2ad48e1baa5093dbaa8818b73542d1222a0ffde9dc5f2922ea62e',
     binary: '7zz',
     extras: [],
   },
   mac: {
     file: '7z2606-mac.tar.xz',
-    url: 'https://www.7-zip.org/a/7z2606-mac.tar.xz',
+    url: 'https://github.com/ip7z/7zip/releases/download/26.06/7z2606-mac.tar.xz',
     sha256: 'b6f17920b4240940461dac8ef4009891881ac44d2a5ead625ede2ec8472185dd',
     binary: '7zz',
     extras: [],
