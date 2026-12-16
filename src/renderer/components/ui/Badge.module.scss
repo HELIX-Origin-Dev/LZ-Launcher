@@ -1,0 +1,52 @@
+@use 'tokens' as t;
+
+.badge {
+  display: inline-flex;
+  align-items: center;
+  gap: t.$space-1;
+  padding: 2px t.$space-2;
+  border-radius: t.$radius-full;
+  font-size: t.$font-size-xs;
+  font-weight: t.$font-weight-semibold;
+  line-height: 1.4;
+  background: t.$color-surface-active;
+  color: t.$color-text-muted;
+  border: 1px solid t.$color-border;
+}
+
+.overlay {
+  background: rgba(9, 11, 18, 0.78);
+  backdrop-filter: blur(4px);
+  color: #f8fafc;
+}
+
+.accent {
+  background: t.$color-accent-soft;
+  color: t.$color-accent-text;
+  border-color: transparent;
+}
+
+.overlay.accent {
+  background: t.$color-accent;
+  color: t.$color-on-accent;
+}
+
+.success {
+  background: rgba(34, 197, 94, 0.16);
+  color: t.$color-success;
+}
+
+.warning {
+  background: rgba(245, 158, 11, 0.16);
+  color: t.$color-warning;
+}
+
+.danger {
+  background: rgba(239, 68, 68, 0.16);
+  color: t.$color-danger;
+}
+
+.info {
+  background: rgba(56, 189, 248, 0.16);
+  color: t.$color-blue;
+}

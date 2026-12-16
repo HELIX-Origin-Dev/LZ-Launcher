@@ -1,0 +1,81 @@
+@use 'tokens' as t;
+
+.button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: t.$space-2;
+  border-radius: t.$radius-md;
+  border: 1px solid transparent;
+  font-weight: t.$font-weight-semibold;
+  transition: background t.$duration-fast, border-color t.$duration-fast, transform t.$duration-fast;
+  white-space: nowrap;
+
+  &:disabled {
+    opacity: 0.45;
+    cursor: default;
+  }
+}
+
+.sm {
+  font-size: t.$font-size-sm;
+  padding: t.$space-1 t.$space-3;
+}
+
+.md {
+  font-size: t.$font-size-md;
+  padding: t.$space-2 t.$space-4;
+}
+
+.lg {
+  font-size: t.$font-size-lg;
+  padding: t.$space-3 t.$space-5;
+}
+
+.primary {
+  background: t.$color-accent;
+  color: t.$color-on-accent;
+
+  &:hover:not(:disabled) {
+    background: t.$color-accent-hover;
+  }
+}
+
+.secondary {
+  background: t.$color-surface-active;
+  border-color: t.$color-border;
+  color: t.$color-text;
+
+  &:hover:not(:disabled) {
+    background: t.$color-surface-hover;
+  }
+}
+
+.ghost {
+  background: transparent;
+  color: t.$color-text-muted;
+
+  &:hover:not(:disabled) {
+    color: t.$color-text;
+    background: t.$color-surface;
+  }
+}
+
+.success {
+  background: t.$color-success;
+  color: #052e16;
+
+  &:hover:not(:disabled) {
+    filter: brightness(1.1);
+  }
+}
+
+.danger {
+  background: transparent;
+  border-color: t.$color-danger;
+  color: t.$color-danger;
+
+  &:hover:not(:disabled) {
+    background: t.$color-accent-soft;
+  }
+}

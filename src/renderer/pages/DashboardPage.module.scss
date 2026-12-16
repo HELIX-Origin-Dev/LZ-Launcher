@@ -1,0 +1,367 @@
+@use 'tokens' as t;
+
+.page {
+  display: flex;
+  flex-direction: column;
+  gap: t.$space-6;
+  padding: t.$space-6;
+  max-width: t.$content-max-width;
+  margin: 0 auto;
+  width: 100%;
+}
+
+.header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: t.$space-4;
+  flex-wrap: wrap;
+}
+
+.pageTitle {
+  display: flex;
+  align-items: center;
+  gap: t.$space-2;
+  font-size: t.$font-size-2xl;
+}
+
+.pageSubtitle {
+  color: t.$color-text-muted;
+  margin-top: t.$space-1;
+  max-width: 560px;
+}
+
+.headerActions {
+  display: flex;
+  gap: t.$space-2;
+  align-items: center;
+}
+
+.accentIcon {
+  color: t.$color-accent;
+}
+
+.infoIcon {
+  color: t.$color-blue;
+}
+
+.successIcon {
+  color: t.$color-success;
+}
+
+.launchError {
+  padding: t.$space-3 t.$space-4;
+  border-radius: t.$radius-md;
+  background: rgba(239, 68, 68, 0.12);
+  border: 1px solid t.$color-danger;
+  color: t.$color-danger;
+  font-size: t.$font-size-sm;
+}
+
+// ── Spotlight hero ──────────────────────────────────────────────────────────
+
+.hero {
+  position: relative;
+  border-radius: t.$radius-xl;
+  overflow: hidden;
+  min-height: 300px;
+  display: flex;
+  align-items: flex-end;
+  border: 1px solid t.$color-border;
+  background: t.$color-surface;
+}
+
+.heroBg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.heroGradient {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(to top, rgba(9, 11, 18, 0.94) 8%, rgba(9, 11, 18, 0.45) 55%, rgba(9, 11, 18, 0.15));
+}
+
+.heroContent {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: t.$space-3;
+  padding: t.$space-6;
+  max-width: 720px;
+}
+
+.heroBadges {
+  display: flex;
+  gap: t.$space-2;
+  flex-wrap: wrap;
+}
+
+.heroTitle {
+  font-size: 2rem;
+  text-shadow: 0 2px 12px rgba(0, 0, 0, 0.6);
+}
+
+.heroExcerpt {
+  color: #e2e8f0;
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.heroActions {
+  display: flex;
+  gap: t.$space-3;
+  flex-wrap: wrap;
+}
+
+.heroDots {
+  position: absolute;
+  right: t.$space-4;
+  bottom: t.$space-4;
+  display: flex;
+  gap: t.$space-2;
+}
+
+.dot {
+  width: 10px;
+  height: 10px;
+  border-radius: t.$radius-full;
+  background: rgba(248, 250, 252, 0.35);
+  padding: 0;
+
+  &:hover {
+    background: rgba(248, 250, 252, 0.7);
+  }
+}
+
+.dotActive {
+  background: t.$color-accent;
+}
+
+// ── Stats ───────────────────────────────────────────────────────────────────
+
+.stats {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+  gap: t.$space-3;
+}
+
+.statCard {
+  display: flex;
+  align-items: center;
+  gap: t.$space-3;
+  padding: t.$space-4;
+  background: t.$color-surface;
+  border: 1px solid t.$color-border;
+  border-radius: t.$radius-lg;
+  text-align: left;
+  transition: background t.$duration-fast, border-color t.$duration-fast;
+
+  &:hover {
+    background: t.$color-surface-hover;
+    border-color: t.$color-border-strong;
+  }
+}
+
+.statIcon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  border-radius: t.$radius-md;
+  background: t.$color-surface-active;
+  color: t.$color-text-muted;
+  flex: none;
+}
+
+.statIconAccent {
+  color: t.$color-accent-text;
+}
+
+.statIconInfo {
+  color: t.$color-blue;
+}
+
+.statBody {
+  display: flex;
+  flex-direction: column;
+
+  strong {
+    font-size: t.$font-size-xl;
+  }
+
+  span {
+    font-size: t.$font-size-sm;
+    color: t.$color-text-subtle;
+  }
+}
+
+// ── Panels & lists ──────────────────────────────────────────────────────────
+
+.quickActions {
+  display: flex;
+  gap: t.$space-3;
+  flex-wrap: wrap;
+}
+
+.split {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: t.$space-4;
+
+  @media (max-width: 980px) {
+    grid-template-columns: 1fr;
+  }
+}
+
+.panel {
+  background: t.$color-surface;
+  border: 1px solid t.$color-border;
+  border-radius: t.$radius-lg;
+  padding: t.$space-4;
+}
+
+.panelHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: t.$space-3;
+
+  h2 {
+    display: flex;
+    align-items: center;
+    gap: t.$space-2;
+    font-size: t.$font-size-lg;
+  }
+}
+
+.continueList {
+  display: flex;
+  flex-direction: column;
+  gap: t.$space-2;
+}
+
+.continueRow {
+  display: flex;
+  align-items: center;
+  gap: t.$space-3;
+}
+
+.continueMain {
+  display: flex;
+  align-items: center;
+  gap: t.$space-3;
+  flex: 1;
+  min-width: 0;
+  text-align: left;
+  padding: t.$space-1;
+  border-radius: t.$radius-md;
+
+  &:hover {
+    background: t.$color-surface-hover;
+  }
+}
+
+.cover {
+  width: 96px;
+  height: 54px;
+  object-fit: cover;
+  border-radius: t.$radius-sm;
+  flex: none;
+}
+
+.coverFallback {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 96px;
+  height: 54px;
+  border-radius: t.$radius-sm;
+  background: t.$color-surface-active;
+  color: t.$color-text-disabled;
+  flex: none;
+}
+
+.continueMeta {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  font-size: t.$font-size-sm;
+  color: t.$color-text-muted;
+
+  strong {
+    color: t.$color-text;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+}
+
+.updateBadge {
+  color: t.$color-accent-text;
+  font-weight: t.$font-weight-semibold;
+}
+
+.progressTrack {
+  display: block;
+  height: 6px;
+  border-radius: t.$radius-full;
+  background: t.$color-surface-active;
+  overflow: hidden;
+  margin-top: t.$space-1;
+  min-width: 160px;
+}
+
+.progressBar {
+  display: block;
+  height: 100%;
+  background: t.$color-accent;
+  transition: width t.$duration-base;
+}
+
+// ── Rails ───────────────────────────────────────────────────────────────────
+
+.sectionHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: t.$space-3;
+
+  h2 {
+    display: flex;
+    align-items: center;
+    gap: t.$space-2;
+    font-size: t.$font-size-xl;
+  }
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+  gap: t.$space-4;
+}
+
+.skeletonCard {
+  aspect-ratio: 4 / 5;
+  border-radius: t.$radius-lg;
+  background: t.$color-surface;
+  border: 1px solid t.$color-border;
+  animation: pulse 1.4s ease-in-out infinite;
+}
+
+@keyframes pulse {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.55;
+  }
+}

@@ -17,11 +17,37 @@
   background: t.$color-bg-raised;
   border-bottom: 1px solid t.$color-border;
   user-select: none;
+  flex: none;
+  // Frameless window dragging (Windows/Linux custom chrome).
+  -webkit-app-region: drag;
+
+  button,
+  input {
+    -webkit-app-region: no-drag;
+  }
 }
 
 .brand {
-  font-weight: 700;
+  display: flex;
+  align-items: center;
+  gap: t.$space-2;
+  font-weight: t.$font-weight-bold;
   letter-spacing: 0.02em;
+}
+
+.brandIcon {
+  color: t.$color-accent;
+}
+
+.titlebarRight {
+  display: flex;
+  align-items: center;
+  gap: t.$space-3;
+}
+
+.titlebarUser {
+  font-size: t.$font-size-sm;
+  color: t.$color-text-muted;
 }
 
 .captionControls {
@@ -37,36 +63,124 @@
   background: t.$color-surface;
   color: t.$color-text;
   cursor: pointer;
+  box-shadow: t.$shadow-inset-bevel;
 
   &:hover {
     background: t.$color-surface-hover;
   }
+
+  &:active {
+    box-shadow: t.$shadow-inset-pressed;
+  }
+}
+
+.body {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+}
+
+.sidebar {
+  width: t.$sidebar-width;
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  gap: t.$space-1;
+  padding: t.$space-3;
+  background: t.$color-bg-raised;
+  border-right: 1px solid t.$color-border;
+}
+
+.navItem {
+  display: flex;
+  align-items: center;
+  gap: t.$space-3;
+  padding: t.$space-2 t.$space-3;
+  border-radius: t.$radius-md;
+  color: t.$color-text-muted;
+  font-weight: t.$font-weight-medium;
+  text-align: left;
+  transition: background t.$duration-fast, color t.$duration-fast;
+
+  &:hover {
+    background: t.$color-surface;
+    color: t.$color-text;
+  }
+}
+
+.navItemActive {
+  background: t.$color-accent-soft;
+  color: t.$color-accent-text;
+}
+
+.navBadge {
+  margin-left: auto;
+  min-width: 22px;
+  padding: 0 t.$space-2;
+  border-radius: t.$radius-full;
+  background: t.$color-accent;
+  color: t.$color-on-accent;
+  font-size: t.$font-size-xs;
+  font-weight: t.$font-weight-bold;
+  text-align: center;
+}
+
+.sidebarFooter {
+  margin-top: auto;
+  padding: t.$space-2 t.$space-3;
+}
+
+.sidebarMeta {
+  font-size: t.$font-size-xs;
+  color: t.$color-text-disabled;
 }
 
 .main {
   flex: 1;
+  min-width: 0;
+  overflow-y: auto;
+}
+
+.placeholder {
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 10px;
-  padding: 24px;
+  gap: t.$space-3;
+  height: 100%;
   text-align: center;
-}
-
-.heading {
-  margin: 0;
-  font-size: 28px;
-  font-weight: 800;
-}
-
-.subtext {
-  margin: 0;
+  padding: t.$space-8;
   color: t.$color-text-muted;
-  max-width: 560px;
 }
 
-.meta {
-  color: t.$color-text-subtle;
-  font-size: 13px;
+.lockScreen {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: t.$space-3;
+  height: 100%;
+  text-align: center;
+  padding: t.$space-8;
+  color: t.$color-text-muted;
+}
+
+.lockForm {
+  display: flex;
+  gap: t.$space-2;
+  margin-top: t.$space-2;
+
+  input {
+    background: t.$color-surface;
+    border: 1px solid t.$color-border-strong;
+    border-radius: t.$radius-md;
+    color: t.$color-text;
+    padding: t.$space-2 t.$space-3;
+    width: 180px;
+  }
+}
+
+.lockError {
+  color: t.$color-danger;
+  font-size: t.$font-size-sm;
 }

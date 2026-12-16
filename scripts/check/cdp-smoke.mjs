@@ -107,14 +107,22 @@ function check(condition, label) {
 }
 
 async function scenario(cdp) {
-  // Foundation shell (Phase 1): window renders, brand + caption
-  // controls are present, and the preload bridge answers app info.
-  // Page-level scenarios land with their phases (Phase 3 renderer).
-  await waitFor(cdp, `document.querySelector('h1')?.textContent?.includes('LZ Launcher') === true`, 'shell heading');
-  check(true, 'foundation shell rendered');
+  // Phase 3a shell: window renders with sidebar + Dashboard, brand
+  // and caption controls present, preload bridge answers app info.
+  // Per-page scenarios extend with their chunks (3b+).
+  await waitFor(cdp, `document.querySelector('h1')?.textContent?.includes('Dashboard') === true`, 'dashboard heading');
+  check(true, 'dashboard rendered');
 
   const brand = await cdp.evaluate(`document.querySelector('header')?.textContent?.includes('LZ Launcher') === true`);
   check(brand === true, 'titlebar brand present');
+
+  const navLabels = await cdp.evaluate(
+    `[...document.querySelectorAll('nav button')].map((b) => b.textContent.trim())`
+  );
+  check(
+    Array.isArray(navLabels) && navLabels.some((l) => l.includes('Dashboard')) && navLabels.some((l) => l.includes('Catalog')),
+    'sidebar nav present'
+  );
 
   const info = await cdp.evaluate(`window.desktop?.app.getInfo().then((i) => ({ name: i.name, version: i.version, platform: i.platform })) || null`);
   log.info(SCOPE, `app info: ${JSON.stringify(info)}`);

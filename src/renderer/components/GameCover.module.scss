@@ -1,0 +1,63 @@
+@use 'tokens' as t;
+
+.cover {
+  position: relative;
+  aspect-ratio: 16 / 9;
+  overflow: hidden;
+  background: t.$color-surface-active;
+  flex: none;
+}
+
+.listMode {
+  aspect-ratio: auto;
+  width: 168px;
+  align-self: stretch;
+}
+
+.image {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.fallback {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 100%;
+  color: t.$color-text-disabled;
+  background: linear-gradient(135deg, t.$color-surface-active, t.$color-surface);
+}
+
+.topRow {
+  position: absolute;
+  top: t.$space-2;
+  left: t.$space-2;
+  right: t.$space-2;
+  display: flex;
+  justify-content: space-between;
+  gap: t.$space-2;
+  pointer-events: none;
+}
+
+.topLeft,
+.topRight {
+  display: flex;
+  gap: t.$space-2;
+  flex-wrap: wrap;
+}
+
+.bottomRow {
+  position: absolute;
+  left: t.$space-2;
+  right: t.$space-2;
+  bottom: t.$space-2;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  color: #f8fafc;
+  font-size: t.$font-size-xs;
+  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.8);
+  pointer-events: none;
+}

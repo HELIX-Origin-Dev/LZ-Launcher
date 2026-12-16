@@ -1,0 +1,28 @@
+@use 'tokens' as t;
+
+.empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: t.$space-2;
+  padding: t.$space-8 t.$space-4;
+  text-align: center;
+}
+
+.icon {
+  color: t.$color-text-subtle;
+}
+
+.title {
+  font-size: t.$font-size-lg;
+}
+
+.description {
+  color: t.$color-text-muted;
+  max-width: 440px;
+  font-size: t.$font-size-sm;
+}
+
+.action {
+  margin-top: t.$space-2;
+}
