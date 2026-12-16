@@ -26,7 +26,6 @@
   "dependencies": {
     "@fluent/bundle": "^0.19.1",
     "@ghostery/adblocker-electron": "^2.20.3",
-    "7zip-bin": "^5.2.0",
     "cheerio": "^1.2.0",
     "electron-log": "^5.4.4",
     "lucide-react": "^1.92.0",
@@ -42,6 +41,7 @@
     "@types/react": "^19.1.0",
     "@types/react-dom": "^19.1.0",
     "@vitejs/plugin-react": "^6.3.1",
+    "7zip-bin": "^5.2.0",
     "domhandler": "^5.0.3",
     "electron": "^45.6.2",
     "esbuild": "^0.28.2",

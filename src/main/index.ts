@@ -44,6 +44,7 @@ import { attachAdBlockerToSession, initAdBlocker, onAdBlockStats } from './servi
 import { onRunningGamesChanged } from './services/gameLauncher';
 import { hardenSessionPermissions } from './services/security';
 import { clampWindowGeometry } from './services/windowSizing';
+import { scanConfiguredFolders } from './services/libraryScan';
 
 /**
  * Compiled layout, relative to `dist-electron/main/`:
@@ -346,8 +347,11 @@ if (!gotLock) {
 
     // Hydrate persisted store, encrypted vault, queue, and cache in
     // the background while the UI initializes from in-memory defaults.
-    void initStore().then(() => {
+    void initStore().then(async () => {
       void refreshAuthState();
+      // Adopt games already present in the configured folders
+      // (sidecar-identified or discovered) into the library.
+      await scanConfiguredFolders().catch(() => undefined);
       return initDownloadManager().then(() => {
         broadcast(IpcEvent.downloadsUpdated, listDownloadTasks());
       });

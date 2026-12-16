@@ -28,9 +28,7 @@ import * as esbuild from 'esbuild';
 
 const SCOPE = 'build:electron';
 
-// 7zip-bin resolves its bundled 7za binary by package-relative path, so it
-// must stay external (and asar-unpacked at packaging time).
-const EXTERNAL = ['electron', '@ghostery/adblocker-electron', '7zip-bin'];
+const EXTERNAL = ['electron', '@ghostery/adblocker-electron'];
 
 function bundleOptions() {
   return {

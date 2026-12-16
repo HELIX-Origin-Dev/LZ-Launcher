@@ -198,20 +198,39 @@ export interface CacheStats {
   bytes: number;
 }
 
-export interface ManagedToolStatus {
-  available: boolean;
+export type ExtractorTier = 'installed' | 'bundled' | 'os';
+
+export interface ExtractorToolInfo {
+  id: string;
+  label: string;
+  tier: ExtractorTier;
+  binary: string;
   version: string | null;
-  source: 'managed' | 'system' | 'bundled' | null;
-  binaryPath: string | null;
+  formats: string[];
 }
 
-export type SevenZipStatus = ManagedToolStatus;
+export interface ExtractorStatus {
+  tools: ExtractorToolInfo[];
+  bundledVersion: string | null;
+}
 
-export interface ToolDownloadProgress {
-  phase: 'download' | 'extract' | 'done' | 'error';
-  receivedBytes: number;
-  totalBytes: number | null;
-  message?: string;
+/** Sidecar identity file written into every install folder (see libraryScan). */
+export interface LzGameMetadata {
+  app: 'lz-launcher';
+  kind: 'game-install';
+  slug: string;
+  title: string;
+  developer: string;
+  engine: string;
+  version: string;
+  platform: string;
+  postId?: number;
+  coverUrl?: string;
+  tags: string[];
+  executablePath: string;
+  executableType: LibraryGame['executableType'];
+  source: 'smart' | 'mirror' | 'split' | 'scan';
+  installedAt: number;
 }
 
 export interface SaveBackupSnapshot {

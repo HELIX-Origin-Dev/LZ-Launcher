@@ -51,9 +51,8 @@ const IpcChannel = {
     clearCache: 'store:clearCache',
     getCacheStats: 'store:getCacheStats',
   },
-  sevenzip: {
-    getStatus: 'sevenzip:getStatus',
-    download: 'sevenzip:download',
+  extractor: {
+    getStatus: 'extractor:getStatus',
   },
   auth: {
     getState: 'auth:getState',
@@ -123,7 +122,6 @@ const IpcEvent = {
   libraryRunning: 'library:running',
   authUpdated: 'auth:updated',
   adblockUpdated: 'adblock:updated',
-  sevenzipProgress: 'sevenzip:progress',
   privacyBossKey: 'privacy:bossKey',
   privacyLockRequested: 'privacy:lockRequested',
 } as const;
@@ -169,10 +167,8 @@ const bridge: DesktopBridge = {
     clearCache: () => ipcRenderer.invoke(IpcChannel.store.clearCache),
     getCacheStats: () => ipcRenderer.invoke(IpcChannel.store.getCacheStats),
   },
-  sevenzip: {
-    getStatus: () => ipcRenderer.invoke(IpcChannel.sevenzip.getStatus),
-    download: () => ipcRenderer.invoke(IpcChannel.sevenzip.download),
-    onProgress: (cb) => subscribe(IpcEvent.sevenzipProgress, cb),
+  extractor: {
+    getStatus: () => ipcRenderer.invoke(IpcChannel.extractor.getStatus),
   },
   auth: {
     getState: () => ipcRenderer.invoke(IpcChannel.auth.getState),

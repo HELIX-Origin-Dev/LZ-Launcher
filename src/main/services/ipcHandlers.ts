@@ -86,6 +86,7 @@ import {
   stopRunningGame,
 } from './gameLauncher';
 import { computeDirectorySize, getExtractorStatus } from './extractor';
+import { scanConfiguredFolders } from './libraryScan';
 import {
   clearVaultCredential,
   getHostVaultSummary,
@@ -403,6 +404,9 @@ export function registerIpcHandlers(deps: IpcHandlerDeps): void {
     }
     if (typeof patch.maxConcurrentDownloads === 'number') {
       pumpDownloadQueue();
+    }
+    if (patch.libraryDir || patch.downloadsDir) {
+      void scanConfiguredFolders().catch(() => undefined);
     }
     return updated;
   });

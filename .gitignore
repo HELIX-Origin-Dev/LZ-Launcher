@@ -17,6 +17,7 @@ dist/
 dist-electron/
 build/app/
 build/installer/
+build/tools-cache/
 portal/_site/
 portal/data/*.json
 *.tsbuildinfo

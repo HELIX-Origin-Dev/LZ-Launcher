@@ -17,6 +17,7 @@ import { rankMirrorsForSmartInstall, resolveHostDownload, ResolvedStreamTarget }
 import { runInteractiveDownload } from './interactiveDownload';
 import { extractArchive, isSupportedArchive, computeDirectorySize } from './extractor';
 import { discoverLaunchTarget } from './gameLauncher';
+import { writeGameMetadata } from './libraryScan';
 import { backupGameSaves, stashLocalSavesForInPlaceUpdate } from './saveManager';
 import { BandwidthThrottleStream } from './throttle';
 import { classifyMirrorError, recordMirrorHealth } from './mirrorHealth';
@@ -715,7 +716,8 @@ async function finalizeInstall(
   platform: MirrorPlatform,
   downloadedPaths: string[],
   checksumVerified: 'sha256' | 'md5' | 'none',
-  signal: AbortSignal
+  signal: AbortSignal,
+  source: 'smart' | 'mirror' | 'split' = 'smart'
 ): Promise<void> {
   const settings = getSettings();
   const existing = getLibraryGame(game.slug);
@@ -758,6 +760,7 @@ async function finalizeInstall(
         onProgress: (pct, detail) => updateTask(taskId, { progress: pct, stageMessage: detail }),
       });
       diskSizeBytes = extracted.diskSizeBytes;
+      appendLog(taskId, `Extracted with ${extracted.toolLabel}`);
 
       if (settings.autoDeleteArchives) {
         for (const p of downloadedPaths) {
@@ -801,6 +804,23 @@ async function finalizeInstall(
     favorite: existing?.favorite || false,
     collections: existing?.collections || [],
     tags: game.tags.map((t) => t.label),
+  });
+
+  // Sidecar identity for library scans (see libraryScan.ts).
+  await writeGameMetadata(installDir, {
+    slug: game.slug,
+    title: game.title,
+    developer: game.developer,
+    engine: game.engine,
+    version: game.version || 'Installed',
+    platform,
+    postId: game.postId,
+    coverUrl: game.coverUrl,
+    tags: game.tags.map((t) => t.label),
+    executablePath: discovered.executablePath,
+    executableType: discovered.executableType,
+    source,
+    installedAt: existing?.installedAt || Date.now(),
   });
 
   appendLog(
@@ -979,7 +999,7 @@ function runTaskPipeline(entry: ActiveTaskState): void {
         try {
           const res = await executeSingleMirror(id, spec.game, spec.mirror, spec.destDir, signal);
           recordMirrorHealth(spec.mirror, 'ok');
-          await finalizeInstall(id, spec.game, spec.mirror.platform, [res.filePath], res.checksumVerified, signal);
+          await finalizeInstall(id, spec.game, spec.mirror.platform, [res.filePath], res.checksumVerified, signal, 'mirror');
         } catch (err: unknown) {
           if (!(err instanceof PauseAbortError) && !signal.aborted && errorMessage(err) !== 'Cancelled') {
             const msg = errorMessage(err);
@@ -1000,7 +1020,7 @@ function runTaskPipeline(entry: ActiveTaskState): void {
           downloadedFiles.push(res.filePath);
           verified = res.checksumVerified;
         }
-        await finalizeInstall(id, spec.game, sorted[0].platform, downloadedFiles, verified, signal);
+        await finalizeInstall(id, spec.game, sorted[0].platform, downloadedFiles, verified, signal, 'split');
       }
     } catch (err: unknown) {
       if (err instanceof PauseAbortError || entry.pauseRequested) {

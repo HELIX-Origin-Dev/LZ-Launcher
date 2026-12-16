@@ -45,9 +45,8 @@ import type {
   ProfileListItem,
   QuickSearchItem,
   RunningGameState,
-  SevenZipStatus,
+  ExtractorStatus,
   TagItem,
-  ToolDownloadProgress,
 } from './types';
 import type { HostOS } from './platform';
 
@@ -89,9 +88,8 @@ export const IpcChannel = {
     getCacheStats: 'store:getCacheStats',
   },
 
-  sevenzip: {
-    getStatus: 'sevenzip:getStatus',
-    download: 'sevenzip:download',
+  extractor: {
+    getStatus: 'extractor:getStatus',
   },
 
   auth: {
@@ -169,7 +167,6 @@ export const IpcEvent = {
   libraryRunning: 'library:running',
   authUpdated: 'auth:updated',
   adblockUpdated: 'adblock:updated',
-  sevenzipProgress: 'sevenzip:progress',
   privacyBossKey: 'privacy:bossKey',
   privacyLockRequested: 'privacy:lockRequested',
 } as const;
@@ -237,10 +234,8 @@ export interface DesktopBridge {
     getCacheStats: () => Promise<CacheStats>;
   };
 
-  sevenzip: {
-    getStatus: () => Promise<SevenZipStatus>;
-    download: () => Promise<SevenZipStatus>;
-    onProgress: (cb: (progress: ToolDownloadProgress) => void) => Unsubscribe;
+  extractor: {
+    getStatus: () => Promise<ExtractorStatus>;
   };
 
   auth: {

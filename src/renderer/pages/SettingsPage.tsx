@@ -24,12 +24,10 @@ import type {
   AppSettings,
   HostVaultSummary,
   LewdZoneAuthState,
+  ExtractorStatus,
   PlatformFilter,
-  SevenZipStatus,
   TagItem,
-  ToolDownloadProgress,
 } from '../../shared/types';
-import { formatBytes } from '../../shared/format';
 import { DEFAULT_MIRROR_PRIORITY, getHostMeta } from '../../shared/hosts';
 import { LAUNCHER_ISSUES_URL, LEWDZONE_DISCORD_DISCLAIMER, LEWDZONE_DISCORD_URL } from '../../shared/links';
 import { Button } from '../components/ui/Button';
@@ -107,9 +105,8 @@ export function SettingsPage({ settings, authState, onSettingsPatch, navigate }:
   const [vaultDrafts, setVaultDrafts] = useState<Partial<Record<VaultKey, string>>>({});
   const [pinDraft, setPinDraft] = useState('');
   const [notice, setNotice] = useState<string | null>(null);
-  const [sevenZipStatus, setSevenZipStatus] = useState<SevenZipStatus | null>(null);
-  const [sevenZipBusy, setSevenZipBusy] = useState(false);
-  const [sevenZipProgress, setSevenZipProgress] = useState<ToolDownloadProgress | null>(null);
+  const [extractorStatus, setExtractorStatus] = useState<ExtractorStatus | null>(null);
+  const [extractorBusy, setExtractorBusy] = useState(false);
   const [adblockStats, setAdblockStats] = useState<AdBlockStats | null>(null);
   const [catalogTags, setCatalogTags] = useState<TagItem[]>([]);
 
@@ -119,10 +116,10 @@ export function SettingsPage({ settings, authState, onSettingsPatch, navigate }:
       .getSummary()
       .then(setVault)
       .catch(() => setVault(null));
-    void window.desktop?.sevenzip
+    void window.desktop?.extractor
       .getStatus()
       .then((s) => {
-        if (alive) setSevenZipStatus(s);
+        if (alive) setExtractorStatus(s);
       })
       .catch(() => undefined);
     void window.desktop?.adblock
@@ -137,39 +134,23 @@ export function SettingsPage({ settings, authState, onSettingsPatch, navigate }:
         if (alive) setCatalogTags(t);
       })
       .catch(() => undefined);
-    const unsubProgress = window.desktop?.sevenzip.onProgress(setSevenZipProgress);
     const unsubStats = window.desktop?.adblock.onUpdated(setAdblockStats);
     return () => {
       alive = false;
-      unsubProgress?.();
       unsubStats?.();
     };
   }, []);
 
-  const downloadSevenZip = async () => {
-    if (sevenZipBusy) return;
-    setSevenZipBusy(true);
-    setSevenZipProgress(null);
+  const refreshExtractorStatus = async () => {
+    setExtractorBusy(true);
     try {
-      const status = await window.desktop?.sevenzip.download();
-      if (status) setSevenZipStatus(status);
-      setNotice('Full 7-Zip installed.');
+      const status = await window.desktop?.extractor.getStatus();
+      if (status) setExtractorStatus(status);
     } catch (err: unknown) {
       setNotice(errorMessage(err));
     } finally {
-      setSevenZipBusy(false);
+      setExtractorBusy(false);
     }
-  };
-
-  const sevenZipProgressText = (): string | null => {
-    if (!sevenZipProgress || !sevenZipBusy) return null;
-    if (sevenZipProgress.phase === 'download') {
-      return sevenZipProgress.totalBytes
-        ? `Downloading… ${formatBytes(sevenZipProgress.receivedBytes)} / ${formatBytes(sevenZipProgress.totalBytes)}`
-        : `Downloading… ${formatBytes(sevenZipProgress.receivedBytes)}`;
-    }
-    if (sevenZipProgress.phase === 'extract') return 'Extracting…';
-    return null;
   };
 
   const moveHost = (idx: number, delta: -1 | 1) => {
@@ -237,29 +218,41 @@ export function SettingsPage({ settings, authState, onSettingsPatch, navigate }:
 
       <section className={styles.card}>
         <h2>
-          <Archive size={16} /> Optional Tools
+          <Archive size={16} /> Archive Extraction
         </h2>
-        <div className={styles.row}>
-          <div className={styles.rowInfo}>
-            <strong>7-Zip (full)</strong>
-            <span>
-              {!sevenZipStatus
-                ? 'Checking…'
-                : sevenZipStatus.available
-                  ? `Installed${sevenZipStatus.version ? ` v${sevenZipStatus.version}` : ''} (${
-                      sevenZipStatus.source === 'managed' ? 'app-managed download' : 'system install'
-                    }) — preferred extractor with full RAR/format support.`
-                  : 'Not installed — game archives extract with the bundled 7za (limited formats, no RAR decoding). Download the official portable build to enable full archive support.'}
-              {sevenZipProgressText() ? ` ${sevenZipProgressText()}` : ''}
-            </span>
+        <div className={styles.rowInfo}>
+          <strong>Extraction tiers — nothing is downloaded at runtime</strong>
+          <span>
+            Installed archivers are preferred when present; the bundled 7-Zip set ships with the app so extraction always
+            works; the OS tar handler is the floor. The tool used is logged on every install.
+          </span>
+        </div>
+        {extractorStatus ? (
+          extractorStatus.tools.map((tool) => (
+            <div key={tool.id} className={styles.row}>
+              <div className={styles.rowInfo}>
+                <strong className={styles.labelWithBadge}>
+                  {tool.label}
+                  <Badge tone={tool.tier === 'installed' ? 'success' : tool.tier === 'bundled' ? 'accent' : 'neutral'}>
+                    {tool.tier === 'installed' ? 'Installed' : tool.tier === 'bundled' ? 'Bundled' : 'OS floor'}
+                  </Badge>
+                  {tool.version && <span>v{tool.version}</span>}
+                </strong>
+                <span>{tool.binary}</span>
+              </div>
+            </div>
+          ))
+        ) : (
+          <div className={styles.row}>
+            <div className={styles.rowInfo}>
+              <strong>Checking available extractors…</strong>
+            </div>
           </div>
-          <div className={styles.rowActions}>
-            {sevenZipStatus && !sevenZipStatus.available && (
-              <Button variant="secondary" size="sm" disabled={sevenZipBusy} onClick={() => void downloadSevenZip()}>
-                {sevenZipBusy ? 'Working…' : 'Download 7-Zip'}
-              </Button>
-            )}
-          </div>
+        )}
+        <div className={styles.rowActions}>
+          <Button variant="secondary" size="sm" disabled={extractorBusy} onClick={() => void refreshExtractorStatus()}>
+            <RefreshCw size={13} /> {extractorBusy ? 'Probing…' : 'Re-probe Installed Tools'}
+          </Button>
         </div>
       </section>
 
