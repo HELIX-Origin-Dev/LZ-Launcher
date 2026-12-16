@@ -18,6 +18,7 @@ import { runInteractiveDownload } from './interactiveDownload';
 import { extractArchive, isSupportedArchive, computeDirectorySize } from './extractor';
 import { discoverLaunchTarget } from './gameLauncher';
 import { fetchSidecarImage, sidecarCoverUrl, writeGameMetadata } from './libraryScan';
+import { resolveAppIconPath } from './appIcon';
 import { buildZip, readZipEntry } from './sidecarZip';
 import { backupGameSaves, stashLocalSavesForInPlaceUpdate } from './saveManager';
 import { BandwidthThrottleStream } from './throttle';
@@ -1012,6 +1013,7 @@ async function finalizeInstall(
   if (settings.desktopNotifications && Notification?.isSupported?.()) {
     try {
       const n = new Notification({
+        icon: resolveAppIconPath(),
         title: existing ? `${game.title} Updated` : `${game.title} Ready to Play`,
         body: existing
           ? `Updated in-place to v${game.version || 'latest'} with saves preserved.`

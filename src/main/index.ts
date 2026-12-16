@@ -9,7 +9,6 @@
  * through narrow interfaces as they land (Phase 2).
  */
 import { app, BrowserWindow, globalShortcut, Menu, nativeImage, protocol, screen, session, shell, Tray } from 'electron';
-import fs from 'node:fs';
 import { mkdir } from 'node:fs/promises';
 import path from 'node:path';
 import { getPlatform } from './platform';
@@ -47,6 +46,7 @@ import { hardenSessionPermissions } from './services/security';
 import log, { initAppLogger } from './services/appLogger';
 import { clampWindowGeometry } from './services/windowSizing';
 import { GAME_METADATA_ZIP, scanConfiguredFolders } from './services/libraryScan';
+import { resolveAppIconPath } from './services/appIcon';
 import { readZipEntryMatching } from './services/sidecarZip';
 
 /**
@@ -65,20 +65,7 @@ const RENDERER_HTML = path.join(__dirname, '..', '..', 'dist', 'index.html');
 const dataRootOverride = process.env.LZ_DATA_ROOT || undefined;
 const appDirs = getPlatform().directories(dataRootOverride);
 
-/**
- * Branding-kit app icon for BrowserWindow `icon:` (taskbar/Alt-Tab/
- * title): resolved from the platform adapter's `iconFile` against
- * `build/icons/` — repo layout in dev, `app.asar.unpacked` packaged
- * (the packager ships build/icons unpacked alongside the asar).
- */
-function resolveAppIconPath(): string | undefined {
-  const rel = getPlatform().windowChrome().iconFile;
-  if (!rel) return undefined;
-  const candidate = app.isPackaged
-    ? path.join(process.resourcesPath, 'app.asar.unpacked', 'build', 'icons', rel)
-    : path.join(__dirname, '..', '..', 'build', 'icons', rel);
-  return fs.existsSync(candidate) ? candidate : undefined;
-}
+
 
 // The OS-level app/window name. Electron otherwise falls back to
 // "Electron" whenever the launch context has no discoverable
@@ -86,6 +73,16 @@ function resolveAppIconPath(): string | undefined {
 // explicitly from the canonical app name.
 app.setName('LZ Launcher');
 app.setPath('userData', appDirs.dataDir);
+// Windows taskbar identity: without an explicit AppUserModelId the
+// shell groups this process under electron.exe and shows the stock
+// Electron icon in dev (packaged builds get the stamped exe icon).
+// Same reverse-DNS id as the macOS bundle id. The toast activator
+// CLSID is fixed (not random per run) so notifications attribute to
+// this app consistently.
+if (getPlatform().id === 'windows') {
+  app.setAppUserModelId('com.helixorigin.lz-launcher');
+  app.setToastActivatorCLSID('{6E2A4B1C-9D3F-4A57-8E10-1C5B7D2F9A04}');
+}
 // Main-process logging + uncaught-exception capture to
 // <logsDir>/main.log (dev always; packaged silent unless opted in).
 // This was defined but never called — crashes left no log at all.
