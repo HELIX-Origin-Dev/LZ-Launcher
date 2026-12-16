@@ -1,0 +1,38 @@
+{
+  "name": "your-project",
+  "brandingDir": "../../repos/your-project/.github/branding",
+  "profile": { "name": "helix-origin" },
+  "bannerTitle": "Your Project",
+  "titleLines": ["Your", "Project"],
+  "tagline": "One-line timeless tagline",
+  "socialLines": [
+    "Wrapped description",
+    "lines for the social cards."
+  ],
+  "platforms": ["Windows", "macOS", "Linux"],
+  "panelTitle": "EVERYTHING ABOUT YOUR PROJECT, EXPLAINED SIMPLY",
+  "features": [
+    { "title": "Feature", "sub": "Short detail" },
+    { "title": "Feature", "sub": "Short detail" },
+    { "title": "Feature", "sub": "Short detail" },
+    { "title": "Feature", "sub": "Short detail" },
+    { "title": "Feature", "sub": "Short detail" },
+    { "title": "Feature", "sub": "Short detail" }
+  ],
+  "strip": "Open Source  •  Feature  •  Feature  •  Feature",
+  "domain": "your-project.example.com",
+  "footer": "HELIX Origin   |   your-project.example.com",
+  "glyphBox": { "x": 16, "y": 28, "w": 96, "h": 72 },
+  "logoOps": {
+    "dark": [
+      { "op": "tile", "x": 5, "y": 5, "w": 118, "h": 118, "radius": 27.5, "fillFrom": "#131627", "fillTo": "#090B12", "fillAngle": 45, "strokeFrom": "#38BDF8", "strokeMid": "#818CF8", "strokeTo": "#F43F5E", "sw": 3.5 },
+      { "op": "ring", "cx": 64, "cy": 64, "r": 34, "stroke": "#38BDF8", "w": 6 },
+      { "op": "dot", "cx": 64, "cy": 64, "r": 10, "fill": "#F43F5E" }
+    ],
+    "light": [
+      { "op": "tile", "x": 5, "y": 5, "w": 118, "h": 118, "radius": 27.5, "fillFrom": "#FFFFFF", "fillTo": "#E2E8F0", "fillAngle": 45, "strokeFrom": "#38BDF8", "strokeMid": "#818CF8", "strokeTo": "#F43F5E", "sw": 3.5 },
+      { "op": "ring", "cx": 64, "cy": 64, "r": 34, "stroke": "#0284C7", "w": 6 },
+      { "op": "dot", "cx": 64, "cy": 64, "r": 10, "fill": "#E11D48" }
+    ]
+  }
+}

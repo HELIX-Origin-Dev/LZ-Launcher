@@ -1,0 +1,41 @@
+{
+  "name": "lz-launcher",
+  "brandingDir": "../../../../../repos/lz-launcher/.github/branding",
+  "dmg": true,
+  "iconBundles": true,
+  "profile": { "name": "helix-origin" },
+  "bannerTitle": "LZ Launcher",
+  "titleLines": ["LZ", "Launcher"],
+  "tagline": "Game Storefront, Multi-Host Downloads, Profiles & Library",
+  "socialLines": [
+    "Clean desktop game storefront,",
+    "two-tier multi-host downloader,",
+    "AdShield, profiles & game library."
+  ],
+  "platforms": ["Windows", "macOS", "Linux"],
+  "panelTitle": "ELECTRON APP FOR LEWDZONE",
+  "features": [
+    { "title": "Dashboard", "sub": "Stats & quick actions" },
+    { "title": "Community", "sub": "Developers, lists & blog" },
+    { "title": "Profiles", "sub": "Favorites & sync" },
+    { "title": "Downloads", "sub": "Two-tier multi-host" },
+    { "title": "Library", "sub": "Saves & collections" },
+    { "title": "AdShield", "sub": "Ad & popup blocking" }
+  ],
+  "strip": "Open Source  •  Save Backups  •  Session Login  •  Update Center",
+  "domain": "lz-launcher.helix-origin.club",
+  "footer": "HELIX Origin   |   lz-launcher.helix-origin.club",
+  "glyphBox": { "x": 24, "y": 32, "w": 80, "h": 64 },
+  "logoOps": {
+    "dark": [
+      { "op": "tile", "x": 5, "y": 5, "w": 118, "h": 118, "radius": 27.5, "fillFrom": "#131627", "fillTo": "#090B12", "fillAngle": 45, "strokeFrom": "#38BDF8", "strokeMid": "#818CF8", "strokeTo": "#F43F5E", "sw": 3.5 },
+      { "op": "poly", "points": [[26, 34], [44, 34], [44, 78], [62, 78], [62, 94], [26, 94]], "fillGrad": { "from": "#38BDF8", "to": "#818CF8", "angle": 45 } },
+      { "op": "poly", "points": [[70, 34], [102, 34], [102, 50], [82, 78], [102, 78], [102, 94], [66, 94], [66, 80], [86, 50], [70, 50]], "fillGrad": { "from": "#818CF8", "to": "#F43F5E", "angle": 45 } }
+    ],
+    "light": [
+      { "op": "tile", "x": 5, "y": 5, "w": 118, "h": 118, "radius": 27.5, "fillFrom": "#FFFFFF", "fillTo": "#E2E8F0", "fillAngle": 45, "strokeFrom": "#38BDF8", "strokeMid": "#818CF8", "strokeTo": "#F43F5E", "sw": 3.5 },
+      { "op": "poly", "points": [[26, 34], [44, 34], [44, 78], [62, 78], [62, 94], [26, 94]], "fillGrad": { "from": "#0284C7", "to": "#4F46E5", "angle": 45 } },
+      { "op": "poly", "points": [[70, 34], [102, 34], [102, 50], [82, 78], [102, 78], [102, 94], [66, 94], [66, 80], [86, 50], [70, 50]], "fillGrad": { "from": "#4F46E5", "to": "#E11D48", "angle": 45 } }
+    ]
+  }
+}

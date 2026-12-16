@@ -1,0 +1,15 @@
+{
+  "exclude": false,
+  "display_name": "My Project",
+  "category": "Apps",
+  "fallback_description": "What this project does.",
+  "featured": false,
+  "docs_title": "My Project Docs",
+  "docs_url": "https://example.com/",
+  "icon": ".github/branding/logo/png/my-project-256x256-dark.png",
+  "icon_light": ".github/branding/logo/png/my-project-256x256-light.png",
+  "preview_image": ".github/branding/social/github-social-preview-1280x640-dark.png",
+  "preview_image_light": ".github/branding/social/github-social-preview-1280x640-light.png",
+  "platforms": ["Windows", "macOS", "Linux"],
+  "topics": ["helix-origin"]
+}

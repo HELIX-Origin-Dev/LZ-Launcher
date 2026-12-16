@@ -1,0 +1,55 @@
+{
+  "name": "r34v-player",
+  "brandingDir": "../../../../../repos/r34v-player/.github/branding",
+  "dmg": true,
+  "iconBundles": true,
+  "profile": { "name": "helix-origin" },
+  "bannerTitle": "R34V Player",
+  "titleLines": ["R34V", "Player"],
+  "tagline": "Ad-Free Video Player, Stream Proxy & Offline MP4 Library",
+  "socialLines": [
+    "Ad-free video client with enhanced",
+    "HTML5 player, stream proxy &",
+    "offline MP4 library."
+  ],
+  "platforms": ["Windows", "macOS", "Linux"],
+  "panelTitle": "ELECTRON APP FOR RULE34VIDEO",
+  "features": [
+    { "title": "Player", "sub": "Enhanced HTML5" },
+    { "title": "Streams", "sub": "Progressive proxy" },
+    { "title": "Filtering", "sub": "Two-layer rules" },
+    { "title": "Accounts", "sub": "Sync & favorites" },
+    { "title": "Library", "sub": "Offline MP4" },
+    { "title": "AdShield", "sub": "Ad-free by design" }
+  ],
+  "strip": "Open Source  •  Ad-Free  •  Stream Proxy  •  Offline MP4",
+  "domain": "r34v-player.helix-origin.club",
+  "footer": "HELIX Origin   |   r34v-player.helix-origin.club",
+  "glyphBox": { "x": 26, "y": 26, "w": 76, "h": 76 },
+  "logoOps": {
+    "dark": [
+      { "op": "tile", "x": 5, "y": 5, "w": 118, "h": 118, "radius": 27.5, "fillFrom": "#131627", "fillTo": "#090B12", "fillAngle": 45, "strokeFrom": "#38BDF8", "strokeMid": "#818CF8", "strokeTo": "#F43F5E", "sw": 3.5 },
+      { "op": "arc", "cx": 64, "cy": 64, "r": 34, "a0": -158, "a1": -112, "stroke": "#38BDF8", "w": 4 },
+      { "op": "arc", "cx": 64, "cy": 64, "r": 34, "a0": -113, "a1": -67, "stroke": "#55A5F2", "w": 4 },
+      { "op": "arc", "cx": 64, "cy": 64, "r": 34, "a0": -68, "a1": -22, "stroke": "#728FEC", "w": 4 },
+      { "op": "arc", "cx": 64, "cy": 64, "r": 34, "a0": -23, "a1": 23, "stroke": "#818CF8", "w": 4 },
+      { "op": "arc", "cx": 64, "cy": 64, "r": 34, "a0": 22, "a1": 68, "stroke": "#9A6FE3", "w": 4 },
+      { "op": "arc", "cx": 64, "cy": 64, "r": 34, "a0": 67, "a1": 113, "stroke": "#B45CC9", "w": 4 },
+      { "op": "arc", "cx": 64, "cy": 64, "r": 34, "a0": 112, "a1": 158, "stroke": "#CF4FAE", "w": 4 },
+      { "op": "arc", "cx": 64, "cy": 64, "r": 34, "a0": 157, "a1": 203, "stroke": "#E64593", "w": 4 },
+      { "op": "poly", "points": [[54, 44], [54, 84], [88, 64]], "fillGrad": { "from": "#38BDF8", "to": "#818CF8", "angle": 0 } }
+    ],
+    "light": [
+      { "op": "tile", "x": 5, "y": 5, "w": 118, "h": 118, "radius": 27.5, "fillFrom": "#FFFFFF", "fillTo": "#E2E8F0", "fillAngle": 45, "strokeFrom": "#38BDF8", "strokeMid": "#818CF8", "strokeTo": "#F43F5E", "sw": 3.5 },
+      { "op": "arc", "cx": 64, "cy": 64, "r": 34, "a0": -158, "a1": -112, "stroke": "#0284C7", "w": 4 },
+      { "op": "arc", "cx": 64, "cy": 64, "r": 34, "a0": -113, "a1": -67, "stroke": "#2F7BD1", "w": 4 },
+      { "op": "arc", "cx": 64, "cy": 64, "r": 34, "a0": -68, "a1": -22, "stroke": "#4F6BD8", "w": 4 },
+      { "op": "arc", "cx": 64, "cy": 64, "r": 34, "a0": -23, "a1": 23, "stroke": "#4F46E5", "w": 4 },
+      { "op": "arc", "cx": 64, "cy": 64, "r": 34, "a0": 22, "a1": 68, "stroke": "#7C3FBF", "w": 4 },
+      { "op": "arc", "cx": 64, "cy": 64, "r": 34, "a0": 67, "a1": 113, "w": 4, "stroke": "#A8329E" },
+      { "op": "arc", "cx": 64, "cy": 64, "r": 34, "a0": 112, "a1": 158, "stroke": "#C2277F", "w": 4 },
+      { "op": "arc", "cx": 64, "cy": 64, "r": 34, "a0": 157, "a1": 203, "stroke": "#E11D48", "w": 4 },
+      { "op": "poly", "points": [[54, 44], [54, 84], [88, 64]], "fillGrad": { "from": "#0284C7", "to": "#4F46E5", "angle": 0 } }
+    ]
+  }
+}

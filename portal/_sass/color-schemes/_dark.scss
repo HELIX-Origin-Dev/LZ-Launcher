@@ -1,0 +1,62 @@
+/* Dark theme design tokens (imported first by obsidian.scss). */
+/* ==========================================================================
+   HELIX Origin Portal — Design Tokens (Dark & Light Themes)
+   ========================================================================== */
+
+:root,
+[data-theme="dark"] {
+  --bg-page: #090b12;
+  --bg-surface: #10131f;
+  --bg-elevated: #161a2b;
+  --bg-glass: rgba(16, 19, 31, 0.78);
+  --bg-acrylic: rgba(16, 19, 31, 0.94);
+  --bg-input: #0d101b;
+
+  --text-primary: #f1f5f9;
+  --text-secondary: #94a3b8;
+  /* Was #64748b (~3.6-4.1:1, below WCAG AA for the small labels,
+     timestamps, and table headers this is used for). */
+  --text-muted: #7d8aa0;
+
+  --border-subtle: rgba(148, 163, 184, 0.14);
+  --border-strong: rgba(148, 163, 184, 0.28);
+
+  --accent: #f43f5e;
+  --accent-hover: #fb7185;
+  /* Solid surfaces behind white text (primary buttons): darker
+     roses so white on them meets WCAG AA (4.7:1 / 6.3:1). */
+  --accent-solid: #e11d48;
+  --accent-solid-hover: #be123c;
+  --accent-soft: rgba(244, 63, 94, 0.14);
+  --accent-border: rgba(244, 63, 94, 0.36);
+
+  --accent-alt: #38bdf8;
+  --accent-alt-soft: rgba(56, 189, 248, 0.14);
+
+  --ok: #22c55e;
+  --ok-soft: rgba(34, 197, 94, 0.14);
+  --ok-border: rgba(34, 197, 94, 0.34);
+
+  --warn: #f59e0b;
+  --warn-soft: rgba(245, 158, 11, 0.15);
+  --warn-border: rgba(245, 158, 11, 0.36);
+
+  --fail: #ef4444;
+  --fail-soft: rgba(239, 68, 68, 0.15);
+  --fail-border: rgba(239, 68, 68, 0.36);
+
+  --shadow-sm: 0 2px 8px rgba(0, 0, 0, 0.28);
+  --shadow-md: 0 12px 32px rgba(0, 0, 0, 0.42);
+  --shadow-lg: 0 24px 60px rgba(0, 0, 0, 0.55);
+
+  --radius-sm: 8px;
+  --radius-md: 14px;
+  --radius-lg: 20px;
+  --radius-pill: 999px;
+
+  --font-sans: "Inter", "Source Sans 3", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  --font-mono: "JetBrains Mono", "Source Code Pro", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+
+  --container-max: 1180px;
+  --transition: 180ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}

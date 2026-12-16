@@ -1,0 +1,6 @@
+# Extra/anchor navigation links, merged at build time with page
+# front-matter nav entries (nav_label + nav_order, deduped by URL).
+# Example anchor into your home page hero:
+- title: Home
+  url: /
+  nav_order: 1

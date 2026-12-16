@@ -1,0 +1,55 @@
+<!doctype html>
+<!-- Layout: entry (entry-point/shelf page: hero + wide featured card + card grids) (zero-build Jekyll analogue). Token placeholders
+     are filled by scripts/build-pages.mjs (see that file for the list).
+     NOTE: never list token syntax inside comments here — the replacer
+     substitutes everywhere, including inside this comment. -->
+<html lang="en" data-theme="dark">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'self'; script-src 'self' https://giscus.app; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://giscus.app; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' https: data:; connect-src 'self' https://api.github.com https://health.helix-origin.club; frame-src https://giscus.app; object-src 'none'; base-uri 'self';"
+    />
+    <script src="{{ROOT}}assets/js/theme-init.js?v={{ASSET_VERSION}}"></script>
+    <title>{{TITLE}}</title>
+    <meta name="description" content="{{DESCRIPTION}}" />
+    <meta property="og:title" content="{{TITLE}}" />
+    <meta property="og:description" content="{{DESCRIPTION}}" />
+    <meta property="og:type" content="website" />
+    <meta property="og:url" content="{{CANONICAL_URL}}" />
+    <meta property="og:image" content="https://www.helix-origin.club/assets/img/og-card.png" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="{{TITLE}}" />
+    <meta name="twitter:description" content="{{DESCRIPTION}}" />
+    <meta name="twitter:image" content="https://www.helix-origin.club/assets/img/og-card.png" />
+    <link rel="icon" type="image/svg+xml" href="{{ROOT}}assets/img/logo.svg" />
+    <link rel="icon" type="image/x-icon" href="{{ROOT}}assets/img/favicon.ico" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap"
+      rel="stylesheet"
+    />
+    <!-- Asset versions (?v=): bump ASSET_VERSION in scripts/build-pages.mjs
+         when CSS/JS changes so browsers/CDN never serve stale styles. -->
+    <link rel="stylesheet" href="{{ROOT}}assets/css/obsidian.css?v={{ASSET_VERSION}}" />
+    {{HEAD_CUSTOM}}
+  </head>
+  <body>
+    <a class="skip-link" href="#top">Skip to main content</a>
+    {{HEADER}}
+
+    <main id="top" tabindex="-1" class="entry-layout">
+{{CONTENT}}
+    </main>
+
+    {{MODAL}}
+
+    {{FOOTER}}
+    {{FOOTER_CUSTOM}}
+
+    <script type="module" src="{{ROOT}}assets/js/app.js?v={{ASSET_VERSION}}"></script>
+    {{BODY_CUSTOM}}
+  </body>
+</html>

@@ -90,3 +90,9 @@ the matching generated variant in at packaging time.
 | `icons/ios/` | `AppIcon.appiconset/` + `Contents.json` (20–1024, opaque) | Xcode asset catalogs (Capacitor/Cordova/Electron-mobile shells) |
 | `icons/android/` | `res/mipmap-{mdpi..xxxhdpi}/`: legacy `ic_launcher.png`, `ic_launcher_round.png`, adaptive `ic_launcher_foreground/background/monochrome.png` (108dp canvases) + `mipmap-anydpi-v26` XML + `values` color; `play-store-512x512.png` | `android/app/src/main/res/` |
 | `icons/web/` | `favicon-16/32`, `apple-touch-icon.png` (180), `android-chrome-192/512`, `maskable-icon-512x512.png` | Portal `theme/` favicons, PWA manifests |
+
+### 5. Installer Art (`dmg/`)
+
+| File (each in `-dark` / `-light`) | Dimensions | Wire into |
+| --- | --- | --- |
+| `dmg-background-{dark,light}.png` | `540 x 380` | macOS DMG Finder window background (packager copies to the installer assets) |

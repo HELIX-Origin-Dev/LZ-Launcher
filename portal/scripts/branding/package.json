@@ -1,0 +1,24 @@
+{
+  "name": "helix-branding-toolkit",
+  "version": "0.1.0",
+  "description": "Spec-driven branding kit generator: logos, banners, social cards and full platform icon sets (Windows/macOS/Linux/iOS/Android/web) in dark+light variants. Engines: installed ImageMagick, then magick-wasm, then System.Drawing.",
+  "type": "module",
+  "license": "MIT",
+  "bin": {
+    "helix-branding": "./generate.mjs"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "keywords": [
+    "branding",
+    "icons",
+    "ico",
+    "icns",
+    "android",
+    "imagemagick"
+  ],
+  "dependencies": {
+    "@imagemagick/magick-wasm": "^0.0.47"
+  }
+}
