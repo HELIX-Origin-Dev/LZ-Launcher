@@ -1,0 +1,6 @@
+{
+  "name": "lz-launcher-installer",
+  "private": true,
+  "description": "LZ Launcher installer — custom XP-fluid wizard UI driving the embedded NSIS engine silently. Source package.json; the build stamps version/productName into the staging copy.",
+  "main": "main.cjs"
+}
