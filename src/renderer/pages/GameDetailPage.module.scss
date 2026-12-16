@@ -394,3 +394,274 @@
   grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
   gap: t.$space-4;
 }
+
+// ── Rate & review + comment posting (backup classes, token-aliased) ──
+.commentForm {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 10px;
+  margin-bottom: 16px;
+}
+
+.commentInput {
+  width: 100%;
+  min-height: 84px;
+  padding: 10px 12px;
+  border: 1px solid t.$border-default;
+  border-radius: t.$radius-md;
+  background: rgba(14, 16, 24, 0.72);
+  color: t.$text-primary;
+  font: inherit;
+  font-size: 13px;
+  resize: vertical;
+
+  &:focus {
+    outline: none;
+    border-color: t.$accent-border;
+  }
+}
+
+.commentSignIn {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 16px;
+  color: t.$text-secondary;
+  font-size: 13px;
+}
+
+.commentList {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.commentItem {
+  padding: 10px 12px;
+  border: 1px solid t.$border-subtle;
+  border-radius: t.$radius-sm;
+  background: rgba(255, 255, 255, 0.02);
+}
+
+.commentMeta {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 4px;
+  font-size: 12px;
+  opacity: 0.78;
+}
+
+.commentBody {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.45;
+  white-space: pre-wrap;
+}
+
+.commentEmpty {
+  margin: 0;
+  color: t.$text-muted;
+  font-size: 13px;
+}
+
+.reviewOptional {
+  border: 1px solid t.$border-subtle;
+  border-radius: t.$radius-md;
+  background: t.$bg-input;
+  padding: 10px 12px;
+
+  summary {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    cursor: pointer;
+    color: t.$text-secondary;
+    font-size: 12.5px;
+    font-weight: 600;
+    list-style: none;
+
+    &::-webkit-details-marker {
+      display: none;
+    }
+
+    &:hover {
+      color: t.$accent-text;
+    }
+  }
+
+  &[open] summary {
+    margin-bottom: 10px;
+    color: t.$accent-text;
+  }
+}
+
+.reviewText {
+  min-height: 110px;
+  background: rgba(10, 12, 19, 0.85);
+}
+
+.reviewLayout {
+  display: flex;
+  align-items: flex-start;
+  gap: 20px;
+  flex-wrap: wrap;
+}
+
+.reviewScoreCard {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  min-width: 132px;
+  padding: 14px 18px;
+  border: 1px solid t.$border-subtle;
+  border-radius: t.$radius-md;
+  background: t.$bg-input;
+}
+
+.reviewScoreValue {
+  font-size: 30px;
+  font-weight: 800;
+  line-height: 1;
+  color: t.$text-primary;
+  font-variant-numeric: tabular-nums;
+}
+
+.reviewScoreCount {
+  font-size: 11.5px;
+  color: t.$text-muted;
+  text-align: center;
+}
+
+.avgStars {
+  position: relative;
+  color: t.$text-muted;
+}
+
+.avgStarsRow {
+  display: flex;
+  gap: 3px;
+  white-space: nowrap;
+}
+
+.avgStarsFill {
+  position: absolute;
+  inset: 0 auto 0 0;
+  overflow: hidden;
+  color: t.$warning;
+
+  svg {
+    fill: currentColor;
+  }
+}
+
+.reviewInteract {
+  flex: 1;
+  min-width: 250px;
+}
+
+.ratingHeader {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 6px;
+}
+
+.ratingLabel {
+  font-size: 12px;
+  font-weight: 600;
+  color: t.$text-secondary;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+
+.userRatingPill {
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: t.$accent-muted;
+  border: 1px solid t.$accent-border;
+  color: t.$accent-text;
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.ratingHint {
+  align-self: center;
+  margin-left: 6px;
+  font-size: 12px;
+  color: t.$text-secondary;
+  white-space: nowrap;
+}
+
+.reviewMeta {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 6px;
+  font-size: 11px;
+  color: t.$text-muted;
+}
+
+.reviewActions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.reviewActionsNote {
+  font-size: 11.5px;
+  color: t.$text-muted;
+}
+
+.reviewError {
+  color: t.$danger;
+  margin: 0 0 10px;
+  font-size: 12px;
+}
+
+.reviewForm {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 12px;
+}
+
+.ratingStars {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex-wrap: wrap;
+}
+
+.ratingStar {
+  display: inline-flex;
+  padding: 4px;
+  border: 0;
+  border-radius: t.$radius-sm;
+  background: transparent;
+  color: t.$text-muted;
+  cursor: pointer;
+  transition: color t.$transition-fast, transform t.$transition-fast;
+
+  &:hover:not(:disabled),
+  &:focus-visible {
+    color: t.$warning;
+    transform: scale(1.12);
+    outline: none;
+  }
+
+  &:disabled {
+    cursor: default;
+  }
+}
+
+.ratingStarActive {
+  color: t.$warning;
+
+  svg {
+    fill: currentColor;
+  }
+}

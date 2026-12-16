@@ -199,3 +199,153 @@
     text-overflow: ellipsis;
   }
 }
+
+// ── Remote profile tabs (favorites/history/lists/notifications) ──────────
+
+.tabs {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-bottom: 14px;
+}
+
+.tabBtn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+  border-radius: t.$radius-full;
+  border: 1px solid t.$color-border;
+  background: t.$color-surface;
+  color: t.$color-text-muted;
+  font-size: t.$font-size-sm;
+  cursor: pointer;
+
+  &:hover {
+    color: t.$color-text;
+    border-color: t.$color-border-strong;
+  }
+}
+
+.tabActive {
+  background: t.$color-accent;
+  border-color: t.$color-accent;
+  color: t.$color-on-accent;
+}
+
+.remoteGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+  gap: 12px;
+}
+
+.notifList {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.notifRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 12px;
+  border-radius: t.$radius-md;
+  border: 1px solid t.$color-border;
+  background: t.$color-surface;
+}
+
+.notifUnread {
+  border-color: t.$color-accent;
+}
+
+.notifBody {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  font-size: t.$font-size-sm;
+  color: t.$color-text-muted;
+
+  strong {
+    color: t.$color-text;
+  }
+}
+
+.listRows {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-bottom: 16px;
+}
+
+.listRow {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  padding: 8px 10px;
+  border-radius: t.$radius-md;
+  border: 1px solid t.$color-border;
+  background: t.$color-surface;
+  color: t.$color-text;
+  text-align: left;
+  cursor: pointer;
+
+  &:hover {
+    border-color: t.$color-border-strong;
+  }
+}
+
+.listThumb {
+  width: 54px;
+  height: 40px;
+  object-fit: cover;
+  border-radius: t.$radius-sm;
+  flex: none;
+}
+
+.listIcon {
+  display: grid;
+  place-items: center;
+  width: 54px;
+  height: 40px;
+  border-radius: t.$radius-sm;
+  background: t.$color-surface-active;
+  color: t.$color-text-disabled;
+  flex: none;
+}
+
+.listBody {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  font-size: t.$font-size-sm;
+  color: t.$color-text-muted;
+}
+
+.listTitleRow {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+
+  strong {
+    color: t.$color-text;
+  }
+}
+
+.visibilityBadge {
+  padding: 1px 7px;
+  border-radius: t.$radius-full;
+  border: 1px solid t.$color-border;
+  font-size: t.$font-size-xs;
+  color: t.$color-text-muted;
+}
+
+.listSub {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}

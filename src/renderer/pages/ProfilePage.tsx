@@ -1,16 +1,28 @@
-import { useMemo, useState, type FormEvent } from 'react';
+import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import {
+  Bell,
+  CheckCheck,
   Clock,
   ExternalLink,
   Gamepad2,
   Heart,
+  List,
   LogOut,
   Play,
   RefreshCw,
   ShieldCheck,
 } from 'lucide-react';
-import type { LewdZoneAuthState, LibraryGame } from '../../shared/types';
-import { formatPlaytime } from '../../shared/format';
+import type {
+  GameSummary,
+  LewdZoneAuthState,
+  LewdZoneNotification,
+  LibraryGame,
+  ProfileListItem,
+} from '../../shared/types';
+import { formatPlaytime, getPlatformLabel } from '../../shared/format';
+import { isSlugTitle, normalizeGameSummary } from '../../shared/gameSummary';
+import { GameCard } from '../components/GameCard';
+import { ListGamesView } from '../components/ListGamesView';
 import { Button } from '../components/ui/Button';
 import { Badge } from '../components/ui/Badge';
 import { EmptyState } from '../components/ui/EmptyState';
@@ -28,13 +40,64 @@ function errorMessage(err: unknown): string {
   return err instanceof Error ? err.message : String(err);
 }
 
+type ProfileTab = 'favorites' | 'history' | 'lists' | 'notifications';
+
+/**
+ * Profile collection markup is sparse (often only cover + title), which makes
+ * uninstalled favorites render stripped-down cards. Enrich every profile
+ * game from its canonical Game Detail (cached) so all cards carry the same
+ * engine/version/platform/state data.
+ */
+async function enrichProfileGames(games: GameSummary[]): Promise<GameSummary[]> {
+  const needsEnrichment = (g: GameSummary) =>
+    !g.engine || !g.version || !g.platforms?.length || !g.state;
+
+  const enriched = [...games];
+  const targets = games.map((g, i) => ({ g, i })).filter(({ g }) => needsEnrichment(g));
+
+  const BATCH = 4;
+  for (let start = 0; start < targets.length; start += BATCH) {
+    const batch = targets.slice(start, start + BATCH);
+    await Promise.all(
+      batch.map(async ({ g, i }) => {
+        try {
+          const detail = await window.desktop?.store.getGameDetail(g.slug);
+          if (!detail) return;
+          const merged: GameSummary = { ...g };
+          if (!merged.engine && detail.engine) merged.engine = detail.engine;
+          if (!merged.version && detail.version) merged.version = detail.version;
+          if (!merged.developer && detail.developer) merged.developer = detail.developer;
+          if (!merged.state && detail.state) merged.state = detail.state;
+          if (!merged.excerpt && detail.synopsis) merged.excerpt = detail.synopsis;
+          if (!merged.coverUrl && detail.coverUrl) merged.coverUrl = detail.coverUrl;
+          if (!merged.views && detail.views) merged.views = detail.views;
+          if (merged.rating === undefined && detail.rating?.votes > 0) {
+            merged.rating = detail.rating.average;
+          }
+          if (!merged.tags?.length && detail.tags?.length) merged.tags = detail.tags;
+          if (!merged.platforms?.length && detail.mirrors?.length) {
+            merged.platforms = [...new Set(detail.mirrors.map((m) => getPlatformLabel(m.platform)))];
+          }
+          if (isSlugTitle(merged.title, merged.slug) && detail.title) {
+            merged.title = detail.title;
+          }
+          enriched[i] = normalizeGameSummary(merged);
+        } catch {
+          // Keep the sparse profile card; enrichment is best-effort.
+        }
+      })
+    );
+  }
+
+  return enriched.map(normalizeGameSummary);
+}
+
 /**
  * Profile: password-only LewdZone sign-in (the password is never
  * stored — Auth.js session cookie in the persist:lz partition, a
  * safeStorage username hint only), account status/logout, and the
- * local library's favorites + recent play history. Remote profile
- * collections (favorites/history/lists/notifications) are a
- * deferred section and intentionally not stubbed here.
+ * local library's favorites + recent play history, plus remote
+ * LewdZone profile collections (favorites/history/lists/notifications).
  */
 export function ProfilePage({ authState, library, navigate, openGame }: ProfilePageProps) {
   const [identifier, setIdentifier] = useState('');
@@ -42,6 +105,43 @@ export function ProfilePage({ authState, library, navigate, openGame }: ProfileP
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const [tab, setTab] = useState<ProfileTab>('favorites');
+  const [remoteGames, setRemoteGames] = useState<GameSummary[]>([]);
+  const [profileLists, setProfileLists] = useState<ProfileListItem[]>([]);
+  const [selectedList, setSelectedList] = useState<ProfileListItem | null>(null);
+  const [notifications, setNotifications] = useState<LewdZoneNotification[]>([]);
+  const [unreadCount, setUnreadCount] = useState(0);
+  const [remoteLoading, setRemoteLoading] = useState(false);
+
+  useEffect(() => {
+    if (!authState.isAuthenticated) return;
+    let cancelled = false;
+    (async () => {
+      setRemoteLoading(true);
+      try {
+        if (tab === 'notifications') {
+          const res = await window.desktop?.auth.getNotifications(30);
+          if (cancelled || !res) return;
+          setNotifications(res.notifications);
+          setUnreadCount(res.unreadCount);
+        } else if (tab === 'lists') {
+          const lists = await window.desktop?.auth.getProfileLists();
+          if (!cancelled) setProfileLists(lists || []);
+        } else {
+          const items = await window.desktop?.auth.getProfileCollection(tab);
+          if (cancelled || !items) return;
+          setRemoteGames(await enrichProfileGames(items));
+        }
+      } catch (err: unknown) {
+        if (!cancelled) setError(errorMessage(err));
+      } finally {
+        if (!cancelled) setRemoteLoading(false);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [authState.isAuthenticated, tab]);
 
   const favorites = useMemo(() => library.filter((g) => g.favorite), [library]);
   const recent = useMemo(
@@ -201,6 +301,176 @@ export function ProfilePage({ authState, library, navigate, openGame }: ProfileP
           </>
         )}
       </section>
+
+      {authState.isAuthenticated && (
+        <section className={styles.card}>
+          <h2>
+            <ShieldCheck size={16} className={styles.accentIcon} /> LewdZone Remote
+          </h2>
+          <div className={styles.tabs}>
+            <button
+              className={`${styles.tabBtn} ${tab === 'favorites' ? styles.tabActive : ''}`}
+              onClick={() => {
+                setTab('favorites');
+                setSelectedList(null);
+              }}
+            >
+              <Heart size={14} /> Favorites
+            </button>
+            <button
+              className={`${styles.tabBtn} ${tab === 'history' ? styles.tabActive : ''}`}
+              onClick={() => {
+                setTab('history');
+                setSelectedList(null);
+              }}
+            >
+              <Clock size={14} /> History
+            </button>
+            <button
+              className={`${styles.tabBtn} ${tab === 'lists' ? styles.tabActive : ''}`}
+              onClick={() => {
+                setTab('lists');
+                setSelectedList(null);
+              }}
+            >
+              <List size={14} /> Lists
+            </button>
+            <button
+              className={`${styles.tabBtn} ${tab === 'notifications' ? styles.tabActive : ''}`}
+              onClick={() => {
+                setTab('notifications');
+                setSelectedList(null);
+              }}
+            >
+              <Bell size={14} /> Notifications {unreadCount > 0 ? `(${unreadCount})` : ''}
+            </button>
+          </div>
+
+          {remoteLoading ? (
+            <EmptyState
+              icon={<RefreshCw size={20} />}
+              title="Loading profile data..."
+              description="Syncing your LewdZone profile items."
+            />
+          ) : tab === 'notifications' ? (
+            notifications.length === 0 ? (
+              <EmptyState
+                icon={<Bell size={22} />}
+                title="No notifications"
+                description="Game updates, forum replies, and developer alerts appear here."
+              />
+            ) : (
+              <div className={styles.notifList}>
+                <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    onClick={async () => {
+                      await window.desktop?.auth.markNotificationsRead();
+                      setNotifications((prev) => prev.map((n) => ({ ...n, isRead: true })));
+                      setUnreadCount(0);
+                      setNotice('Marked all notifications as read.');
+                    }}
+                  >
+                    <CheckCheck size={13} /> Mark All Read
+                  </Button>
+                </div>
+                {notifications.map((n) => (
+                  <div
+                    key={n.id}
+                    className={`${styles.notifRow} ${!n.isRead ? styles.notifUnread : ''}`}
+                  >
+                    <div className={styles.notifBody}>
+                      <strong>{n.title || 'LewdZone Notification'}</strong>
+                      {n.message && <span>{n.message}</span>}
+                    </div>
+                    {n.url && (
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        onClick={() =>
+                          void window.desktop?.app.openExternal(
+                            n.url!.startsWith('http') ? n.url! : `https://lewdzone.com${n.url}`
+                          )
+                        }
+                      >
+                        <ExternalLink size={13} /> View
+                      </Button>
+                    )}
+                  </div>
+                ))}
+              </div>
+            )
+          ) : tab === 'lists' ? (
+            selectedList ? (
+              <ListGamesView item={selectedList} onBack={() => setSelectedList(null)} openGame={openGame} />
+            ) : profileLists.length === 0 ? (
+              <EmptyState
+                icon={<List size={22} />}
+                title="No lists yet"
+                description="Lists you create on LewdZone will appear here."
+              />
+            ) : (
+              profileLists.map((item) => (
+                <button
+                  key={item.id}
+                  type="button"
+                  className={styles.listRow}
+                  onClick={() => setSelectedList(item)}
+                  aria-label={`Open list ${item.title}`}
+                >
+                  {item.coverUrl ? (
+                    <img className={styles.listThumb} src={item.coverUrl} alt="" loading="lazy" />
+                  ) : (
+                    <span className={styles.listIcon}>
+                      {item.visibility === 'System' ? <Clock size={18} /> : <List size={18} />}
+                    </span>
+                  )}
+                  <span className={styles.listBody}>
+                    <span className={styles.listTitleRow}>
+                      <strong>{item.title}</strong>
+                      {item.visibility && <span className={styles.visibilityBadge}>{item.visibility}</span>}
+                    </span>
+                    <span className={styles.listSub}>
+                      {[
+                        item.author ? `by ${item.author}` : '',
+                        item.gameCount !== undefined
+                          ? `${item.gameCount} game${item.gameCount === 1 ? '' : 's'}`
+                          : '',
+                        item.viewCount !== undefined ? `${item.viewCount.toLocaleString()} views` : '',
+                      ]
+                        .filter(Boolean)
+                        .join(' · ')}
+                    </span>
+                  </span>
+                </button>
+              ))
+            )
+          ) : remoteGames.length === 0 ? (
+            <EmptyState
+              icon={tab === 'favorites' ? <Heart size={22} /> : <Clock size={22} />}
+              title={tab === 'favorites' ? 'No remote favorites' : 'No play history'}
+              description={
+                tab === 'favorites'
+                  ? 'Favorite games on LewdZone and they will appear here.'
+                  : 'Games you open on LewdZone will appear here.'
+              }
+            />
+          ) : (
+            <div className={styles.remoteGrid}>
+              {remoteGames.map((game) => (
+                <GameCard
+                  key={game.slug}
+                  game={game}
+                  compact
+                  installed={library.some((g) => g.slug === game.slug)}
+                  onOpen={openGame}
+                />
+              ))}
+            </div>
+          )}
+        </section>
+      )}
 
       <div className={styles.split}>
         <section className={styles.card}>
