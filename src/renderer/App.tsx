@@ -110,6 +110,32 @@ export default function App() {
     return () => clearTimeout(t);
   }, [toast]);
 
+  // Due scheduled updates only ever notify — installation always waits
+  // for an explicit click in the Update Center (backup semantics).
+  const scheduledNotifyRef = useRef<Set<string>>(new Set());
+  useEffect(() => {
+    if (!settings) return;
+    const evaluate = () => {
+      const now = Date.now();
+      for (const item of settings.scheduledUpdates) {
+        if (item.scheduledAt > now || scheduledNotifyRef.current.has(item.slug)) continue;
+        scheduledNotifyRef.current.add(item.slug);
+        if (runningSlugs.has(item.slug)) {
+          notify(
+            `Scheduled update for ${item.title} is due, but the game is running. Stop it, then start the update from Library → Updates.`
+          );
+        } else {
+          notify(
+            `Scheduled update for ${item.title} is ready. Start it from Library → Updates — nothing installs automatically.`
+          );
+        }
+      }
+    };
+    evaluate();
+    const timer = setInterval(evaluate, 30_000);
+    return () => clearInterval(timer);
+  }, [settings, runningSlugs, notify]);
+
   const refreshSettings = useCallback(async () => {
     try {
       const value = await window.desktop?.settings.get();

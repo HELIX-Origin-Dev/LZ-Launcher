@@ -105,6 +105,7 @@ const IpcChannel = {
     restoreSaveBackup: 'library:restoreSaveBackup',
     deleteSaveBackup: 'library:deleteSaveBackup',
     checkRpgMakerRtp: 'library:checkRpgMakerRtp',
+    checkUpdates: 'library:checkUpdates',
   },
   system: {
     getHostOS: 'system:getHostOS',
@@ -248,6 +249,7 @@ const bridge: DesktopBridge = {
     deleteSaveBackup: (slug, backupId) =>
       ipcRenderer.invoke(IpcChannel.library.deleteSaveBackup, slug, backupId),
     checkRpgMakerRtp: (slug) => ipcRenderer.invoke(IpcChannel.library.checkRpgMakerRtp, slug),
+    checkUpdates: () => ipcRenderer.invoke(IpcChannel.library.checkUpdates),
     onUpdated: (cb) => subscribe(IpcEvent.libraryUpdated, cb),
     onCollections: (cb) => subscribe(IpcEvent.libraryCollections, cb),
     onRunning: (cb) => subscribe(IpcEvent.libraryRunning, cb),

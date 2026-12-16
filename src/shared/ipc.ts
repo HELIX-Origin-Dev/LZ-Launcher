@@ -156,6 +156,7 @@ export const IpcChannel = {
     restoreSaveBackup: 'library:restoreSaveBackup',
     deleteSaveBackup: 'library:deleteSaveBackup',
     checkRpgMakerRtp: 'library:checkRpgMakerRtp',
+    checkUpdates: 'library:checkUpdates',
   },
 
   system: {
@@ -340,6 +341,7 @@ export interface DesktopBridge {
     restoreSaveBackup: (slug: string, backupId: string) => Promise<{ ok: boolean; error?: string }>;
     deleteSaveBackup: (slug: string, backupId: string) => Promise<void>;
     checkRpgMakerRtp: (slug: string) => Promise<RpgMakerRtpStatus>;
+    checkUpdates: () => Promise<{ checked: number; updatesFound: number; convertibleFound: number }>;
     onUpdated: (cb: (games: LibraryGame[]) => void) => Unsubscribe;
     onCollections: (cb: (collections: LibraryCollection[]) => void) => Unsubscribe;
     onRunning: (cb: (running: RunningGameState[]) => void) => Unsubscribe;

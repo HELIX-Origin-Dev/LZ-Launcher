@@ -529,6 +529,11 @@ export function registerIpcHandlers(deps: IpcHandlerDeps): void {
     await waitForStoreReady();
     return checkRpgMakerRtp(slug);
   });
+  // Check-only variant of the Update All pre-pass (Update Center re-check).
+  ipcMain.handle(IpcChannel.library.checkUpdates, async () => {
+    await waitForStoreReady();
+    return runUpdateCheck();
+  });
   ipcMain.handle(IpcChannel.downloads.installExtra, (_e, slug: string, extra: ExtraLink) =>
     installGameExtra(slug, extra, deps.getMainWindow())
   );

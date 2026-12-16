@@ -10,6 +10,7 @@ import {
   Heart,
   LayoutGrid,
   List,
+  RefreshCw,
   Play,
   Plus,
   RotateCcw,
@@ -27,6 +28,7 @@ import type {
 } from '../../shared/types';
 import { formatBytes, formatPlaytime, formatShortDate, getPlatformLabel } from '../../shared/format';
 import { GameCover } from '../components/GameCover';
+import { UpdateCenterModal } from '../components/UpdateCenterModal';
 import { Button } from '../components/ui/Button';
 import { Badge } from '../components/ui/Badge';
 import { Modal } from '../components/ui/Modal';
@@ -78,6 +80,7 @@ export function LibraryPage({
   const [backupBusy, setBackupBusy] = useState(false);
   const [restoreConfirmId, setRestoreConfirmId] = useState<string | null>(null);
   const [rtpStatus, setRtpStatus] = useState<RpgMakerRtpStatus | null>(null);
+  const [updateCenterOpen, setUpdateCenterOpen] = useState(false);
   const [uninstallSlug, setUninstallSlug] = useState<string | null>(null);
   const [addingCol, setAddingCol] = useState(false);
   const [newColName, setNewColName] = useState('');
@@ -313,6 +316,14 @@ export function LibraryPage({
             title="Check every game against the site, then queue latest-version installs over games with updates and over site-matched local copies (converting them to launcher-managed; saves preserved)"
           >
             <Download size={14} /> {updatingAll ? 'Checking & queueing...' : `Update All (${bulkTargets})`}
+          </Button>
+          <Button
+            variant="secondary"
+            size="sm"
+            onClick={() => setUpdateCenterOpen(true)}
+            title="Review flagged updates, install individually, or schedule updates for later"
+          >
+            <RefreshCw size={14} /> Updates ({library.filter((g) => g.hasUpdate).length})
           </Button>
           <Button variant="primary" size="sm" onClick={() => setImportOpen(true)}>
             <FolderPlus size={14} /> Import Local Game
@@ -782,6 +793,22 @@ export function LibraryPage({
           </div>
         )}
       </Modal>
+
+      {settings && (
+        <UpdateCenterModal
+          open={updateCenterOpen}
+          onClose={() => setUpdateCenterOpen(false)}
+          library={library}
+          settings={settings}
+          runningSlugs={runningSlugs}
+          onSettingsPatch={onSettingsPatch}
+          notify={(message) => setNotice(message)}
+          onCheckUpdates={async () =>
+            (await window.desktop?.library.checkUpdates()) ||
+            { checked: 0, updatesFound: 0, convertibleFound: 0 }
+          }
+        />
+      )}
 
       <Modal
         open={Boolean(uninstallGame)}
