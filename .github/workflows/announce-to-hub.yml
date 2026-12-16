@@ -1,0 +1,93 @@
+name: Announce to HELIX Discussions
+
+# HELIX announcements standard: immediately dispatch the hub announcer
+# (HELIX-Origin-Dev/HELIX-Origin-Dev.github.io workflow
+# announce-releases.yml) so this repo's events post into the correct
+# GitHub purpose thread in HELIX-Origin-Dev/.github (Announcements category):
+#   - release published  -> comment in the Releases purpose thread
+#   - docs push (main)   -> comment in the Docs purpose thread
+#   - manual dispatch    -> release / docs / news as selected
+# The hub's scheduled announcer remains the safety net for releases.
+# Requires the PAT_TOKEN secret (org- or repo-level) able to dispatch
+# workflows in the hub repo; without it this job warns and exits 0.
+
+on:
+  release:
+    types: [published]
+  push:
+    branches: [main]
+    paths:
+      - 'portal/**'
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: "Announcement mode"
+        type: choice
+        options: [release, docs, news]
+        default: release
+        required: true
+      title:
+        description: "Announcement title (news mode)"
+        type: string
+        required: false
+        default: ""
+      body:
+        description: "Announcement body markdown (news mode)"
+        type: string
+        required: false
+        default: ""
+      announcement_id:
+        description: "Unique dedupe id, e.g. 2026-12-launcher-redesign (news mode)"
+        type: string
+        required: false
+        default: ""
+
+permissions:
+  contents: read
+
+concurrency:
+  group: "announce-hub"
+  cancel-in-progress: true
+
+jobs:
+  announce:
+    name: Dispatch hub announcer
+    runs-on: ubuntu-latest
+    steps:
+      - name: Dispatch announcement to hub
+        env:
+          GH_TOKEN: ${{ secrets.PAT_TOKEN }}
+          EVENT_NAME: ${{ github.event_name }}
+          RELEASE_TAG: ${{ github.event.release.tag_name }}
+          SHA: ${{ github.sha }}
+          COMMIT_URL: https://github.com/${{ github.repository }}/commit/${{ github.sha }}
+          HEAD_MESSAGE: ${{ github.event.head_commit.message }}
+          INPUT_MODE: ${{ inputs.mode }}
+          INPUT_TITLE: ${{ inputs.title }}
+          INPUT_BODY: ${{ inputs.body }}
+          INPUT_ID: ${{ inputs.announcement_id }}
+        run: |
+          if [ -z "$GH_TOKEN" ]; then
+            echo "::warning::PAT_TOKEN secret is not configured in this repo; skipping hub announcement dispatch (the scheduled hub announcer still covers releases)."
+            exit 0
+          fi
+          REPO="${GITHUB_REPOSITORY##*/}"
+          HUB="HELIX-Origin-Dev/HELIX-Origin-Dev.github.io"
+          case "$EVENT_NAME" in
+            release)
+              gh workflow run announce-releases.yml --repo "$HUB" -f mode=release -f repo="$REPO" -f tag="$RELEASE_TAG"
+              ;;
+            push)
+              MSG=$(printf '%s' "$HEAD_MESSAGE" | head -c 4000)
+              gh workflow run announce-releases.yml --repo "$HUB" -f mode=docs -f repo="$REPO" -f sha="$SHA" -f message="$MSG" -f url="$COMMIT_URL"
+              ;;
+            workflow_dispatch)
+              if [ "$INPUT_MODE" = "news" ]; then
+                gh workflow run announce-releases.yml --repo "$HUB" -f mode=news -f title="$INPUT_TITLE" -f body="$INPUT_BODY" -f announcement_id="$INPUT_ID"
+              elif [ "$INPUT_MODE" = "docs" ]; then
+                gh workflow run announce-releases.yml --repo "$HUB" -f mode=docs -f repo="$REPO" -f sha="$SHA" -f url="$COMMIT_URL"
+              else
+                gh workflow run announce-releases.yml --repo "$HUB" -f mode=release -f repo="$REPO"
+              fi
+              ;;
+          esac
