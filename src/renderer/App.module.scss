@@ -1,0 +1,72 @@
+@use 'tokens' as t;
+
+.shell {
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
+  background: t.$color-bg;
+  color: t.$color-text;
+}
+
+.titlebar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 44px;
+  padding: 0 12px 0 16px;
+  background: t.$color-bg-raised;
+  border-bottom: 1px solid t.$color-border;
+  user-select: none;
+}
+
+.brand {
+  font-weight: 700;
+  letter-spacing: 0.02em;
+}
+
+.captionControls {
+  display: flex;
+  gap: 6px;
+}
+
+.captionButton {
+  width: 38px;
+  height: 28px;
+  border-radius: 6px;
+  border: 1px solid t.$color-border;
+  background: t.$color-surface;
+  color: t.$color-text;
+  cursor: pointer;
+
+  &:hover {
+    background: t.$color-surface-hover;
+  }
+}
+
+.main {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 24px;
+  text-align: center;
+}
+
+.heading {
+  margin: 0;
+  font-size: 28px;
+  font-weight: 800;
+}
+
+.subtext {
+  margin: 0;
+  color: t.$color-text-muted;
+  max-width: 560px;
+}
+
+.meta {
+  color: t.$color-text-subtle;
+  font-size: 13px;
+}

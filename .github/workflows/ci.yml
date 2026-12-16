@@ -1,0 +1,79 @@
+# CI — thin trigger into the org test gate (helix-test-lab).
+# Branch/PR pushes run profile `electron` (validation only:
+# install, global suite, typecheck, lint) on windows/macos/linux.
+# Packaging never happens on a push trigger: when a v* tag is
+# pushed, release.yml dispatches THIS workflow with the tag as its
+# ref (`gh workflow run ci.yml --ref <tag>`), and that dispatch
+# (ref_type: tag) runs profile `electron-package` — the full gate
+# plus build + package + signed Windows installer — uploading the
+# per-OS artifacts release.yml then reuses by SHA. Dispatching
+# instead of racing a coincident tag trigger keeps ordering
+# deterministic and independent of push path filters. Building or
+# packaging on branch pushes would be pure waste — most pushes
+# never ship.
+#
+# Push/PR triggers are path-scoped to the files those lanes actually
+# scan (app source, build/check scripts, dependency + TS/Vite/ESLint
+# config): a docs-only or portal-only change must not pay a
+# three-OS gate bill for files nothing reads. No per-repo test
+# suite exists by design; the CDP smoke lane
+# (scripts/check/cdp-smoke.mjs) is local-only (needs a display).
+# Manual dispatch on a branch runs validation; on a tag it packages.
+name: ci
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'src/**'
+      - 'scripts/**'
+      - 'package.json'
+      - 'package-lock.json'
+      - 'VERSION'
+      - 'tsconfig.json'
+      - 'tsconfig.electron.json'
+      - 'vite.config.mts'
+      - 'eslint.config.mjs'
+      - '.github/workflows/ci.yml'
+      - '.github/hub.json'
+  pull_request:
+    paths:
+      - 'src/**'
+      - 'scripts/**'
+      - 'package.json'
+      - 'package-lock.json'
+      - 'VERSION'
+      - 'tsconfig.json'
+      - 'tsconfig.electron.json'
+      - 'vite.config.mts'
+      - 'eslint.config.mjs'
+      - '.github/workflows/ci.yml'
+      - '.github/hub.json'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  # Branch/PR/dispatch: validation only (typecheck/lint/global).
+  validate:
+    if: ${{ github.ref_type != 'tag' }}
+    uses: HELIX-Origin-Dev/helix-test-lab/.github/workflows/test-matrix.yml@main
+    with:
+      repository: ${{ github.repository }}
+      ref: ${{ github.sha }}
+      profile: electron
+    secrets: inherit
+
+  # Dispatched with a tag ref (by release.yml on tag push, or
+  # manually): full gate + build/package/installer, artifacts
+  # uploaded for release.yml to reuse by SHA.
+  package-on-tag:
+    if: ${{ github.ref_type == 'tag' }}
+    uses: HELIX-Origin-Dev/helix-test-lab/.github/workflows/test-matrix.yml@main
+    with:
+      repository: ${{ github.repository }}
+      ref: ${{ github.sha }}
+      profile: electron-package
+      upload_artifacts: true
+    secrets: inherit

@@ -1,0 +1,147 @@
+// ─────────────────────────────────────────────────────────────────────────────
+// Global styles — reset, base typography, and app-level layout.
+// Component styling belongs in co-located `*.module.scss` files.
+// ─────────────────────────────────────────────────────────────────────────────
+@use 'tokens' as t;
+
+// ── Reset ──────────────────────────────────────────────────────────────────
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+  margin: 0;
+  padding: 0;
+}
+
+body {
+  background-color: t.$color-bg;
+  color: t.$color-text;
+  font-family: t.$font-sans;
+  font-size: t.$font-size-md;
+  line-height: t.$line-height-normal;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  overflow: hidden; // the app owns its own scrolling regions
+}
+
+h1,
+h2,
+h3,
+h4,
+h5,
+h6 {
+  margin: 0;
+  font-weight: t.$font-weight-semibold;
+  line-height: t.$line-height-tight;
+}
+
+p {
+  margin: 0;
+}
+
+button {
+  font: inherit;
+  color: inherit;
+  background: none;
+  border: none;
+  cursor: pointer;
+}
+
+input,
+select,
+textarea {
+  font: inherit;
+  color: inherit;
+}
+
+a {
+  color: t.$color-blue;
+  text-decoration: none;
+
+  &:hover {
+    text-decoration: underline;
+  }
+}
+
+img,
+svg {
+  display: block;
+  max-width: 100%;
+}
+
+// Lucide icons replace font glyphs: exact-size SVGs that render the
+// same at every resolution/DPI (glyphs did not). Inline by default so
+// icon+text buttons align on one line; flex/grid containers centre
+// them as children regardless.
+svg.lucide {
+  display: inline-block;
+  vertical-align: -0.15em;
+  flex: none;
+}
+
+// ── Scrollbars ─────────────────────────────────────────────────────────────
+// Dark, unobtrusive — the native light scrollbar breaks the illusion.
+::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background-color: rgba(148, 163, 184, 0.24);
+  border-radius: t.$radius-full;
+  border: 2px solid transparent;
+  background-clip: content-box;
+
+  &:hover {
+    background-color: rgba(148, 163, 184, 0.4);
+  }
+}
+
+// ── Focus ──────────────────────────────────────────────────────────────────
+// Visible for keyboard users, unobtrusive for pointer users.
+:focus-visible {
+  outline: 2px solid t.$color-accent;
+  outline-offset: 2px;
+  border-radius: t.$radius-sm;
+}
+
+// ── Selection ──────────────────────────────────────────────────────────────
+::selection {
+  background-color: t.$color-accent-soft;
+  color: t.$color-text;
+}
+
+// ── Utilities ──────────────────────────────────────────────────────────────
+// SFW mode (Settings → Privacy): thumbnails marked `data-thumb` blur
+// until hovered/focused, so grids stay browsable without explicit art.
+[data-sfw='true'] img[data-thumb] {
+  filter: blur(14px);
+  transition: filter t.$duration-base;
+
+  &:hover,
+  &:focus-visible {
+    filter: none;
+  }
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}

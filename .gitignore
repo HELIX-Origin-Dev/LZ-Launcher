@@ -1,56 +1,64 @@
-# ════════════════════════════════════════════════════════════════════════════
+# ═══════════════════════════════════════════════════════════════════════════
 #  Git ignore rules
 #
 #  Grouped by purpose. Build output is ignored; build *resources* under
 #  build/ (icons, installer art, entitlements) stay tracked on purpose.
-# ════════════════════════════════════════════════════════════════════════════
+# ═══════════════════════════════════════════════════════════════════════════
 
-# ── Dependencies ──────────────────────────────────────────────────────────
+# ── Dependencies ───────────────────────────────────────────────────────────
 node_modules/
 
-# ── Build output ──────────────────────────────────────────────────────────
+# ── Build output ───────────────────────────────────────────────────────────
 # Renderer bundle, main/preload/shared compile output, and packaged artifacts.
-# NOTE: build/ itself is tracked — only build/release/ is generated.
+# NOTE: build/ itself is tracked — only the generated subtrees
+# build/app/ (packaged payloads) and build/installer/ (installer
+# staging/payload/release + generated assets) are ignored.
 dist/
 dist-electron/
-build/release/
-release/
+build/app/
+build/installer/
+portal/_site/
+portal/data/*.json
 *.tsbuildinfo
 
-# ── Caches ────────────────────────────────────────────────────────────────
+# ── Caches ─────────────────────────────────────────────────────────────────
+.cache/
 .npm-cache/
 _cacache/
+_logs/
 .vite/
 .vite-temp/
 _update-notifier-last-checked
 .eslintcache
 
-# ── Secrets & credentials ─────────────────────────────────────────────────
+# ── Secrets & credentials ──────────────────────────────────────────────────
 # Never commit certificates, keys or environment files.
 cert/
 certs/
+/signing/
 *.pem
 *.key
 *.pfx
 *.p12
+*.cer
 .env
 *.env
 .env.*
 !.env.example
 
-# ── Logs ──────────────────────────────────────────────────────────────────
+# ── Logs ───────────────────────────────────────────────────────────────────
 *.log
 logs/
 
-# ── Tests & coverage ──────────────────────────────────────────────────────
+# ── Tests & coverage ───────────────────────────────────────────────────────
 coverage/
 *.lcov
 .nyc_output/
 
-# ── Editors & tooling ─────────────────────────────────────────────────────
+# ── Editors & tooling ──────────────────────────────────────────────────────
 .vscode/
 .idea/
-.opencode/
+/.opencode/
 *.swp
 *.swo
 
@@ -58,17 +66,17 @@ coverage/
 AGENTS.md
 HANDOFF.md
 CLAUDE.md
-.cursor/
-.continue/
+/.cursor/
+/.continue/
 research/
 
-# ── OS artifacts ──────────────────────────────────────────────────────────
+# ── OS artifacts ───────────────────────────────────────────────────────────
 .DS_Store
 ._*
 Thumbs.db
 desktop.ini
 
-# ── Scratch / temporary ───────────────────────────────────────────────────
+# ── Scratch / temporary ────────────────────────────────────────────────────
 *.tmp
 *.bak
 *.orig
