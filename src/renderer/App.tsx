@@ -230,16 +230,12 @@ export default function App() {
   return (
     <div className={styles.shell} data-sfw={sfwBlur ? 'true' : 'false'} style={accentVars}>
       <header className={styles.titlebar}>
+        <div className={styles.titlebarDrag} aria-hidden="true" />
         <div className={styles.brand}>
           <Gamepad2 size={16} className={styles.brandIcon} />
           <span>LZ Launcher</span>
         </div>
         <div className={styles.titlebarRight}>
-          {authState.isAuthenticated && authState.user && (
-            <span className={styles.titlebarUser} title={authState.user.email || authState.user.profileUrl}>
-              {authState.user.name}
-            </span>
-          )}
           {customControls && (
             <div className={styles.captionControls}>
               <button
@@ -271,8 +267,7 @@ export default function App() {
         </div>
       </header>
 
-      <div className={styles.body}>
-        <main className={styles.main}>
+      <main className={styles.main}>
           {locked ? (
             <div className={styles.lockScreen}>
               <Lock size={32} />
@@ -366,15 +361,12 @@ export default function App() {
               openGame={openGame}
             />
           )}
-        </main>
-      </div>
+      </main>
 
-      {/* Bottom navigation, NH-style floating pill dock with icon-only
-          buttons: names live in tooltips/aria-labels (visible labels
-          clutter the dock). The centered pill leaves wide-window
-          edges as intentional background instead of an empty
-          full-width bar (the r34v pattern). In-flow, so content
-          never hides under it. Counts ride as icon badges. */}
+      {/* Bottom navigation bar (r34v pattern): icon-only buttons,
+          names in tooltips/aria-labels, counts as icon badges.
+          In-flow below the scrolling <main> — content never hides
+          underneath it. */}
       <nav className={styles.dock} aria-label="Primary">
         {NAV_ITEMS.map((item) => {
           const Icon = item.icon;

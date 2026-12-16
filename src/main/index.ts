@@ -43,7 +43,7 @@ import {
 import { attachAdBlockerToSession, initAdBlocker, onAdBlockStats } from './services/adblocker';
 import { onRunningGamesChanged } from './services/gameLauncher';
 import { hardenSessionPermissions } from './services/security';
-import { SevenZipService } from './services/sevenZipService';
+import { clampWindowGeometry } from './services/windowSizing';
 
 /**
  * Compiled layout, relative to `dist-electron/main/`:
@@ -94,16 +94,6 @@ function broadcast(channel: string, payload: unknown): void {
   if (mainWindow && !mainWindow.isDestroyed()) {
     mainWindow.webContents.send(channel, payload);
   }
-}
-
-let sevenZipService: SevenZipService | null = null;
-function getSevenZipService(): SevenZipService {
-  if (!sevenZipService) {
-    sevenZipService = new SevenZipService(appDirs.cacheDir, (progress) =>
-      broadcast(IpcEvent.sevenzipProgress, progress)
-    );
-  }
-  return sevenZipService;
 }
 
 function showMainWindow(): void {
@@ -222,14 +212,12 @@ function createWindow(): BrowserWindow {
   hardenSessionPermissions(session.defaultSession);
   attachAdBlockerToSession(session.defaultSession);
 
-  const workArea = screen.getPrimaryDisplay().workAreaSize;
-  const width = Math.min(1440, Math.max(1024, Math.floor(workArea.width * 0.9)));
-  const height = Math.min(900, Math.max(700, Math.floor(workArea.height * 0.9)));
+  const geometry = clampWindowGeometry(screen.getPrimaryDisplay().workAreaSize);
   const win = new BrowserWindow({
-    width,
-    height,
-    minWidth: 1024,
-    minHeight: 700,
+    width: geometry.width,
+    height: geometry.height,
+    minWidth: geometry.minWidth,
+    minHeight: geometry.minHeight,
     show: false,
     backgroundColor: '#090b12',
     icon: resolveAppIconPath(),
@@ -239,6 +227,10 @@ function createWindow(): BrowserWindow {
     // (frame: true), Windows and other Linux desktops are frameless
     // with renderer-drawn controls flush right.
     ...getPlatform().windowChrome(),
+    // Explicit: frameless resize borders exist only when resizable
+    // (and, on Windows, thickFrame stays default-true — see the
+    // Electron docs; setting thickFrame:false disables edge resize).
+    resizable: true,
     autoHideMenuBar: true,
     webPreferences: {
       preload: PRELOAD_PATH,
@@ -309,7 +301,6 @@ function registerAllIpcHandlers(): void {
   registerIpcHandlers({
     getMainWindow: () => mainWindow,
     triggerBossKey: triggerBossKeyAction,
-    getSevenZipService,
   });
 }
 

@@ -1,6 +1,7 @@
 @use 'tokens' as t;
 
 .shell {
+  position: relative;
   display: flex;
   flex-direction: column;
   height: 100vh;
@@ -9,6 +10,7 @@
 }
 
 .titlebar {
+  position: relative;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -18,13 +20,23 @@
   border-bottom: 1px solid t.$color-border;
   user-select: none;
   flex: none;
-  // Frameless window dragging (Windows/Linux custom chrome).
-  -webkit-app-region: drag;
+  // NOTE: no -webkit-app-region on the titlebar itself — a drag
+  // region touching the border replaces the resize hit-test
+  // (HTTOP) with window dragging (Electron issue #3022). Dragging
+  // lives on the inset .titlebarDrag layer instead.
+}
 
-  button,
-  input {
-    -webkit-app-region: no-drag;
-  }
+// Inset drag layer behind the titlebar content (Electron #3022
+// workaround): 6px gaps at the top/side borders stay available
+// for native edge resizing.
+.titlebarDrag {
+  position: absolute;
+  top: 6px;
+  left: 6px;
+  width: calc(100% - 12px);
+  height: calc(100% - 6px);
+  z-index: -1;
+  -webkit-app-region: drag;
 }
 
 .brand {
@@ -43,11 +55,6 @@
   display: flex;
   align-items: center;
   gap: t.$space-3;
-}
-
-.titlebarUser {
-  font-size: t.$font-size-sm;
-  color: t.$color-text-muted;
 }
 
 .captionControls {
@@ -74,29 +81,22 @@
   }
 }
 
-.body {
-  display: flex;
-  flex-direction: column;
-  flex: 1;
-  min-height: 0;
-}
+// No wrapper div: <main> is a direct flex child of the shell
+// (NH Reader's .content pattern), so its flexed height is the
+// shell's remaining space and overflow-y:auto clips inside it.
 
-// ── Floating bottom dock (NH pattern, chosen over r34v's full-width bar) ────
-// Centered pill in flow at the shell bottom: icon + tiny label stacked,
-// count badges on destinations. In-flow so content never hides beneath it.
+// ── Bottom bar (r34v pattern, user-directed 2026-12-16) ─────────────────────
+// Full-width bar in flow at the shell bottom: icon-only buttons centered,
+// names in tooltips/aria-labels, count badges on destinations. Content
+// scrolls in the flexed <main> above it — nothing hides underneath.
 .dock {
   display: flex;
   align-items: center;
-  gap: t.$space-1;
-  align-self: center;
-  max-width: calc(100% - t.$space-6);
-  margin: 0 auto t.$space-3;
-  padding: t.$space-1 t.$space-2;
+  justify-content: center;
+  gap: t.$space-2;
+  padding: t.$space-2;
   background: t.$color-bg-raised;
-  border: 1px solid t.$color-border;
-  border-radius: t.$radius-full;
-  box-shadow: t.$shadow-md;
-  overflow-x: auto;
+  border-top: 1px solid t.$color-border;
   flex: none;
 }
 
@@ -107,7 +107,7 @@
   justify-content: center;
   width: 2.75rem;
   height: 2.25rem;
-  border-radius: t.$radius-full;
+  border-radius: t.$radius-md;
   color: t.$color-text-muted;
   transition: background t.$duration-fast, color t.$duration-fast;
 
@@ -141,6 +141,10 @@
 .main {
   flex: 1;
   min-width: 0;
+  // Flex items refuse to shrink below content size by default
+  // (min-height:auto): without this the scroll area overflows its
+  // container and paints underneath the dock.
+  min-height: 0;
   overflow-y: auto;
 }
 
