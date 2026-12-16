@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Download,
   Gamepad2,
@@ -12,11 +12,13 @@ import {
 import type {
   AppInfo,
   AppSettings,
+  CatalogQuery,
   DownloadTask,
   LewdZoneAuthState,
   LibraryGame,
 } from '../shared/types';
 import { DashboardPage } from './pages/DashboardPage';
+import { CatalogPage } from './pages/CatalogPage';
 import { Button } from './components/ui/Button';
 import type { Route } from './routes';
 import styles from './App.module.scss';
@@ -47,6 +49,7 @@ export default function App() {
   const [downloads, setDownloads] = useState<DownloadTask[]>([]);
   const [authState, setAuthState] = useState<LewdZoneAuthState>({ isAuthenticated: false, user: null });
   const [route, setRoute] = useState<Route>({ page: 'dashboard' });
+  const [catalogQuery, setCatalogQuery] = useState<CatalogQuery>({ page: 1, sort: 'Last Update' });
   const [bossBlur, setBossBlur] = useState(false);
   const [locked, setLocked] = useState(false);
   const [pinInput, setPinInput] = useState('');
@@ -110,7 +113,29 @@ export default function App() {
     };
   }, [refreshSettings]);
 
+  const patchSettings = useCallback(async (patch: Partial<AppSettings>) => {
+    try {
+      const updated = await window.desktop?.settings.update(patch);
+      if (updated) setSettings(updated);
+    } catch {
+      // bridge unavailable outside Electron
+    }
+  }, []);
+
+  // Seed the catalog's platform filter from Settings once, on first load.
+  const seededPlatform = useRef(false);
+  useEffect(() => {
+    if (seededPlatform.current || !settings) return;
+    seededPlatform.current = true;
+    setCatalogQuery((prev) =>
+      prev.platform ? prev : { ...prev, platform: settings.defaultPlatform }
+    );
+  }, [settings]);
+
   const navigate = useCallback((next: Route) => {
+    if (next.page === 'catalog' && next.query) {
+      setCatalogQuery((prev) => ({ ...prev, ...next.query }));
+    }
     setRoute(next);
   }, []);
 
@@ -266,7 +291,14 @@ export default function App() {
               openGame={openGame}
             />
           ) : route.page === 'catalog' ? (
-            <PlaceholderPage title="Catalog" />
+            <CatalogPage
+              query={catalogQuery}
+              onQueryChange={setCatalogQuery}
+              settings={settings}
+              onSettingsPatch={patchSettings}
+              installedSlugs={installedSlugs}
+              openGame={openGame}
+            />
           ) : route.page === 'game' ? (
             <PlaceholderPage title="Game Details" />
           ) : route.page === 'library' ? (

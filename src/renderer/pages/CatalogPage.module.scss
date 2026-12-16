@@ -1,0 +1,77 @@
+@use 'tokens' as t;
+
+.page {
+  display: flex;
+  flex-direction: column;
+  gap: t.$space-4;
+  padding: t.$space-6;
+  max-width: t.$content-max-width;
+  margin: 0 auto;
+  width: 100%;
+}
+
+.header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: t.$space-4;
+  flex-wrap: wrap;
+
+  h1 {
+    font-size: t.$font-size-2xl;
+  }
+
+  p {
+    color: t.$color-text-muted;
+    margin-top: t.$space-1;
+  }
+}
+
+.headerControls {
+  display: flex;
+  gap: t.$space-2;
+  align-items: center;
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+  gap: t.$space-4;
+}
+
+.listLayout {
+  display: flex;
+  flex-direction: column;
+  gap: t.$space-3;
+}
+
+.skeleton {
+  aspect-ratio: 4 / 5;
+  border-radius: t.$radius-lg;
+  background: t.$color-surface;
+  border: 1px solid t.$color-border;
+  animation: pulse 1.4s ease-in-out infinite;
+}
+
+@keyframes pulse {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.55;
+  }
+}
+
+.pagination {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: t.$space-4;
+  padding: t.$space-2 0;
+}
+
+.pageInfo {
+  color: t.$color-text-muted;
+  font-size: t.$font-size-sm;
+}

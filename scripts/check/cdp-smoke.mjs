@@ -159,6 +159,20 @@ async function scenario(cdp) {
   check(services?.sevenzip?.ok === true, 'bridge sevenzip.getStatus');
   check(services?.adblock?.ok === true, 'bridge adblock.getStats');
 
+  // Phase 3b Catalog: navigate via the sidebar and confirm the live
+  // catalog renders game cards (or the explicit error state).
+  await cdp.evaluate(`[...document.querySelectorAll('nav button')].find((b) => b.textContent.includes('Catalog'))?.click()`);
+  await waitFor(cdp, `document.querySelector('h1')?.textContent?.includes('Browse Catalog') === true`, 'catalog heading');
+  await waitFor(
+    cdp,
+    `document.body.textContent.includes('Catalog request failed') === true || document.querySelectorAll('main button[class*=card]').length > 0`,
+    'catalog results or error state',
+    30_000
+  );
+  check(true, 'catalog rendered results or error state');
+  const gameCards = await cdp.evaluate(`document.querySelectorAll('main button[class*=card]').length`);
+  log.info(SCOPE, `catalog game cards: ${gameCards}`);
+
   // Custom caption controls render on frameless platforms (Windows
   // dev box included); native-chrome platforms skip by design.
   const controls = await cdp.evaluate(

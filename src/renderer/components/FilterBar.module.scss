@@ -1,0 +1,117 @@
+@use 'tokens' as t;
+
+.bar {
+  display: flex;
+  flex-direction: column;
+  gap: t.$space-3;
+  background: t.$color-surface;
+  border: 1px solid t.$color-border;
+  border-radius: t.$radius-lg;
+  padding: t.$space-3;
+}
+
+.row {
+  display: flex;
+  gap: t.$space-2;
+  flex-wrap: wrap;
+  align-items: center;
+}
+
+.searchWrap {
+  position: relative;
+  flex: 1 1 240px;
+}
+
+.searchIcon {
+  position: absolute;
+  left: t.$space-3;
+  top: 50%;
+  transform: translateY(-50%);
+  color: t.$color-text-subtle;
+  pointer-events: none;
+}
+
+.input,
+.select {
+  background: t.$color-bg;
+  border: 1px solid t.$color-border-strong;
+  border-radius: t.$radius-md;
+  color: t.$color-text;
+  padding: t.$space-2 t.$space-3;
+  font-size: t.$font-size-md;
+}
+
+.input {
+  width: 100%;
+  padding-left: t.$space-8;
+}
+
+.select {
+  cursor: pointer;
+}
+
+.activeChips {
+  display: flex;
+  gap: t.$space-2;
+  flex-wrap: wrap;
+}
+
+.chip,
+.tagBtn {
+  display: inline-flex;
+  align-items: center;
+  gap: t.$space-1;
+  padding: 2px t.$space-2;
+  border-radius: t.$radius-full;
+  border: 1px solid t.$color-border-strong;
+  background: t.$color-surface-active;
+  color: t.$color-text-muted;
+  font-size: t.$font-size-sm;
+
+  &:hover {
+    border-color: t.$color-text-subtle;
+  }
+}
+
+.tagIncluded {
+  background: rgba(34, 197, 94, 0.16);
+  border-color: rgba(34, 197, 94, 0.5);
+  color: t.$color-success;
+}
+
+.tagExcluded {
+  background: rgba(239, 68, 68, 0.14);
+  border-color: rgba(239, 68, 68, 0.5);
+  color: t.$color-danger;
+}
+
+.tagsDrawer {
+  border-top: 1px solid t.$color-border;
+  padding-top: t.$space-3;
+  display: flex;
+  flex-direction: column;
+  gap: t.$space-3;
+}
+
+.tagsHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: t.$space-3;
+  flex-wrap: wrap;
+  color: t.$color-text-muted;
+  font-size: t.$font-size-sm;
+}
+
+.tagSearchInput {
+  width: 200px;
+  padding-left: t.$space-3;
+}
+
+.tagGrid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: t.$space-2;
+  max-height: 280px;
+  overflow-y: auto;
+}
