@@ -122,6 +122,12 @@ async function main() {
   // userData cache handles — a fixed settle delay proved too short
   // under load and still produced access-denied cache errors.
   let waitingForTeardown = false;
+  // Anti-loop guards: require the entry mtime to be stable across two
+  // polls before acting (multi-file tsc emits flap mtimes), and cap
+  // restarts per minute — a watcher must never restart-loop forever.
+  let lastSeenMtime = 0;
+  let stableMtime = 0;
+  const restartTimestamps = [];
 
   const appElectronStillRunning = () => {
     if (process.platform !== 'win32') return false;
@@ -131,7 +137,7 @@ async function main() {
         [
           '-NoProfile',
           '-Command',
-          `(Get-CimInstance Win32_Process -Filter "Name='electron.exe'" | Where-Object { $_.CommandLine -like '*lz-launcher*dist-electron*' }).Count`,
+          `(Get-CimInstance Win32_Process -Filter "Name='electron.exe'" | Where-Object { $_.ExecutablePath -like '*lz-launcher*node_modules*electron*' -and $_.CommandLine -like '*dist-electron*' }).Count`,
         ],
         { encoding: 'utf8', timeout: 5000 }
       );
@@ -148,9 +154,25 @@ async function main() {
     // 500ms with an unconditional kill+relaunch (the previous behaviour)
     // restarted Electron forever and it never survived startup.
     const mtime = fs.statSync(ELECTRON_ENTRY).mtimeMs;
-    if (launched && (!restartOnChange || mtime === launchedMtime)) return;
+    if (mtime !== lastSeenMtime) {
+      lastSeenMtime = mtime;
+      return; // wait one poll to confirm the emit has settled
+    }
+    stableMtime = mtime;
+    if (launched && (!restartOnChange || stableMtime === launchedMtime)) return;
 
     if (electron && restartOnChange) {
+      const now = Date.now();
+      restartTimestamps.push(now);
+      while (restartTimestamps.length > 0 && restartTimestamps[0] < now - 60_000) restartTimestamps.shift();
+      if (restartTimestamps.length > 5) {
+        log.error(
+          SCOPE,
+          'restart loop detected (>5 restarts in 60s) — auto-restart disabled. Fix the error above, then restart the dev loop.'
+        );
+        clearInterval(poll);
+        return;
+      }
       log.step(SCOPE, 'code changed — restarting Electron');
       restartPending = true;
       killTree(electron);
