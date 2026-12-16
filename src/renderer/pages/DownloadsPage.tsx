@@ -221,7 +221,6 @@ export function DownloadsPage({ downloads, settings, navigate, openGame }: Downl
                       <h3 onClick={() => openGame(task.gameSlug)}>{task.gameTitle}</h3>
                       <div className={styles.sub}>
                         <Badge tone={badge.tone}>{badge.label}</Badge>
-                        <span>Host: {task.host}</span>
                         {task.variant && <span>· {task.variant}</span>}
                         {task.partTotal && (
                           <span>

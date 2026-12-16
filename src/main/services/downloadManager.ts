@@ -3,6 +3,7 @@ import fs from 'fs';
 import fsp from 'fs/promises';
 import path from 'path';
 import { Readable } from 'stream';
+import { pipeline } from 'node:stream/promises';
 import { File as MegaFile } from 'megajs';
 import { hashFile } from './fsTasks';
 import type {
@@ -357,6 +358,332 @@ async function verifyFileHash(
 ): Promise<boolean> {
   const actual = await hashFile(filePath, expected.algorithm);
   return actual.toLowerCase() === expected.hex.toLowerCase();
+}
+
+// ── Multi-source segmented download ───────────────────────────────────────
+// Smart Install aggregates mirrors of the SAME file: every native host
+// that answers HTTP Range joins a pool, a work-stealing queue hands byte
+// segments to whichever source is fastest, and the result is assembled
+// in an internal temp dir (mirrors often serve the same content under
+// different filenames) before being renamed to the canonical name in
+// destDir. Completed segments persist in a manifest so pause/restart
+// resumes mid-file. Returns null when fewer than two compatible sources
+// exist (caller falls back to the sequential smart path); interactive
+// and MEGA targets never join the pool.
+
+interface MultiSegment {
+  index: number;
+  start: number;
+  end: number; // inclusive
+}
+
+interface MultiManifest {
+  totalBytes: number;
+  segmentSize: number;
+  canonicalName: string;
+  completed: number[];
+}
+
+interface SegmentSource {
+  mirror: MirrorLink;
+  target: ResolvedStreamTarget;
+  failures: number;
+  healthRecorded: boolean;
+}
+
+function parseContentRangeTotal(header: string | null): number | null {
+  if (!header) return null;
+  const m = header.match(/bytes\s+\d+-\d+\/(\d+)\s*$/i) || header.match(/bytes\s+\*\/(\d+)\s*$/i);
+  return m ? Number(m[1]) || null : null;
+}
+
+async function resolveMirrorHttpTarget(
+  mirror: MirrorLink,
+  signal: AbortSignal
+): Promise<ResolvedStreamTarget | null> {
+  let resolvedUrl = mirror.directUrl || '';
+  if (mirror.token) {
+    const transfer = await resolveTransferToken(mirror.token, { signal });
+    if (transfer.requiresInteractiveTransfer || !transfer.url) return null;
+    resolvedUrl = transfer.url;
+  }
+  if (!resolvedUrl) return null;
+  const target = await resolveHostDownload(mirror.host, resolvedUrl, { signal });
+  return target.kind === 'http' ? target : null;
+}
+
+async function probeRangeSupport(
+  target: ResolvedStreamTarget,
+  signal: AbortSignal
+): Promise<{ total: number; fileName?: string } | null> {
+  try {
+    const res = await fetch(target.url, {
+      headers: { 'User-Agent': userAgent(), ...(target.headers || {}), Range: 'bytes=0-0' },
+      redirect: 'follow',
+      signal: AbortSignal.any([signal, AbortSignal.timeout(15_000)]),
+    });
+    const cdName = parseContentDispositionFilename(res.headers.get('content-disposition'));
+    const total = parseContentRangeTotal(res.headers.get('content-range'));
+    try {
+      await res.body?.cancel();
+    } catch {
+      // ignore
+    }
+    if (res.status !== 206 || total === null || total <= 0) return null;
+    return { total, fileName: cdName || undefined };
+  } catch {
+    return null;
+  }
+}
+
+async function tryMultiSourceDownload(
+  taskId: string,
+  game: GameDetail,
+  candidates: MirrorLink[],
+  destDir: string,
+  signal: AbortSignal
+): Promise<{ filePath: string; fileName: string; checksumVerified: 'sha256' | 'md5' | 'none' } | null> {
+  const fallbackName = sanitizeFileName(`${game.slug}-${game.version || 'latest'}.zip`);
+  updateTask(taskId, { stage: 'resolving_host', stageMessage: 'Resolving multi-source mirrors...' }, true);
+
+  // Resolve + probe candidates in parallel (bounded to the best few).
+  const seenUrls = new Set<string>();
+  const pool: SegmentSource[] = [];
+  let canonicalName = fallbackName;
+  const resolutions = await Promise.allSettled(
+    candidates.slice(0, 6).map(async (mirror) => {
+      if (signal.aborted) return null;
+      const target = await resolveMirrorHttpTarget(mirror, signal).catch(() => null);
+      if (!target || seenUrls.has(target.url)) return null;
+      seenUrls.add(target.url);
+      const probe = await probeRangeSupport(target, signal);
+      return probe ? { mirror, target, total: probe.total, fileName: probe.fileName } : null;
+    })
+  );
+  const probed = resolutions.flatMap((r) => (r.status === 'fulfilled' && r.value ? [r.value] : []));
+  if (probed.length < 2) return null;
+  const totals = new Map<number, number>();
+  for (const p of probed) totals.set(p.total, (totals.get(p.total) || 0) + 1);
+  const canonicalTotal = [...totals.entries()].sort((a, b) => b[1] - a[1])[0][0];
+  for (const p of probed) {
+    if (p.total !== canonicalTotal) continue;
+    pool.push({ mirror: p.mirror, target: p.target, failures: 0, healthRecorded: false });
+    if (canonicalName === fallbackName && p.fileName) canonicalName = sanitizeFileName(p.fileName, fallbackName);
+  }
+  if (pool.length < 2 || canonicalTotal < 8 * 1024 * 1024) return null;
+
+  const total = canonicalTotal;
+  assertSafeDownloadArtifact(canonicalName, total, game.expectedSizeBytes);
+  const segmentSize = Math.min(
+    8 * 1024 * 1024,
+    Math.max(256 * 1024, Math.ceil(total / (pool.length * 6)))
+  );
+  const segments: MultiSegment[] = [];
+  for (let start = 0, i = 0; start < total; start += segmentSize, i++) {
+    segments.push({ index: i, start, end: Math.min(total - 1, start + segmentSize - 1) });
+  }
+
+  const workDir = path.join(destDir, '.lz-multi', taskId);
+  await fsp.mkdir(workDir, { recursive: true });
+  const manifestPath = path.join(workDir, 'multi-manifest.json');
+  const segPath = (index: number) => path.join(workDir, `seg-${index}.bin`);
+  const completed = new Set<number>();
+  try {
+    const manifest = JSON.parse(await fsp.readFile(manifestPath, 'utf8')) as MultiManifest;
+    if (manifest.totalBytes === total && manifest.segmentSize === segmentSize) {
+      for (const index of manifest.completed || []) {
+        const seg = segments[index];
+        if (!seg) continue;
+        try {
+          const st = await fsp.stat(segPath(index));
+          if (st.size === seg.end - seg.start + 1) completed.add(index);
+        } catch {
+          // segment missing/corrupt — will be re-fetched
+        }
+      }
+    }
+  } catch {
+    // no manifest — fresh download
+  }
+  let manifestChain: Promise<void> = Promise.resolve();
+  const writeManifest = () => {
+    const payload: MultiManifest = {
+      totalBytes: total,
+      segmentSize,
+      canonicalName,
+      completed: [...completed].sort((a, b) => a - b),
+    };
+    manifestChain = manifestChain
+      .then(async () => {
+        const tmp = `${manifestPath}.tmp`;
+        await fsp.writeFile(tmp, JSON.stringify(payload), 'utf8');
+        await fsp.rename(tmp, manifestPath);
+      })
+      .catch(() => undefined);
+    return manifestChain;
+  };
+  await writeManifest();
+
+  let completedBytes = 0;
+  for (const index of completed) completedBytes += segments[index].end - segments[index].start + 1;
+  const segWritten = new Map<number, number>();
+  let lastProgressAt = 0;
+  let lastProgressBytes = completedBytes;
+  const reportProgress = (force = false) => {
+    const now = Date.now();
+    if (!force && now - lastProgressAt < 300) return;
+    let inflight = 0;
+    for (const n of segWritten.values()) inflight += n;
+    const downloaded = completedBytes + inflight;
+    const dt = Math.max(0.05, (now - lastProgressAt) / 1000);
+    const speed = lastProgressAt > 0 ? Math.max(0, (downloaded - lastProgressBytes) / dt) : 0;
+    lastProgressAt = now;
+    lastProgressBytes = downloaded;
+    updateTask(taskId, {
+      stage: 'downloading',
+      stageMessage: `Downloading ${canonicalName}...`,
+      fileName: canonicalName,
+      totalBytes: total,
+      downloadedBytes: downloaded,
+      progress: Math.min(99, Math.round((downloaded / total) * 100)),
+      speedBytesPerSec: speed,
+      etaSeconds: speed > 0 && downloaded < total ? Math.round((total - downloaded) / speed) : undefined,
+      canResume: true,
+    });
+  };
+
+  const internal = new AbortController();
+  const onOuterAbort = () => internal.abort();
+  signal.addEventListener('abort', onOuterAbort, { once: true });
+  const inFlight = new Set<number>();
+  const attempts = new Map<number, number>();
+  let fatal: Error | null = null;
+
+  const fetchSegment = async (src: SegmentSource, seg: MultiSegment, tmpPath: string): Promise<void> => {
+    const headers: Record<string, string> = {
+      'User-Agent': userAgent(),
+      ...(src.target.headers || {}),
+      Range: `bytes=${seg.start}-${seg.end}`,
+    };
+    const res = await fetch(src.target.url, {
+      headers,
+      redirect: 'follow',
+      signal: internal.signal,
+    });
+    if (res.status !== 206) throw new Error(`segment HTTP ${res.status}`);
+    if (!res.body) throw new Error('empty segment stream');
+    const nodeStream = Readable.fromWeb(res.body as Parameters<typeof Readable.fromWeb>[0]);
+    const throttleDivisor = Math.max(1, pool.length);
+    const throttler = new BandwidthThrottleStream(() => {
+      const lim = getSettings().speedLimitKBps || 0;
+      return lim > 0 ? Math.max(16, Math.floor(lim / throttleDivisor)) : 0;
+    });
+    const out = fs.createWriteStream(tmpPath);
+    throttler.on('data', (chunk: Buffer) => {
+      segWritten.set(seg.index, (segWritten.get(seg.index) || 0) + chunk.length);
+      reportProgress();
+    });
+    await pipeline(nodeStream, throttler, out);
+  };
+
+  const worker = async (src: SegmentSource): Promise<void> => {
+    while (!fatal && !internal.signal.aborted) {
+      let segIndex = -1;
+      for (let i = 0; i < segments.length; i++) {
+        if (!completed.has(i) && !inFlight.has(i)) {
+          segIndex = i;
+          break;
+        }
+      }
+      if (segIndex === -1) return;
+      inFlight.add(segIndex);
+      const seg = segments[segIndex];
+      const tmpPath = `${segPath(segIndex)}.tmp`;
+      try {
+        await fetchSegment(src, seg, tmpPath);
+        const expected = seg.end - seg.start + 1;
+        const st = await fsp.stat(tmpPath);
+        if (st.size !== expected) throw new Error(`segment size ${st.size} != ${expected}`);
+        await fsp.rename(tmpPath, segPath(segIndex));
+        completed.add(segIndex);
+        completedBytes += expected;
+        segWritten.delete(segIndex);
+        inFlight.delete(segIndex);
+        if (!src.healthRecorded) {
+          recordMirrorHealth(src.mirror, 'ok');
+          src.healthRecorded = true;
+        }
+        await writeManifest();
+        reportProgress(true);
+      } catch (err: unknown) {
+        inFlight.delete(segIndex);
+        segWritten.delete(segIndex);
+        await fsp.unlink(tmpPath).catch(() => undefined);
+        if (signal.aborted || internal.signal.aborted) return;
+        const msg = errorMessage(err);
+        src.failures++;
+        recordMirrorHealth(src.mirror, classifyMirrorError(msg), msg);
+        appendLog(taskId, `${src.mirror.hostLabel} segment ${segIndex + 1} failed: ${msg}`);
+        const tries = (attempts.get(segIndex) || 0) + 1;
+        attempts.set(segIndex, tries);
+        if (tries >= 3) {
+          fatal = new Error(`segment ${segIndex + 1} failed on every source: ${msg}`);
+          internal.abort();
+          return;
+        }
+        if (src.failures >= 3) return; // source exhausted; others keep working
+      }
+    }
+  };
+
+  appendLog(
+    taskId,
+    `Multi-source: ${pool.length} hosts (${pool.map((s) => s.mirror.hostLabel).join(', ')}), ${segments.length} segments of ${Math.round(segmentSize / 1024)} KiB`
+  );
+  reportProgress(true);
+  try {
+    await Promise.all(pool.map((src) => worker(src)));
+  } finally {
+    signal.removeEventListener('abort', onOuterAbort);
+  }
+  if (signal.aborted) {
+    throw tasks.get(taskId)?.pauseRequested ? new PauseAbortError() : new Error('Cancelled');
+  }
+  if (fatal) throw fatal;
+  if (completed.size !== segments.length) {
+    throw new Error(`multi-source incomplete: ${completed.size}/${segments.length} segments`);
+  }
+
+  // Assemble segments in order into the canonical file.
+  const payloadPath = path.join(workDir, 'payload.bin');
+  async function* concatSegments() {
+    for (const seg of segments) {
+      for await (const chunk of fs.createReadStream(segPath(seg.index))) {
+        yield chunk as Buffer;
+      }
+    }
+  }
+  await pipeline(Readable.from(concatSegments()), fs.createWriteStream(payloadPath));
+  const actualSize = (await fsp.stat(payloadPath)).size;
+  if (actualSize !== total) throw new Error(`assembled size ${actualSize} != ${total}`);
+
+  let checksumVerified: 'sha256' | 'md5' | 'none' = 'none';
+  const expectedHash = pool.map((s) => s.target.expectedHash).find(Boolean);
+  if (expectedHash) {
+    const ok = await verifyFileHash(payloadPath, expectedHash);
+    if (!ok) {
+      await fsp.rm(workDir, { recursive: true, force: true }).catch(() => undefined);
+      throw new Error('multi-source checksum mismatch after assembly (discarded)');
+    }
+    checksumVerified = expectedHash.algorithm;
+  }
+
+  const finalPath = path.join(destDir, canonicalName);
+  await fsp.unlink(finalPath).catch(() => undefined);
+  await fsp.rename(payloadPath, finalPath);
+  await fsp.rm(workDir, { recursive: true, force: true }).catch(() => undefined);
+  assertSafeDownloadArtifact(canonicalName, actualSize, game.expectedSizeBytes);
+  return { filePath: finalPath, fileName: canonicalName, checksumVerified };
 }
 
 async function downloadHttpStream(
@@ -1142,6 +1469,22 @@ function runTaskPipeline(entry: ActiveTaskState): void {
           settings.mirrorPriority,
           spec.variant
         );
+        // Multi-source first: when 2+ native mirrors support Range for
+        // the same total size, aggregate them segment-wise. Falls back
+        // to the sequential smart path when not applicable/failed.
+        try {
+          const multi = await tryMultiSourceDownload(id, spec.game, candidates, spec.destDir, signal);
+          if (multi) {
+            appendLog(id, 'Multi-source download complete');
+            await finalizeInstall(id, spec.game, spec.platform, [multi.filePath], multi.checksumVerified, signal);
+            return;
+          }
+        } catch (err: unknown) {
+          if (err instanceof PauseAbortError || entry.pauseRequested) throw new PauseAbortError({ cause: err });
+          if (signal.aborted || errorMessage(err) === 'Cancelled') throw new Error('Cancelled', { cause: err });
+          appendLog(id, `Multi-source unavailable (${errorMessage(err)}); trying mirrors sequentially...`);
+        }
+
         let lastError = 'All mirrors failed';
         for (let i = 0; i < candidates.length; i++) {
           if (signal.aborted) break;
