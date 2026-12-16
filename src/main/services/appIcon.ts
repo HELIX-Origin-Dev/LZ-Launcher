@@ -5,10 +5,11 @@
  * (repo layout in dev; `app.asar.unpacked` in packaged builds — the
  * packager ships build/icons unpacked alongside the asar).
  */
-import { app } from 'electron';
+import { app, nativeImage, type NativeImage } from 'electron';
 import fs from 'node:fs';
 import path from 'node:path';
 import { getPlatform } from '../platform';
+import log from './appLogger';
 
 export function resolveAppIconPath(): string | undefined {
   const rel = getPlatform().windowChrome().iconFile;
@@ -30,4 +31,43 @@ export function resolveAppIconPath(): string | undefined {
     dir = parent;
   }
   return undefined;
+}
+
+/**
+ * Decoded window/taskbar icon (NH-reader pattern): the BrowserWindow
+ * `icon:` option alone is honoured inconsistently across platforms and
+ * dev launches, so callers pass this NativeImage AND apply it via
+ * `win.setIcon()`. PNG sources decode reliably everywhere; the Windows
+ * `.ico` from the kit is kept for the stamped exe resource. Missing or
+ * undecodable icons warn loudly instead of silently falling back to
+ * the stock Electron icon.
+ */
+export function getWindowIconImage(): NativeImage | undefined {
+  const rel = getPlatform().windowChrome().iconFile;
+  if (!rel) return undefined;
+  const candidates: string[] = [];
+  if (app.isPackaged) {
+    candidates.push(path.join(process.resourcesPath, 'app.asar.unpacked', 'build', 'icons', rel));
+  } else {
+    let dir = __dirname;
+    for (let i = 0; i < 5; i++) {
+      candidates.push(path.join(dir, 'build', 'icons', rel));
+      const parent = path.dirname(dir);
+      if (parent === dir) break;
+      dir = parent;
+    }
+  }
+  // Prefer the PNG sibling when the kit provides one (Windows).
+  const pngCandidates = candidates.map((c) => c.replace(/\.ico$/i, '.png'));
+  const iconPath = [...pngCandidates, ...candidates].find((candidate) => fs.existsSync(candidate));
+  if (!iconPath) {
+    log.warn(`[main] no window icon found (${rel}) — falling back to the Electron default`);
+    return undefined;
+  }
+  const image = nativeImage.createFromPath(iconPath);
+  if (image.isEmpty()) {
+    log.warn(`[main] window icon at ${iconPath} decoded empty — falling back to the Electron default`);
+    return undefined;
+  }
+  return image;
 }

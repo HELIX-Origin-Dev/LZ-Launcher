@@ -8,7 +8,7 @@
  * Composition root: services are constructed in `whenReady` and injected
  * through narrow interfaces as they land (Phase 2).
  */
-import { app, BrowserWindow, globalShortcut, Menu, nativeImage, protocol, screen, session, shell, Tray } from 'electron';
+import { app, BrowserWindow, globalShortcut, Menu, protocol, screen, session, shell, Tray } from 'electron';
 import { mkdir } from 'node:fs/promises';
 import path from 'node:path';
 import { getPlatform } from './platform';
@@ -46,7 +46,7 @@ import { hardenSessionPermissions } from './services/security';
 import log, { initAppLogger } from './services/appLogger';
 import { clampWindowGeometry } from './services/windowSizing';
 import { GAME_METADATA_ZIP, scanConfiguredFolders } from './services/libraryScan';
-import { resolveAppIconPath } from './services/appIcon';
+import { getWindowIconImage } from './services/appIcon';
 import { readZipEntryMatching } from './services/sidecarZip';
 
 /**
@@ -168,10 +168,9 @@ function triggerBossKeyAction(): void {
 
 async function setupSystemTray(): Promise<void> {
   if (appTray) return;
-  const iconPath = resolveAppIconPath();
-  if (!iconPath) return;
+  const img = getWindowIconImage();
+  if (!img) return;
   try {
-    const img = nativeImage.createFromPath(iconPath);
     appTray = new Tray(getPlatform().id === 'macos' ? img.resize({ width: 18, height: 18 }) : img);
     appTray.setToolTip('LZ Launcher');
 
@@ -263,6 +262,7 @@ function createWindow(): BrowserWindow {
   attachAdBlockerToSession(session.defaultSession);
 
   const geometry = clampWindowGeometry(screen.getPrimaryDisplay().workAreaSize);
+  const winIcon = getWindowIconImage();
   const win = new BrowserWindow({
     width: geometry.width,
     height: geometry.height,
@@ -270,7 +270,7 @@ function createWindow(): BrowserWindow {
     minHeight: geometry.minHeight,
     show: false,
     backgroundColor: '#090b12',
-    icon: resolveAppIconPath(),
+    icon: winIcon,
     title: app.getName(),
     // Per-OS chrome from the platform adapter: macOS keeps its native
     // traffic lights (hiddenInset), KDE gets native decorations
@@ -292,6 +292,10 @@ function createWindow(): BrowserWindow {
       spellcheck: false,
     },
   });
+
+  // Belt and braces (NH-reader pattern): the `icon` option is honoured
+  // inconsistently across platforms/dev launches, so apply it explicitly.
+  if (winIcon) win.setIcon(winIcon);
 
   // Navigation policy: the window may only ever show app surface
   // (dev server / packaged renderer). Anything else is blocked;
