@@ -262,6 +262,13 @@ export interface LibraryGame {
   installedVersion: string;
   latestKnownVersion?: string;
   hasUpdate?: boolean;
+  /**
+   * True when the launcher itself installed/updated this copy (update
+   * checks apply). False for copies discovered by folder scan or
+   * imported manually — those can be converted by downloading the
+   * latest version over them.
+   */
+  managedByLauncher?: boolean;
   installDir: string;
   executablePath: string;
   executableType: 'native' | 'html' | 'web' | 'apk' | 'dmg' | 'cg';

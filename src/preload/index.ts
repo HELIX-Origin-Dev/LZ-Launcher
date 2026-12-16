@@ -88,6 +88,7 @@ const IpcChannel = {
     uninstall: 'library:uninstall',
     importLocal: 'library:importLocal',
     checkUpdates: 'library:checkUpdates',
+    updateAll: 'library:updateAll',
   },
   system: {
     getHostOS: 'system:getHostOS',
@@ -211,6 +212,7 @@ const bridge: DesktopBridge = {
     uninstall: (slug, deleteFiles) => ipcRenderer.invoke(IpcChannel.library.uninstall, slug, deleteFiles),
     importLocal: (payload) => ipcRenderer.invoke(IpcChannel.library.importLocal, payload),
     checkUpdates: () => ipcRenderer.invoke(IpcChannel.library.checkUpdates),
+    updateAll: () => ipcRenderer.invoke(IpcChannel.library.updateAll),
     onUpdated: (cb) => subscribe(IpcEvent.libraryUpdated, cb),
     onCollections: (cb) => subscribe(IpcEvent.libraryCollections, cb),
     onRunning: (cb) => subscribe(IpcEvent.libraryRunning, cb),

@@ -15,6 +15,7 @@ import type {
   AppSettings,
   CatalogQuery,
   GameDetail,
+  LibraryGame,
   MirrorLink,
   MirrorPlatform,
 } from '../../shared/types';
@@ -354,6 +355,7 @@ export function registerIpcHandlers(deps: IpcHandlerDeps): void {
       engine: payload.engine || 'Other',
       coverUrl: '',
       installedVersion: payload.version || 'Local',
+      managedByLauncher: false,
       installDir: payload.installDir,
       executablePath: payload.executablePath,
       executableType: /\.html?$/.test(payload.executablePath) ? 'html' : 'native',
@@ -369,15 +371,30 @@ export function registerIpcHandlers(deps: IpcHandlerDeps): void {
     const games = getLibraryGames();
     let checked = 0;
     let updatesFound = 0;
+    let convertibleFound = 0;
     for (const g of games) {
       if (!g.postId && g.developer === 'Local Import') continue;
+      // Entries adopted/imported before the managed flag existed have it
+      // undefined; their 'Local' version marks them as local copies.
+      const local =
+        g.managedByLauncher === false ||
+        (g.managedByLauncher === undefined && g.installedVersion === 'Local');
+      // Local/scan-discovered copies join update management by
+      // downloading the latest version over them. They are checked too
+      // (when the scan matched them to a site post): a newer site
+      // version flags the card, and the download-over action on the
+      // card converts the copy (finalizeInstall flips the flag).
+      if (local && !g.postId) continue;
       try {
         const fresh = await getGameDetail(g.slug, true);
         checked++;
         const latest = (fresh.version || '').trim();
         const installed = (g.installedVersion || '').trim();
         const hasUpdate = Boolean(latest && installed && latest.toLowerCase() !== installed.toLowerCase());
-        if (hasUpdate) updatesFound++;
+        if (hasUpdate) {
+          if (local) convertibleFound++;
+          else updatesFound++;
+        }
         patchLibraryGame(g.slug, {
           latestKnownVersion: latest || g.latestKnownVersion,
           hasUpdate,
@@ -386,7 +403,46 @@ export function registerIpcHandlers(deps: IpcHandlerDeps): void {
         // skip unreachable titles
       }
     }
-    return { checked, updatesFound };
+    return { checked, updatesFound, convertibleFound };
+  });
+
+  // Bulk update/reinstall: enqueue a latest-version smart install over
+  // every flagged managed game plus every site-matched local copy
+  // (convertible — whether or not checkUpdates flagged it; conversion
+  // is the point even when the version already matches).
+  // finalizeInstall installs into the existing folder, preserves saves,
+  // and flips local copies to launcher-managed. Games already
+  // queued/active are skipped.
+  ipcMain.handle(IpcChannel.library.updateAll, async () => {
+    await waitForStoreReady();
+    const busy = new Set(
+      listDownloadTasks()
+        .filter((t) => !['completed', 'failed', 'cancelled'].includes(t.stage))
+        .map((t) => t.gameSlug)
+    );
+    const isLocalCopy = (g: LibraryGame) =>
+      g.managedByLauncher === false ||
+      (g.managedByLauncher === undefined && g.installedVersion === 'Local');
+    let queued = 0;
+    let skipped = 0;
+    for (const g of getLibraryGames()) {
+      const convertible = isLocalCopy(g) && Boolean(g.postId);
+      if (!g.hasUpdate && !convertible) continue;
+      if (busy.has(g.slug)) {
+        skipped++;
+        continue;
+      }
+      try {
+        const detail = await getGameDetail(g.slug);
+        const platform =
+          g.platform || hostOSToMirrorPlatform(detectHostOS(process.platform));
+        startSmartInstall(detail, platform);
+        queued++;
+      } catch {
+        skipped++;
+      }
+    }
+    return { queued, skipped };
   });
 
   // --- System, settings, privacy, vault, AdShield ---

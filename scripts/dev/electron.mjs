@@ -71,6 +71,17 @@ async function main() {
   let electron = null;
   let launched = false;
   let launchedMtime = 0;
+  // Set when a code change asked for a restart. The relaunch happens in
+  // the exit handler, NEVER directly after killTree(): the killed
+  // instance can still hold the shared userData cache handles while
+  // tearing down, and a fresh instance starting inside that window
+  // hits Chromium disk-cache "Unable to move the cache: Access is
+  // denied (0x5)" / GPU-cache failures — upstream electron#33801
+  // (two processes on one user-data directory is unsupported).
+  // Awaiting exit removes the overlap on every platform (taskkill
+  // returning does not mean file handles are released yet, and the
+  // Unix SIGTERM path is async outright).
+  let restartPending = false;
 
   const tryLaunch = () => {
     if (!exists(ELECTRON_ENTRY)) return;
@@ -82,30 +93,35 @@ async function main() {
 
     if (electron && restartOnChange) {
       log.step(SCOPE, 'code changed — restarting Electron');
+      restartPending = true;
       killTree(electron);
+      return;
+    }
+    if (electron) return; // dying, restart pending — exit handler relaunches
+    launchedMtime = mtime;
+    electron = launchElectron({
+      ...process.env,
+      ELECTRON_RENDERER_URL: devUrl,
+      NODE_ENV: 'development',
+    });
+    launched = true;
+    // Attach per spawn: registering once at setup (when electron is still
+    // null) silently no-ops, and a crashing Electron then respawns every
+    // poll tick with no trace of why.
+    electron.on('exit', (code) => {
       electron = null;
-    }
-    if (!electron) {
-      launchedMtime = mtime;
-      electron = launchElectron({
-        ...process.env,
-        ELECTRON_RENDERER_URL: devUrl,
-        NODE_ENV: 'development',
-      });
-      launched = true;
-      // Attach per spawn: registering once at setup (when electron is still
-      // null) silently no-ops, and a crashing Electron then respawns every
-      // poll tick with no trace of why.
-      electron.on('exit', (code) => {
-        electron = null;
-        if (code) log.warn(SCOPE, `electron exited with code ${code}`);
-        if (!restartOnChange) {
-          clearInterval(poll);
-          killTree(compiler);
-          process.exit(code ?? 0);
-        }
-      });
-    }
+      if (code) log.warn(SCOPE, `electron exited with code ${code}`);
+      if (restartOnChange && restartPending) {
+        restartPending = false;
+        tryLaunch();
+        return;
+      }
+      if (!restartOnChange) {
+        clearInterval(poll);
+        killTree(compiler);
+        process.exit(code ?? 0);
+      }
+    });
   };
 
   // Poll for the compiled entry rather than parsing tsc output, which changes

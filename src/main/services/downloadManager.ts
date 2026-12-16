@@ -794,6 +794,7 @@ async function finalizeInstall(
     installedVersion: game.version || 'Installed',
     latestKnownVersion: game.version || undefined,
     hasUpdate: false,
+    managedByLauncher: true,
     installDir,
     executablePath: discovered.executablePath,
     executableType: discovered.executableType,

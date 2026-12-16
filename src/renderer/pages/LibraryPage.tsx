@@ -1,6 +1,7 @@
 import { useMemo, useState, type FormEvent } from 'react';
 import {
   Clock,
+  Download,
   FolderOpen,
   FolderPlus,
   Gamepad2,
@@ -62,6 +63,7 @@ export function LibraryPage({
   const [filterText, setFilterText] = useState('');
   const [selectedCollection, setSelectedCollection] = useState<string>('all');
   const [checkingUpdates, setCheckingUpdates] = useState(false);
+  const [updatingAll, setUpdatingAll] = useState(false);
   const [importOpen, setImportOpen] = useState(false);
   const [propsSlug, setPropsSlug] = useState<string | null>(null);
   const [uninstallSlug, setUninstallSlug] = useState<string | null>(null);
@@ -100,6 +102,18 @@ export function LibraryPage({
 
   const totalDisk = useMemo(() => library.reduce((sum, g) => sum + (g.diskSizeBytes || 0), 0), [library]);
   const pendingUpdates = useMemo(() => library.filter((g) => g.hasUpdate).length, [library]);
+  // Bulk targets: flagged managed updates + every site-matched local
+  // copy (convertible whether or not Check Updates flagged it).
+  const bulkTargets = useMemo(
+    () =>
+      library.filter((g) => {
+        const local =
+          g.managedByLauncher === false ||
+          (g.managedByLauncher === undefined && g.installedVersion === 'Local');
+        return g.hasUpdate || (local && Boolean(g.postId));
+      }).length,
+    [library]
+  );
 
   const onCreateCollection = async (e: FormEvent) => {
     e.preventDefault();
@@ -123,9 +137,16 @@ export function LibraryPage({
     try {
       const res = await window.desktop?.library.checkUpdates();
       if (res) {
+        const parts: string[] = [];
+        if (res.updatesFound > 0) parts.push(`${res.updatesFound} update(s) available`);
+        if (res.convertibleFound > 0) {
+          parts.push(
+            `${res.convertibleFound} local cop${res.convertibleFound === 1 ? 'y' : 'ies'} can convert by downloading the latest version over it`
+          );
+        }
         setNotice(
-          res.updatesFound > 0
-            ? `Checked ${res.checked} games: ${res.updatesFound} update(s) available.`
+          parts.length > 0
+            ? `Checked ${res.checked} games: ${parts.join(' · ')}.`
             : `Checked ${res.checked} games: everything is up to date.`
         );
       }
@@ -133,6 +154,25 @@ export function LibraryPage({
       setNotice(errorMessage(err));
     } finally {
       setCheckingUpdates(false);
+    }
+  };
+
+  const onUpdateAll = async () => {
+    setUpdatingAll(true);
+    try {
+      const res = await window.desktop?.library.updateAll();
+      if (res) {
+        setNotice(
+          res.queued > 0
+            ? `Queued ${res.queued} update/reinstall${res.queued === 1 ? '' : 's'} — see Downloads. Saves are preserved; local copies convert to launcher-managed.`
+            : 'No flagged games could be queued (already downloading or site unreachable).'
+        );
+        if (res.queued > 0) navigate({ page: 'downloads' });
+      }
+    } catch (err: unknown) {
+      setNotice(errorMessage(err));
+    } finally {
+      setUpdatingAll(false);
     }
   };
 
@@ -203,6 +243,19 @@ export function LibraryPage({
           <Button variant="secondary" size="sm" onClick={() => void onCheckUpdates()} disabled={checkingUpdates || library.length === 0}>
             <RefreshCw size={14} />{' '}
             {checkingUpdates ? 'Checking...' : pendingUpdates > 0 ? `Updates (${pendingUpdates})` : 'Check Updates'}
+          </Button>
+          <Button
+            variant="primary"
+            size="sm"
+            onClick={() => void onUpdateAll()}
+            disabled={bulkTargets === 0 || updatingAll}
+            title={
+              bulkTargets === 0
+                ? 'Nothing to queue — run Check Updates to flag managed updates (site-matched local copies are always included)'
+                : 'Queue latest-version installs over flagged games and every site-matched local copy (converts them to launcher-managed; saves preserved)'
+            }
+          >
+            <Download size={14} /> {updatingAll ? 'Queueing...' : `Update All (${bulkTargets})`}
           </Button>
           <Button variant="primary" size="sm" onClick={() => setImportOpen(true)}>
             <FolderPlus size={14} /> Import Local Game
@@ -318,6 +371,9 @@ export function LibraryPage({
         <div className={isList ? styles.listLayout : styles.grid}>
           {filtered.map((game) => {
             const isRunning = runningSlugs.has(game.slug);
+            const isLocalCopy =
+              game.managedByLauncher === false ||
+              (game.managedByLauncher === undefined && game.installedVersion === 'Local');
             return (
               <article key={game.slug} className={styles.card}>
                 <button type="button" className={styles.coverButton} onClick={() => openGame(game.slug)}>
@@ -338,6 +394,11 @@ export function LibraryPage({
                         <Badge overlay tone="neutral">
                           v{game.installedVersion}
                         </Badge>
+                        {isLocalCopy && (
+                          <Badge overlay tone="info">
+                            Local copy
+                          </Badge>
+                        )}
                       </>
                     }
                     right={
@@ -418,6 +479,17 @@ export function LibraryPage({
                     >
                       <Save size={13} />
                     </Button>
+                    {isLocalCopy && game.postId ? (
+                      <Button
+                        variant="secondary"
+                        size="sm"
+                        onClick={() => openGame(game.slug)}
+                        title="Download latest version over this copy — converts it to launcher-managed (saves are preserved) and enables update checks"
+                        aria-label={`Download latest version of ${game.title} over this local copy`}
+                      >
+                        <Download size={13} />
+                      </Button>
+                    ) : null}
                     <Button
                       variant="ghost"
                       size="sm"

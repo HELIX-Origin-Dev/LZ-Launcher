@@ -128,6 +128,7 @@ export const IpcChannel = {
     uninstall: 'library:uninstall',
     importLocal: 'library:importLocal',
     checkUpdates: 'library:checkUpdates',
+    updateAll: 'library:updateAll',
   },
 
   system: {
@@ -275,7 +276,8 @@ export interface DesktopBridge {
     deleteCollection: (id: string) => Promise<void>;
     uninstall: (slug: string, deleteFiles: boolean) => Promise<void>;
     importLocal: (payload: ImportLocalPayload) => Promise<LibraryGame>;
-    checkUpdates: () => Promise<{ checked: number; updatesFound: number }>;
+    checkUpdates: () => Promise<{ checked: number; updatesFound: number; convertibleFound: number }>;
+    updateAll: () => Promise<{ queued: number; skipped: number }>;
     onUpdated: (cb: (games: LibraryGame[]) => void) => Unsubscribe;
     onCollections: (cb: (collections: LibraryCollection[]) => void) => Unsubscribe;
     onRunning: (cb: (running: RunningGameState[]) => void) => Unsubscribe;

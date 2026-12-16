@@ -20,9 +20,17 @@ import fsp from 'node:fs/promises';
 import path from 'node:path';
 import type { LibraryGame, LzGameMetadata } from '../../shared/types';
 import { platformFilterToMirrorPlatform } from '../../shared/platform';
-import { getLibraryGame, getSettings, upsertLibraryGame } from './store';
+import {
+  getLibraryGame,
+  getLibraryGames,
+  getSettings,
+  patchLibraryGame,
+  removeLibraryGame,
+  upsertLibraryGame,
+} from './store';
 import { discoverLaunchTarget } from './gameLauncher';
 import { computeDirectorySize } from './extractor';
+import { getGameDetail, searchQuick } from './lewdzoneClient';
 
 export const GAME_METADATA_FILE = 'lz-metadata.json';
 
@@ -88,6 +96,173 @@ async function detectEngineHint(folder: string): Promise<string> {
   return '';
 }
 
+interface SiteMatch {
+  slug: string;
+  title: string;
+  developer: string;
+  engine: string;
+  coverUrl: string;
+  postId?: number;
+  version?: string;
+  tags: string[];
+}
+
+function normalizeTitle(s: string): string {
+  return s.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim().replace(/\s+/g, ' ');
+}
+
+function titleMatchScore(query: string, candidateTitle: string, candidateSlug: string): number {
+  const a = normalizeTitle(query);
+  if (!a) return 0;
+  let best = 0;
+  for (const c of [normalizeTitle(candidateTitle), normalizeTitle(candidateSlug.replace(/-/g, ' '))]) {
+    if (!c) continue;
+    if (a === c) {
+      best = Math.max(best, 3);
+    } else if ((a.startsWith(c) || c.startsWith(a)) && Math.min(a.length, c.length) / Math.max(a.length, c.length) >= 0.6) {
+      best = Math.max(best, 2);
+    } else {
+      const at = new Set(a.split(' '));
+      const bt = new Set(c.split(' '));
+      const inter = [...at].filter((t) => bt.has(t)).length;
+      const ratio = inter / Math.max(at.size, bt.size);
+      if (ratio >= 0.8 && a.split(' ')[0] === c.split(' ')[0]) best = Math.max(best, 1.5);
+    }
+  }
+  return best;
+}
+
+/**
+ * Match a discovered folder against the LewdZone catalog by title
+ * (quick-search API, then the game detail for version/tags/postId).
+ * Conservative thresholds only: a wrong attachment would pin the wrong
+ * identity into the generated sidecar forever.
+ */
+async function findSiteMatch(title: string, folderName: string): Promise<SiteMatch | null> {
+  const stripped = title.replace(/\s+v?\d+(?:\.\d+)*.*$/i, '').trim();
+  const queries = [...new Set([title, stripped, humanizeFolderTitle(folderName)])].filter(Boolean);
+  let best: SiteMatch | null = null;
+  let bestScore = 0;
+  for (const q of queries) {
+    const items = await searchQuick(q).catch(() => []);
+    for (const item of items) {
+      const score = titleMatchScore(title, item.title, item.slug);
+      const altScore = titleMatchScore(stripped, item.title, item.slug);
+      const s = Math.max(score, altScore);
+      if (s > bestScore) {
+        bestScore = s;
+        best = {
+          slug: item.slug,
+          title: item.title,
+          developer: item.developer || '',
+          engine: item.engine || '',
+          coverUrl: item.coverUrl || '',
+          postId: item.id || undefined,
+          tags: [],
+        };
+      }
+    }
+    if (bestScore >= 3) break;
+  }
+  if (!best || bestScore < 1.5) return null;
+  try {
+    const detail = await getGameDetail(best.slug);
+    if (detail) {
+      best = {
+        slug: detail.slug || best.slug,
+        title: detail.title || best.title,
+        developer: detail.developer || best.developer,
+        engine: detail.engine || best.engine,
+        coverUrl: detail.coverUrl || best.coverUrl,
+        postId: detail.postId || best.postId,
+        version: detail.version || best.version,
+        tags: (detail.tags || []).map((t) => t.label),
+      };
+    }
+  } catch {
+    // Quick-search fields are enough for cover/engine/developer.
+  }
+  return best;
+}
+
+/** Rewrite the sidecar from a (possibly enriched) library entry. */
+async function writeSidecarFromGame(folder: string, game: LibraryGame, platform: string): Promise<void> {
+  await writeGameMetadata(folder, {
+    slug: game.slug,
+    title: game.title,
+    developer: game.developer,
+    engine: game.engine,
+    version: game.installedVersion,
+    platform: String(game.platform || platform),
+    coverUrl: game.coverUrl,
+    tags: game.tags,
+    executablePath: game.executablePath,
+    executableType: game.executableType,
+    source: 'scan',
+    installedAt: game.installedAt,
+  });
+}
+
+/**
+ * Upgrade an already-adopted scan entry that was created before site
+ * enrichment existed (or without a catalog match at the time): no
+ * cover, placeholder developer/engine/version. Real installs
+ * (sidecar source smart/mirror/split) are never touched.
+ */
+async function enrichExistingEntry(folder: string, folderName: string): Promise<boolean> {
+  const meta = await readGameMetadata(folder);
+  if (meta && meta.source !== 'scan') return false;
+  const existing =
+    getLibraryGames().find((g) => g.installDir === folder) || getLibraryGame(folderName.toLowerCase());
+  if (!existing) return false;
+  if (existing.coverUrl) {
+    // Backfill the managed flag on scan entries adopted before it existed.
+    if (existing.managedByLauncher === undefined && meta?.source === 'scan') {
+      patchLibraryGame(existing.slug, { managedByLauncher: false });
+      return true;
+    }
+    return false;
+  }
+  const match = await findSiteMatch(existing.title, folderName).catch(() => null);
+  if (!match) return false;
+
+  const patch: Partial<LibraryGame> = {
+    managedByLauncher: false,
+    title: match.title || existing.title,
+    developer: match.developer || existing.developer,
+    engine: match.engine || existing.engine,
+    coverUrl: match.coverUrl || existing.coverUrl,
+    postId: match.postId ?? existing.postId,
+    tags: match.tags.length > 0 ? match.tags : existing.tags,
+    installedVersion:
+      (!existing.installedVersion || existing.installedVersion === 'Local') && match.version
+        ? match.version
+        : existing.installedVersion,
+  };
+
+  let updated: LibraryGame | null;
+  if (match.slug && match.slug !== existing.slug && !getLibraryGame(match.slug)) {
+    // Rekey to the site slug, preserving the user's library state.
+    const preserved = {
+      favorite: existing.favorite,
+      collections: existing.collections,
+      playtimeSeconds: existing.playtimeSeconds,
+      customSaveDir: existing.customSaveDir,
+      installedAt: existing.installedAt,
+    };
+    removeLibraryGame(existing.slug);
+    updated = upsertLibraryGame({ ...existing, ...patch, slug: match.slug, ...preserved });
+  } else {
+    updated = patchLibraryGame(existing.slug, patch);
+  }
+  if (updated) {
+    const settings = getSettings();
+    await writeSidecarFromGame(folder, updated, String(settings.defaultPlatform || ''));
+    return true;
+  }
+  return false;
+}
+
 async function dirHasAnyFile(dir: string): Promise<boolean> {
   try {
     const entries = await fsp.readdir(dir, { withFileTypes: true });
@@ -122,6 +297,7 @@ async function adoptFolder(folder: string, folderName: string): Promise<LibraryG
       engine: meta.engine || 'Other',
       coverUrl: meta.coverUrl || '',
       installedVersion: meta.version || 'Local',
+      managedByLauncher: meta.source !== 'scan',
       installDir: folder,
       executablePath: resolvedExe,
       executableType,
@@ -138,15 +314,22 @@ async function adoptFolder(folder: string, folderName: string): Promise<LibraryG
   if (!(await dirHasAnyFile(folder))) return null;
   const engineHint = await detectEngineHint(folder);
   const title = humanizeFolderTitle(folderName);
-  const discovered = await discoverLaunchTarget(folder, engineHint, title);
+  // Enrich from the site catalog by title when a confident match exists;
+  // the generated sidecar then carries cover/developer/engine/tags.
+  const match = await findSiteMatch(title, folderName).catch(() => null);
+  if (match && getLibraryGame(match.slug)) return null; // already in library under its site slug
+  const finalSlug = match?.slug || slug;
+  const discovered = await discoverLaunchTarget(folder, match?.engine || engineHint, match?.title || title);
   const stat = await fsp.stat(folder).catch(() => null);
   const game = upsertLibraryGame({
-    slug,
-    title,
-    developer: 'Unknown',
-    engine: engineHint || 'Other',
-    coverUrl: '',
-    installedVersion: 'Local',
+    slug: finalSlug,
+    postId: match?.postId,
+    title: match?.title || title,
+    developer: match?.developer || 'Unknown',
+    engine: match?.engine || engineHint || 'Other',
+    coverUrl: match?.coverUrl || '',
+    installedVersion: match?.version || 'Local',
+    managedByLauncher: false,
     installDir: folder,
     executablePath: discovered.executablePath,
     executableType: discovered.executableType,
@@ -156,24 +339,11 @@ async function adoptFolder(folder: string, folderName: string): Promise<LibraryG
     playtimeSeconds: 0,
     favorite: false,
     collections: [],
-    tags: [],
+    tags: match?.tags || [],
   });
   // Persist what the scan identified so the next launch binds the
   // folder by metadata instead of re-deriving it heuristically.
-  await writeGameMetadata(folder, {
-    slug: game.slug,
-    title: game.title,
-    developer: game.developer,
-    engine: game.engine,
-    version: game.installedVersion,
-    platform: String(game.platform || platform),
-    coverUrl: game.coverUrl,
-    tags: game.tags,
-    executablePath: game.executablePath,
-    executableType: game.executableType,
-    source: 'scan',
-    installedAt: game.installedAt,
-  });
+  await writeSidecarFromGame(folder, game, String(platform));
   return game;
 }
 
@@ -187,9 +357,16 @@ async function scanRoot(root: string): Promise<number> {
   let adopted = 0;
   for (const entry of entries) {
     if (!entry.isDirectory() || entry.name.startsWith('.')) continue;
+    const folder = path.join(root, entry.name);
     const before = getLibraryGame(entry.name.toLowerCase());
-    const game = await adoptFolder(path.join(root, entry.name), entry.name).catch(() => null);
+    const game = await adoptFolder(folder, entry.name).catch(() => null);
     if (game && !before) adopted++;
+    if (!game) {
+      // Already-adopted scan entries from before enrichment existed:
+      // upgrade them in place (cover/engine/developer/version).
+      const enriched = await enrichExistingEntry(folder, entry.name).catch(() => false);
+      if (enriched) adopted++;
+    }
   }
   return adopted;
 }
