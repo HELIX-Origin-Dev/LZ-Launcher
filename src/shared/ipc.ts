@@ -30,6 +30,7 @@ import type {
   CatalogResult,
   DeveloperItem,
   DownloadTask,
+  ExtraLink,
   GameCommentItem,
   GameDetail,
   GameStatsSummary,
@@ -44,6 +45,7 @@ import type {
   MirrorPlatform,
   ProfileListItem,
   QuickSearchItem,
+  RpgMakerRtpStatus,
   RunningGameState,
   SaveBackupSnapshot,
   TagItem,
@@ -99,6 +101,7 @@ export const IpcChannel = {
   downloads: {
     list: 'downloads:list',
     smartInstall: 'downloads:smartInstall',
+    installExtra: 'downloads:installExtra',
     installMirror: 'downloads:installMirror',
     installSplitGroup: 'downloads:installSplitGroup',
     pause: 'downloads:pause',
@@ -130,6 +133,7 @@ export const IpcChannel = {
     backupSaves: 'library:backupSaves',
     restoreSaveBackup: 'library:restoreSaveBackup',
     deleteSaveBackup: 'library:deleteSaveBackup',
+    checkRpgMakerRtp: 'library:checkRpgMakerRtp',
   },
 
   system: {
@@ -254,6 +258,10 @@ export interface DesktopBridge {
   downloads: {
     list: () => Promise<DownloadTask[]>;
     smartInstall: (game: GameDetail, platform?: MirrorPlatform, variant?: string) => Promise<DownloadTask>;
+    installExtra: (
+      slug: string,
+      extra: ExtraLink
+    ) => Promise<{ ok: boolean; installedPath?: string; message: string }>;
     installMirror: (game: GameDetail, mirror: MirrorLink) => Promise<DownloadTask>;
     installSplitGroup: (game: GameDetail, mirrors: MirrorLink[]) => Promise<DownloadTask>;
     pause: (taskId: string) => Promise<void>;
@@ -295,6 +303,7 @@ export interface DesktopBridge {
     ) => Promise<{ ok: boolean; snapshot?: SaveBackupSnapshot; error?: string }>;
     restoreSaveBackup: (slug: string, backupId: string) => Promise<{ ok: boolean; error?: string }>;
     deleteSaveBackup: (slug: string, backupId: string) => Promise<void>;
+    checkRpgMakerRtp: (slug: string) => Promise<RpgMakerRtpStatus>;
     onUpdated: (cb: (games: LibraryGame[]) => void) => Unsubscribe;
     onCollections: (cb: (collections: LibraryCollection[]) => void) => Unsubscribe;
     onRunning: (cb: (running: RunningGameState[]) => void) => Unsubscribe;

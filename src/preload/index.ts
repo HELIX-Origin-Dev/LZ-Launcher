@@ -61,6 +61,7 @@ const IpcChannel = {
   downloads: {
     list: 'downloads:list',
     smartInstall: 'downloads:smartInstall',
+    installExtra: 'downloads:installExtra',
     installMirror: 'downloads:installMirror',
     installSplitGroup: 'downloads:installSplitGroup',
     pause: 'downloads:pause',
@@ -91,6 +92,7 @@ const IpcChannel = {
     backupSaves: 'library:backupSaves',
     restoreSaveBackup: 'library:restoreSaveBackup',
     deleteSaveBackup: 'library:deleteSaveBackup',
+    checkRpgMakerRtp: 'library:checkRpgMakerRtp',
   },
   system: {
     getHostOS: 'system:getHostOS',
@@ -183,6 +185,7 @@ const bridge: DesktopBridge = {
     list: () => ipcRenderer.invoke(IpcChannel.downloads.list),
     smartInstall: (game, platform, variant) =>
       ipcRenderer.invoke(IpcChannel.downloads.smartInstall, game, platform, variant),
+    installExtra: (slug, extra) => ipcRenderer.invoke(IpcChannel.downloads.installExtra, slug, extra),
     installMirror: (game, mirror) => ipcRenderer.invoke(IpcChannel.downloads.installMirror, game, mirror),
     installSplitGroup: (game, mirrors) =>
       ipcRenderer.invoke(IpcChannel.downloads.installSplitGroup, game, mirrors),
@@ -219,6 +222,7 @@ const bridge: DesktopBridge = {
       ipcRenderer.invoke(IpcChannel.library.restoreSaveBackup, slug, backupId),
     deleteSaveBackup: (slug, backupId) =>
       ipcRenderer.invoke(IpcChannel.library.deleteSaveBackup, slug, backupId),
+    checkRpgMakerRtp: (slug) => ipcRenderer.invoke(IpcChannel.library.checkRpgMakerRtp, slug),
     onUpdated: (cb) => subscribe(IpcEvent.libraryUpdated, cb),
     onCollections: (cb) => subscribe(IpcEvent.libraryCollections, cb),
     onRunning: (cb) => subscribe(IpcEvent.libraryRunning, cb),

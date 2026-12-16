@@ -18,7 +18,13 @@ import {
   Trash2,
   X,
 } from 'lucide-react';
-import type { AppSettings, LibraryCollection, LibraryGame, SaveBackupSnapshot } from '../../shared/types';
+import type {
+  AppSettings,
+  LibraryCollection,
+  LibraryGame,
+  RpgMakerRtpStatus,
+  SaveBackupSnapshot,
+} from '../../shared/types';
 import { formatBytes, formatPlaytime, formatShortDate, getPlatformLabel } from '../../shared/format';
 import { GameCover } from '../components/GameCover';
 import { Button } from '../components/ui/Button';
@@ -71,6 +77,7 @@ export function LibraryPage({
   const [backupLabel, setBackupLabel] = useState('');
   const [backupBusy, setBackupBusy] = useState(false);
   const [restoreConfirmId, setRestoreConfirmId] = useState<string | null>(null);
+  const [rtpStatus, setRtpStatus] = useState<RpgMakerRtpStatus | null>(null);
   const [uninstallSlug, setUninstallSlug] = useState<string | null>(null);
   const [addingCol, setAddingCol] = useState(false);
   const [newColName, setNewColName] = useState('');
@@ -107,15 +114,18 @@ export function LibraryPage({
 
   const loadSaveData = async (slug: string) => {
     try {
-      const [paths, bks] = await Promise.all([
+      const [paths, bks, rtp] = await Promise.all([
         window.desktop?.library.detectSavePaths(slug),
         window.desktop?.library.listSaveBackups(slug),
+        window.desktop?.library.checkRpgMakerRtp(slug),
       ]);
       setSavePaths(paths || []);
       setBackups(bks || []);
+      setRtpStatus(rtp || null);
     } catch {
       setSavePaths([]);
       setBackups([]);
+      setRtpStatus(null);
     }
   };
 
@@ -682,6 +692,12 @@ export function LibraryPage({
                 Browse
               </Button>
             </div>
+
+            {rtpStatus?.isRpgMaker && rtpStatus.note && (
+              <p className={styles.modalHint}>
+                RPG Maker check: {rtpStatus.note}
+              </p>
+            )}
 
             <h4>Save-Game Backups</h4>
             <div className={styles.pathRow}>

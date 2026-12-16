@@ -87,6 +87,7 @@ export function GameDetailPage({
   const [reportHost, setReportHost] = useState('');
   const [reportDetails, setReportDetails] = useState('');
   const [reportBusy, setReportBusy] = useState(false);
+  const [installingExtraUrl, setInstallingExtraUrl] = useState<string | null>(null);
   const [lightboxImg, setLightboxImg] = useState<string | null>(null);
   const [targetPlatform, setTargetPlatform] = useState<MirrorPlatform>(preferredPlatform);
   const [selectedVer, setSelectedVer] = useState<string | undefined>(undefined);
@@ -569,15 +570,39 @@ export function GameDetailPage({
                         {ex.category} · {ex.host}
                       </span>
                     </div>
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      title="Open external link"
-                      aria-label={`Open ${ex.label}`}
-                      onClick={() => void window.desktop?.app.openExternal(ex.url)}
-                    >
-                      <ExternalLink size={12} />
-                    </Button>
+                    <div style={{ display: 'flex', gap: 4, flexShrink: 0 }}>
+                      {installed && ex.category !== 'guide' && (
+                        <Button
+                          variant="secondary"
+                          size="sm"
+                          disabled={installingExtraUrl === ex.url}
+                          title="Auto-download & place into game folder"
+                          aria-label={`Install ${ex.label} into game folder`}
+                          onClick={async () => {
+                            setInstallingExtraUrl(ex.url);
+                            try {
+                              const res = await window.desktop?.downloads.installExtra(game.slug, ex);
+                              report(res?.message || 'Extra install failed.');
+                            } catch (err: unknown) {
+                              report(errorMessage(err));
+                            } finally {
+                              setInstallingExtraUrl(null);
+                            }
+                          }}
+                        >
+                          <Download size={12} />
+                        </Button>
+                      )}
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        title={ex.category === 'guide' ? 'Open guide in browser' : 'Open external link'}
+                        aria-label={`Open ${ex.label}`}
+                        onClick={() => void window.desktop?.app.openExternal(ex.url)}
+                      >
+                        <ExternalLink size={12} />
+                      </Button>
+                    </div>
                   </div>
                 ))}
               </div>

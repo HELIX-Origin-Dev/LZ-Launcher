@@ -4,9 +4,9 @@
  * `src/shared/ipc.ts`; handler bodies are thin adapters over the
  * Phase 2 services.
  *
- * Deferred sections have no handlers yet (save manager, mod
- * installer, Android ADB, remote profile collections) — their
- * channels do not exist in the registry either.
+ * Deferred sections have no handlers yet (Android ADB, remote
+ * profile collections) — their channels do not exist in the registry
+ * either.
  */
 import { app, BrowserWindow, dialog, ipcMain, shell } from 'electron';
 import fsp from 'node:fs/promises';
@@ -14,6 +14,7 @@ import type {
   AppInfo,
   AppSettings,
   CatalogQuery,
+  ExtraLink,
   GameDetail,
   LibraryGame,
   MirrorLink,
@@ -73,6 +74,7 @@ import {
   listSaveBackups,
   restoreSaveBackup,
 } from './saveManager';
+import { checkRpgMakerRtp, installGameExtra } from './modInstaller';
 import {
   createCollection,
   deleteCollection,
@@ -488,6 +490,13 @@ export function registerIpcHandlers(deps: IpcHandlerDeps): void {
     await waitForStoreReady();
     return deleteSaveBackup(slug, backupId);
   });
+  ipcMain.handle(IpcChannel.library.checkRpgMakerRtp, async (_e, slug: string) => {
+    await waitForStoreReady();
+    return checkRpgMakerRtp(slug);
+  });
+  ipcMain.handle(IpcChannel.downloads.installExtra, (_e, slug: string, extra: ExtraLink) =>
+    installGameExtra(slug, extra, deps.getMainWindow())
+  );
 
   // --- System, settings, privacy, vault, AdShield ---
   ipcMain.handle(IpcChannel.system.getHostOS, () => detectHostOS(process.platform));
