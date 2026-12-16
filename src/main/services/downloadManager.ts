@@ -345,6 +345,11 @@ function errorMessage(err: unknown): string {
   return err instanceof Error ? err.message : String(err);
 }
 
+/** LewdZone transfer rate limit: burning remaining mirrors only extends it. */
+function isRateLimitError(message: string): boolean {
+  return /too many download pages|rate.?limit|too many requests|wait a few minutes/i.test(message);
+}
+
 class PauseAbortError extends Error {
   constructor(options?: { cause?: unknown }) {
     super('Paused', options);
@@ -451,24 +456,36 @@ async function tryMultiSourceDownload(
   const fallbackName = sanitizeFileName(`${game.slug}-${game.version || 'latest'}.zip`);
   updateTask(taskId, { stage: 'resolving_host', stageMessage: 'Resolving multi-source mirrors...' }, true);
 
-  // Resolve + probe candidates in parallel (bounded to the best few).
+  // Resolve + probe SEQUENTIALLY with early exit: every transfer-token
+  // resolution counts against LewdZone's per-IP "download pages opened"
+  // rate limit, so parallel fan-out (previous behaviour) tripped that
+  // limit instantly and every mirror then failed to resolve. Stop as
+  // soon as two sources agree on a total size.
   const seenUrls = new Set<string>();
   const pool: SegmentSource[] = [];
   let canonicalName = fallbackName;
-  const resolutions = await Promise.allSettled(
-    poolInput.slice(0, 6).map(async (mirror) => {
-      if (signal.aborted) return null;
-      const target = await resolveMirrorHttpTarget(mirror, signal).catch(() => null);
-      if (!target || seenUrls.has(target.url)) return null;
-      seenUrls.add(target.url);
-      const probe = await probeRangeSupport(target, signal);
-      return probe ? { mirror, target, total: probe.total, fileName: probe.fileName } : null;
-    })
-  );
-  const probed = resolutions.flatMap((r) => (r.status === 'fulfilled' && r.value ? [r.value] : []));
-  if (probed.length < 2) return null;
+  const probed: { mirror: MirrorLink; target: ResolvedStreamTarget; total: number; fileName?: string }[] = [];
   const totals = new Map<number, number>();
-  for (const p of probed) totals.set(p.total, (totals.get(p.total) || 0) + 1);
+  for (const mirror of poolInput.slice(0, 8)) {
+    if (signal.aborted) return null;
+    let target: ResolvedStreamTarget | null;
+    try {
+      target = await resolveMirrorHttpTarget(mirror, signal);
+    } catch (err: unknown) {
+      if (isRateLimitError(errorMessage(err))) throw err;
+      continue;
+    }
+    if (!target || seenUrls.has(target.url)) continue;
+    seenUrls.add(target.url);
+    const probe = await probeRangeSupport(target, signal);
+    if (!probe) continue;
+    probed.push({ mirror, target, total: probe.total, fileName: probe.fileName });
+    totals.set(probe.total, (totals.get(probe.total) || 0) + 1);
+    // Two agreeing sources are enough to aggregate; every extra reveal
+    // spends against the server's per-IP download-page rate limit.
+    if ((totals.get(probe.total) || 0) >= 2) break;
+  }
+  if (probed.length < 2) return null;
   const canonicalTotal = [...totals.entries()].sort((a, b) => b[1] - a[1])[0][0];
   for (const p of probed) {
     if (p.total !== canonicalTotal) continue;
@@ -1570,6 +1587,10 @@ function runTaskPipeline(entry: ActiveTaskState): void {
             lastError = errorMessage(err);
             recordMirrorHealth(mirror, classifyMirrorError(lastError), lastError);
             appendLog(id, `${mirror.hostLabel} failed: ${lastError}`);
+            // Rate-limited by the transfer service: stop here instead of
+            // burning every remaining mirror (which only extends the
+            // cooldown). The task stays failed/retryable via its sidecar.
+            if (isRateLimitError(lastError)) break;
           }
         }
         throw new Error(lastError);

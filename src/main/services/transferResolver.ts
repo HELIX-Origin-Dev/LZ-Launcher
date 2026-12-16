@@ -43,9 +43,25 @@ async function postGoApi<T>(body: Record<string, unknown>, signal?: AbortSignal)
 }
 
 /**
+ * Revealed-URL cache per token. Every reveal counts against LewdZone's
+ * per-IP "download pages opened" rate limit, so resolving the same
+ * token twice in one run (multi-source probe, then sequential fallback,
+ * retries after a restart) must never hit the server again while the
+ * revealed URL is still fresh.
+ */
+const revealCache = new Map<string, { result: TransferResolveResult; expiresAt: number }>();
+const REVEAL_CACHE_TTL_MS = 30 * 60 * 1000;
+
+function isTransferRateLimit(message: string): boolean {
+  return /too many download pages|rate.?limit|too many requests|wait a few minutes/i.test(message);
+}
+
+/**
  * Resolves a LewdZone `/go/#t=...` token directly via `POST /go/api.php`
  * without ever loading the ad-heavy `/go/` HTML or pop-under scripts.
  * Honors the server's exact `wait` timer and respects `captcha` flags.
+ * On the server's per-IP rate limit ("wait a few minutes") it backs off
+ * and retries instead of failing the download outright.
  */
 export async function resolveTransferToken(
   token: string,
@@ -55,6 +71,38 @@ export async function resolveTransferToken(
   }
 ): Promise<TransferResolveResult> {
   const { signal, onCountdown } = options || {};
+  const cached = revealCache.get(token);
+  if (cached && cached.expiresAt > Date.now()) return cached.result;
+  if (cached) revealCache.delete(token);
+
+  const MAX_RATE_LIMIT_RETRIES = 2;
+  for (let rateAttempt = 0; ; rateAttempt++) {
+    try {
+      const result = await resolveTransferTokenOnce(token, signal, onCountdown);
+      if (!result.requiresInteractiveTransfer && result.url) {
+        revealCache.set(token, { result, expiresAt: Date.now() + REVEAL_CACHE_TTL_MS });
+      }
+      return result;
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : String(err);
+      if (!isTransferRateLimit(msg) || rateAttempt >= MAX_RATE_LIMIT_RETRIES) throw err;
+      // Server asked for a few minutes: ride out the cooldown (60s, then
+      // 150s) and retry the whole start/wait/reveal cycle once or twice
+      // instead of failing every queued download on this IP.
+      const remaining = Math.max(1, 10 - rateAttempt * 4);
+      onCountdown?.(0, remaining, '');
+      await cancellableSleep((rateAttempt === 0 ? 60 : 150) * 1000, signal);
+    }
+  }
+}
+
+async function resolveTransferTokenOnce(
+  token: string,
+  signal: AbortSignal | undefined,
+  onCountdown:
+    | ((remainingSec: number, totalSec: number, host: string) => void)
+    | undefined
+): Promise<TransferResolveResult> {
   const start = await postGoApi<TransferStartResponse>({ action: 'start', token }, signal);
   if (!start.ok) {
     throw new Error(start.error || 'LewdZone transfer API rejected this link.');
