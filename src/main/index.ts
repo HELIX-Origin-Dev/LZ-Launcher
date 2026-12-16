@@ -73,14 +73,15 @@ const appDirs = getPlatform().directories(dataRootOverride);
 // explicitly from the canonical app name.
 app.setName('LZ Launcher');
 app.setPath('userData', appDirs.dataDir);
-// Windows taskbar identity: without an explicit AppUserModelId the
-// shell groups this process under electron.exe and shows the stock
-// Electron icon in dev (packaged builds get the stamped exe icon).
-// Same reverse-DNS id as the macOS bundle id. The toast activator
-// CLSID is fixed (not random per run) so notifications attribute to
-// this app consistently.
+// No explicit AppUserModelId: NH-reader/r34v-player (proven on this
+// machine) don't set one either — with a custom AUMID but no
+// registered shortcut, Windows serves its cached icon for that ID
+// (the stock Electron icon) instead of the window icon. Leaving the
+// default identity lets BrowserWindow icon/setIcon apply, and the
+// packaged build's stamped exe icon carries release builds. The
+// toast activator CLSID is fixed (not random per run) so
+// notifications attribute to this app consistently.
 if (getPlatform().id === 'windows') {
-  app.setAppUserModelId('com.helixorigin.lz-launcher');
   app.setToastActivatorCLSID('{6E2A4B1C-9D3F-4A57-8E10-1C5B7D2F9A04}');
 }
 // Main-process logging + uncaught-exception capture to
