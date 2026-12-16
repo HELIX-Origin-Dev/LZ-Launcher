@@ -6,7 +6,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
-Ground-up rebuild of LZ Launcher on the HELIX Electron standard (Windows/macOS/Linux): custom packager (no electron-builder), org-standard Setup installer (custom shell + NSIS engine), full storefront/download/library surface, and native packaging — signed Windows installer, Linux deb/AppImage/tarball; macOS is source-build only.
+Ground-up rebuild of LZ Launcher on the HELIX Electron standard (Windows/macOS/Linux): custom packager (no electron-builder), org-standard Setup installer (custom shell + NSIS engine), full storefront/download/library surface, and native packaging — signed Windows installer, Linux deb/AppImage/tarball; macOS source-build only.
 
 ### Added
 
@@ -18,3 +18,151 @@ Ground-up rebuild of LZ Launcher on the HELIX Electron standard (Windows/macOS/L
 - **Account & privacy:** password-only LewdZone sign-in (password never stored; no session-token import), PBKDF2 privacy PIN lock, boss key, deny-all session permissions, OS-encrypted host credential vault, and AdShield (EasyList/EasyPrivacy + custom LewdZone/file-host rules).
 - **UI:** frameless shell with floating bottom dock, Dashboard/Catalog/GameDetail/Library/Downloads/Settings/Profile pages, accent presets, and SFW cover blur.
 - **Distribution:** signed Windows Setup installer (custom wizard over the embedded NSIS engine), Linux `.deb`/AppImage/tarball, docs portal at lz-launcher.helix-origin.club, and hub catalog entry.
+
+## [0.7.1] - 2026-12-12
+
+### Fixed
+- **7-Zip download (Settings → Optional Tools):** the download-page resolver matched only bare `7z…` hrefs, but 7-zip.org now links GitHub release assets (plus legacy `a/…` paths), so no archive was ever found. The resolver now matches by file basename across all hrefs and resolves relative links correctly. Extraction also now prefers the full `7z.exe` over the limited `7za.exe`, so the managed download actually provides the full format range including RAR. On Windows the managed download now fetches the official NSIS installer and unpacks it with the bundled `7za` (the portable extra archive contains only limited `7za` binaries), installing `7z.exe` together with its codec DLLs.
+
+## [0.7.0] - 2026-12-12
+
+### Added
+- **Full 7-Zip extraction support:** Settings → Optional Tools can detect a system full `7z` or download the official portable build into the app cache. Extraction now prefers the full binary (managed download, then system install) over the bundled `7za` fallback, enabling RAR archives and the full format range. The bundled `7za` remains the automatic fallback.
+- **Back Navigation Restoration:** Opening a game and pressing Back now restores the exact catalog page/sort/scroll position, and Profile/Community member lists reopen at the same list, page, sort, and selected game instead of dropping to the section root.
+- **Dashboard enhancements:** Featured Spotlight hero and New Releases rail merged in from the former Discover page, plus Library Storage and Store Cache stat cards and a live Active Downloads panel with progress.
+
+### Changed
+- **Storefront cache hardening:** the in-memory cache is now LRU-capped (300 entries, access-order eviction), disk persistence (encrypted format v3) carries separate memory/disk TTLs per resource (longer-lived detail/tags/stats/A–Z entries survive restarts; signed-URL detail data stays capped at 1h on disk), and persisted entries are kept by most-recent use. Older v2 cache files are discarded and rebuilt.
+- **Discover page consolidated into Dashboard:** the separate Discover view is removed from navigation (legacy `discover` navigation lands on the Dashboard, which now carries its hero spotlight, Popular, Recently Updated, and New Releases rails).
+
+## [0.6.1] - 2026-12-11
+
+### Changed
+- **Repository renamed `lewdzone-launcher` → `lz-launcher`** (org app-naming convention; the app itself was already named LZ Launcher). Docs now live at `lz-launcher.helix-origin.club`; GitHub redirects the old repo/URL paths. User data folders are unaffected (legacy `LewdZone Launcher`/`lewdzone-launcher` folders still migrate automatically).
+- **Custom-drawn LZ Launcher icon**: replaced the resized LewdZone site icon with a custom-generated geometric LZ monogram drawn in code by `scripts/assets/generate-icons.mjs` (org-standard frame with the cyan → indigo → crimson gradient blend, matching R34V Player), and regenerated the full branding kit from it — master/transparent mark, PNG/ICO/ICNS sets, public & mdBook favicons, installer art, social cards, and banners. The now-obsolete `scripts/assets/standardize-master-border.mjs` (which re-wrapped an external master) was removed; the generator draws the standard frame natively.
+
+## [0.6.0] - 2026-12-11
+
+### Removed
+- **Remote Library tab from Profile**: the Profile view no longer carries a separate Remote Library tab.
+- **Android app support**: the Capacitor Android companion app, its build/release job, and bundled platform bridges are dropped (untestable locally and a growing clutter/conflict surface as desktop features expand). Desktop support for Android *games* (`.apk` downloads and ADB sideloading to phones/emulators from Windows/macOS/Linux) is unaffected.
+
+## [0.5.0] - 2026-12-11
+
+### Added
+- **In-app list display**: clicking a Profile or Community list now opens the list inside the app (title/author/games/views header, Rank / Most viewed / Recently updated sorting, fixed-size paged rows with navigation arrows, and a selected-item preview sidebar with cover, screenshot thumbnails, synopsis, tags, and Download/Details actions into Game Detail), backed by a session-authenticated `store:getListGames` fetch with auth-scoped caching. The source list remains available via "Open on LewdZone".
+- **Offline lists parser check** (`npm run check::lists`): synthetic-fixture assertions for profile/community list parsing and list-page row extraction, with no network access.
+
+### Fixed
+- **Profile Lists parsing**: lists created on LewdZone now display reliably. The parser handles absolute and profile-prefixed list URLs, titles from headings/aria-labels/image alt/plain text (with `View`/`Edit` verb prefixes stripped), split cover/title/edit anchors merged per list, and count formats (`12 games`, `Games: 12`, `1.2k views`, `Automatic`). Edit-only rows yield the list view instead of the editor. Compact-markup text is joined with spaces so sibling-element counts/badges parse correctly.
+- **My Lists / Saved Lists grouping**: Profile lists mirror the site's sections with visibility badges (System/Public) and saved-row author/save counts parsed from meta lines; summary/index cards are excluded.
+- **List-page row data**: fallback game rows now carry developer, state, version, excerpt, rating/votes, views, tags, and updated stamps, and list games are enriched from canonical Game Detail for complete preview data.
+
+### Changed
+- **Profile list covers** respect the SFW Cover Blur setting, and list stats lines no longer render stray leading separators.
+
+## [0.4.2] - 2026-12-11
+
+### Fixed
+- **Catalog/store engine badges**: the engine is back in the pill overlay and no longer prepended to game titles. The parser now reads the site's `.lz-eng` title span as the engine, parses `.gc-dot` released/updated segments correctly (previously the release date landed in the engine field), and `normalizeGameSummary` strips any engine prefix from titles as a safety net.
+- **Profile Favorites cards**: uninstalled favorites now render with the same card design as installed ones. Profile collection games are enriched from their canonical Game Detail (engine, version, platforms, state, developer, rating/views, tags), so the only difference left is the Installed badge.
+
+### Changed
+- **Community Developers tab polish**: uniform 16/9 landscape cover strip (no more portrait-cropped covers or uneven card heights), hover lift/zoom with an external-link arrow, monogram fallback when a developer has no covers, SFW Cover Blur now respected on developer and member-list covers, and pluralization fixes in meta lines.
+
+## [0.4.1] - 2026-12-11
+
+### Changed
+- Standardized the master logo border to the org-wide frame (rounded rect inset 40, radius 220, 28px gradient stroke @1024) via the new `scripts/assets/standardize-master-border.mjs`, and regenerated all icons: branding PNG sizes/ICOs, Electron `build/icons` (ico/icns/png), public web icons, mdBook favicons, and Android launcher mipmaps. `generate-icons.mjs` now also syncs the branding kit so it cannot drift from the app icons.
+- Regenerated all social cards (GitHub, OpenGraph, X/Twitter) and platform banners as **brand-only assets** — no UI screenshots, version numbers, or outdated "account-free" claims — so they stay current as the interface evolves. `npm run assets::social` now emits all three social sizes, and the new `npm run assets::banners` regenerates the five banner sizes with the **LZ Launcher** wordmark.
+- Refreshed the mdBook landing page with 0.4.0 highlights (Dashboard, Community, Profile sections, Update Center) and corrected sign-in documentation to credentials or browser session token.
+
+### Removed
+- Deleted the outdated Discover UI preview screenshots (`docs/images/preview-discover-*.jpg`) and their references in `README.md`, `docs/index.md`, `docs/user/storefront-and-discovery.md`, and `docs/user/privacy-and-security.md`. Social images no longer embed preview screenshots.
+
+## [0.4.0] - 2026-12-10
+
+### Added
+- **Dashboard** command center with library/update/download/favorite stats, quick actions, Continue Playing, community shortcuts, and live storefront rails.
+- **Community** view with Developers, Member Lists, Blog & News, A–Z Index (900+ titles with instant filtering and in-app game navigation), and Leaderboard tabs (ranked members plus the points rules table), backed by new parsers and cached `store:get*` IPC handlers.
+- **Optional browser session-token sign-in** (`__Secure-authjs.session-token` import) alongside username/password, with an "Open session.json" helper, masked paste field, and live verification before the token is accepted.
+- **Update Center**: per-game Update Now through the save-preserving Smart Install path, `datetime-local` scheduling persisted in settings, and due notifications that never install automatically or touch running games.
+- **Per-user LewdZone profiles**: credentials sign-in, Favorites, Remote Library, Play History, Lists, and Notifications with Mark All Read; community comments, ratings/written reviews, broken-link reports, and game-request browsing/voting.
+- **Shared game-card logic**: `shared/gameSummary.ts` normalization and a shared `GameCover` artwork block used by catalog, Dashboard, Profile, and My Library cards.
+- **Persistent encrypted storefront cache** with TTL memory hydration, debounced atomic writes, a 200-entry cap, and auth-scoped cache keys.
+- Downloads summary cards and All/Active/Paused/Finished filters, `autoCheckUpdatesOnLaunch` setting, single-instance lock with focus/restore on second launch, and a themed Game Detail historical version selector.
+
+### Changed
+- In-app branding is **LEWDZONE / LewdZone Launcher** while the external product identity remains **LZ Launcher**.
+- Account sections (Favorites, Remote Library, History, Lists, Notifications) now live exclusively in **Profile**; **My Library** lists installed titles with collection filters only and no longer duplicates Favorites as a filter or renders uninstalled remote cards.
+- **Rate & Review** panel redesigned with an average-score card (fractional star fill, rating count), hover/keyboard-preview rating stars with labels, saved-rating pill, and a review editor with approval guidance and character counter.
+- Dashboard community links and update stats deep-link into the in-app Community tabs and Update Center instead of opening external pages.
+
+### Fixed
+- Image-only profile/favorite cards no longer display raw URL slugs as titles; parser label fallbacks and slug humanization keep titles readable, and missing artwork now renders a proper fallback tile.
+- Sparse profile cards backfill engine, version, and platform details from the installed library entry.
+- `transferResolver` posts through the authenticated LewdZone session so community-mirror downloads work for signed-in users, and repeat launches no longer open an unauthenticated duplicate window.
+- Launch-time update checks now wait for the library to hydrate instead of completing before any games are known.
+
+### Security
+- The persistent storefront cache is encrypted at rest with Electron `safeStorage` (DPAPI / Keychain / libsecret), refuses to persist when real encryption is unavailable (including Linux `basic_text`), discards legacy plaintext payloads, and uses separate `auth`/`guest` cache scopes with a generation guard against resurrecting cleared data.
+- Imported session tokens live only in the encrypted `persist:lz` cookie partition, are never logged or written to plaintext config, and are cleared on sign-out.
+
+## [0.3.0] - 2026-12-09
+
+### Added
+- Added a styled **LewdZone Official Discord** button/badge (`shared/links.ts`, `src/components/ui/DiscordButton.tsx`) in the Sidebar and Settings **Community & Disclaimer** card that dynamically resolves the Discord invite link from LewdZone's site navigation (`parseSiteDiscordUrl` with strict Discord invite validation and built-in fallback `https://discord.com/invite/yWuYPHM`), plus matching Discord badges/buttons and non-affiliation disclaimers in `README.md`, `docs/index.md`, and `docs/user/troubleshooting.md`.
+
+## [0.2.0] - 2026-12-09
+
+### Added
+- Shared `CoverOverlayBadges` component (`src/components/ui/CoverOverlayBadges.tsx`) consolidating frosted high-contrast overlay badges and top gradient scrims across `GameCard`, `LibraryPage`, `DiscoverPage`, and `GameDetailPage`.
+- Persistent background `node:worker_threads` worker (`electron/workers/fsWorker.ts` & `electron/workers/workerClient.ts`, unpacked in `asarUnpack`) offloading file SHA-256/MD5 checksum verification, recursive directory sizing/copying/deletion, post-extraction Zip-Slip verification and wrapper flattening, save backups/stashes, and launch-target discovery.
+- Windows NSIS existing-installation detection (`build/installer/installer.nsh`) presenting **Update**, **Repair / Reinstall**, and **Uninstall** options while preserving user data in AppData.
+- Dedicated per-OS release runner scripts (`scripts/release/package-win.bat`, `package-win.ps1`, `package-mac.sh`, `package-linux.sh`, and `_runner.mjs`) with an inline progress bar and timestamped file logging under `logs/`.
+
+### Changed
+- Refactored `electron/services/store.ts`, `credentialsVault.ts`, `downloadManager.ts`, `saveManager.ts`, `extractor.ts`, `gameLauncher.ts`, `modInstaller.ts`, `lewdzoneClient.ts`, `adblocker.ts`, `androidBridge.ts`, `interactiveDownload.ts`, and `electron/main.ts` so UI startup initializes immediately in memory with serialized atomic `fs.promises` background persistence, `flushStore()`/`flushDownloadQueue()`/`flushCredentialsVault()` on quit, and async PBKDF2 privacy PIN hashing (maintaining backward compatibility with legacy SHA-256 hashes).
+
+## [0.1.1] - 2026-12-09
+
+### Changed
+- Updated all desktop, web, Electron tray, Windows NSIS/Portable, macOS `.icns`, Linux, mdBook, and Android launcher icons plus installer artwork and `.github/social-preview.png` to use the custom **HELIX Origin** framed branding logo instead of the legacy transparent official emblem.
+- Standardized repository README badges to `height="22"` `shields.io` `flat-square` HTML tags and aligned `docs/css/custom.css` tokens to the canonical **HELIX Origin** palette.
+
+### Fixed
+- Improved legibility of engine, status, and installed overlay badges on `GameCard` cover images by adding a top gradient scrim and high-contrast frosted dark pill backing so tags remain sharp over bright/light cover art.
+
+## [0.1.0] - 2026-12-09
+
+### Added
+- Initial modular Electron + React 19 + TypeScript + Modular SCSS desktop storefront, multi-host download manager, and game library launcher for LewdZone.
+- Live storefront browsing (`Discover`, `Browse Catalog`, `Game Detail`) across 24,200+ titles with TTL caching, screenshot lightbox galleries, ratings, sanitized changelogs, related games, and 118+ dynamically synced catalog tags.
+- Automated `/go/#t=v1` transfer token decoder and `/go/api.php` resolver with trailing `\r` and MEGA `/aff/` URL sanitization.
+- Two-Tier Download Engine supporting Tier 1 native API/direct resolvers (`Pixeldrain` with SHA-256, `Gofile` with MD5, `MEGA`, `Anonzip` with SHA-256, `Catbox`, `FileKnot`, `Transfaze`) and Tier 2 ad-blocked Safe Download View (`Buzzheavier`, `MediaFire`, `Vikingfile`, `AkiraBox`, `DataNodes`, `Workupload`, `UploadHaven`, `UploadNow`, `Mixdrop`).
+- Concurrent download queue scheduler (`maxConcurrentDownloads` 1–4), queue priority reordering, HTTP `Range` & MEGA byte-offset pause/resume with `.part` persistence, live token-bucket bandwidth speed limiter, Smart Install failover, split-part archive group installs, and session-scoped Live Mirror Health indicators.
+- Automated `7za` archive extraction (`.zip`, `.7z`, `.rar`, multi-part split archives) with anti Zip-Slip validation and Unix permission restoration.
+- Cross-platform Game Library with engine-aware executable discovery (Windows, macOS, Linux, Android ADB sideloading, HTML/Web, CG Packs), playtime tracking, custom Collections & Shelves, local game imports, update checks, and 1-click Walkthrough & Mod installation with RPG Maker `Game.ini` RTP diagnostics.
+- Engine-aware Save-Game Backup & Restore (`Ren'Py`, `RPG Maker`, `Unity`, `Wolf RPG`, custom folders) with automatic pre-update snapshots and in-place local save preservation.
+- Privacy & UX controls: System Tray with minimize-to-tray background downloads, native completion notifications, SFW Cover Blur toggle, salted SHA-256 Launch Privacy PIN Lock, global `Ctrl+Shift+B` Boss Key, 5 live CSS-variable Theme Accent Presets (`Crimson`, `LZ Cyan`, `Violet`, `Emerald`, `Amber`), and Grid / Compact List view modes.
+- OS-encrypted local Host Credentials Vault (`safeStorage` DPAPI / Keychain / Secret Service) for optional Pixeldrain, Gofile, FileKnot, and Transfaze credentials.
+- Native Android Companion App (`capacitor.config.ts`, `android/`, `src/platform/`) reusing the shared React + Modular SCSS UI and shared HTML/transfer parsers, with responsive bottom navigation, `CapacitorHttp`, custom `LewdZoneNativePlugin` streaming downloader, modern `PackageInstaller.Session` APK installer, and mobile AdShield `SafeDownloadActivity`.
+- Branded desktop installers: Windows NSIS Setup + Portable (with custom `sidebar.bmp`/`header.bmp`, `installer.nsh`, and Defender-safe retry signing hook `win-sign.cjs`), macOS DMG + ZIP (with custom drag-to-Applications backdrop and Hardened Runtime), and Linux AppImage + DEB.
+- Modular `scripts/` (`.mjs` + `_common.mjs`) with `primary::secondary::trinary` commands, multi-OS GitHub Actions CI & signed Release workflows, and full modular mdBook User & Developer documentation published to `https://lz-launcher.helix-origin.club/`.
+
+### Security
+- Multi-layer **AdShield** combining EasyList/EasyPrivacy (`@ghostery/adblocker-electron`), custom LewdZone/file-host blocklists, hard pop-under kill, and navigation domain guards.
+- Full Electron window sandboxing (`sandbox: true`, `contextIsolation: true`, `nodeIntegration: false`, `webSecurity: true`, `webviewTag: false`), global `<webview>` block, session permission & device-permission denials, main-window navigation lock, directory-only `openFolder`, and strict XSS sanitization for scraped `changelogHtml`.
+- Platform compliance across Windows (`asInvoker` least-privilege NSIS + SHA-256 RFC3161 Authenticode signing), macOS (Hardened Runtime + minimal `entitlements.mac.plist` + HTTPS-only ATS), Linux (`0700`/`0600` POSIX vault permissions), and Android 11–16+ (Scoped Storage, `PackageInstaller.Session` with explicit non-exported `ApkInstallReceiver`, HTTPS-only `network_security_config.xml`, cloud/device backup exclusion, Edge-to-Edge hardened WebView, and R8 ProGuard keep rules).
+
+### Fixed
+- Walkthroughs & Extras extract decoded filenames / content labels with item-first category classification (`Walkthrough`, `Guide`, `Mod`, `Save`, `Extra`), lowercase host sub-labels, and filtering of non-downloadable adblock-whitelist prompts.
+- Broadened renderer CSP `img-src` to `'self' https: data: blob:` so external HTTPS CDN cover artwork renders reliably.
+- Propagated optional Credentials Vault cookies across multi-step FileKnot and Transfaze resolution requests.
+- Cleaned stale queue IDs on download removal/clear and unified all UI accent styles onto live `--lz-accent*` CSS custom properties.
+
+[Unreleased]: https://github.com/HELIX-Origin-Dev/lz-launcher/compare/v0.3.0...HEAD
+[0.3.0]: https://github.com/HELIX-Origin-Dev/lz-launcher/compare/v0.2.0...v0.3.0
+[0.2.0]: https://github.com/HELIX-Origin-Dev/lz-launcher/compare/v0.1.1...v0.2.0
+[0.1.1]: https://github.com/HELIX-Origin-Dev/lz-launcher/compare/v0.1.0...v0.1.1
+[0.1.0]: https://github.com/HELIX-Origin-Dev/lz-launcher/releases/tag/v0.1.0
