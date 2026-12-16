@@ -116,7 +116,12 @@ async function main() {
     // poll tick with no trace of why.
     electron.on('exit', (code) => {
       electron = null;
-      if (code) log.warn(SCOPE, `electron exited with code ${code}`);
+      if (code) {
+        log.warn(SCOPE, `electron exited with code ${code}`);
+        if (restartOnChange && !restartPending) {
+          log.warn(SCOPE, 'not relaunching (same binary) — see output above / Logs/main.log, then save a main-process file to relaunch');
+        }
+      }
       if (restartOnChange && restartPending) {
         restartPending = false;
         restartSettleUntil = Date.now() + 1500;

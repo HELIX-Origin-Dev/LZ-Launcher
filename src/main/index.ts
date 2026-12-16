@@ -44,6 +44,7 @@ import {
 import { attachAdBlockerToSession, initAdBlocker, onAdBlockStats } from './services/adblocker';
 import { onRunningGamesChanged } from './services/gameLauncher';
 import { hardenSessionPermissions } from './services/security';
+import log, { initAppLogger } from './services/appLogger';
 import { clampWindowGeometry } from './services/windowSizing';
 import { GAME_METADATA_ZIP, scanConfiguredFolders } from './services/libraryScan';
 import { readZipEntryMatching } from './services/sidecarZip';
@@ -85,6 +86,10 @@ function resolveAppIconPath(): string | undefined {
 // explicitly from the canonical app name.
 app.setName('LZ Launcher');
 app.setPath('userData', appDirs.dataDir);
+// Main-process logging + uncaught-exception capture to
+// <logsDir>/main.log (dev always; packaged silent unless opted in).
+// This was defined but never called — crashes left no log at all.
+initAppLogger(app.isPackaged);
 
 // lzsidecar:// streams images straight out of per-game sidecar archives
 // (lz-metadata.cbz: images/cover.*, images/screenshots/*) so cards never
@@ -300,6 +305,20 @@ function createWindow(): BrowserWindow {
     if (openExternalSafe(url)) {
       void shell.openExternal(url);
     }
+  });
+  // Crash visibility: renderer/child process deaths otherwise vanish
+  // silently (blank window, no diagnostics anywhere).
+  win.webContents.on('render-process-gone', (_event, details) => {
+    log.error(`renderer process gone: reason=${details.reason} exitCode=${details.exitCode}`);
+  });
+  win.webContents.on('unresponsive', () => {
+    log.warn('renderer unresponsive');
+  });
+  win.webContents.on('did-fail-load', (_event, errorCode, errorDescription, validatedURL) => {
+    log.error(`did-fail-load: code=${errorCode} ${errorDescription} url=${validatedURL}`);
+  });
+  app.on('child-process-gone', (_event, details) => {
+    log.error(`child process gone: type=${details.type} reason=${details.reason} exitCode=${details.exitCode}`);
   });
   win.webContents.setWindowOpenHandler(({ url }) => {
     if (openExternalSafe(url)) {
