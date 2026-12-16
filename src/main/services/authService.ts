@@ -146,6 +146,38 @@ export async function fetchWithLzSession(url: string, init?: RequestInit): Promi
   });
 }
 
+export interface BrokenLinkReportPayload {
+  versionId: number;
+  platform: string;
+  reason: string;
+  host?: string;
+  details?: string;
+}
+
+export async function submitBrokenLinkReport(
+  payload: BrokenLinkReportPayload
+): Promise<{ ok: boolean; message: string }> {
+  if (!cachedState.isAuthenticated) {
+    return { ok: false, message: 'Sign in to your LewdZone account to submit broken link reports.' };
+  }
+  const res = await fetchWithLzSession(`${LEWDZONE_BASE_URL}/api/link-reports`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      Origin: LEWDZONE_BASE_URL,
+    },
+    body: JSON.stringify(payload),
+  });
+  const json = (await res.json().catch(() => ({}))) as { error?: string; message?: string };
+  if (res.status === 409) {
+    return { ok: true, message: json.message || 'This mirror issue has already been reported recently.' };
+  }
+  if (!res.ok) {
+    return { ok: false, message: json.error || json.message || `Report failed (HTTP ${res.status}).` };
+  }
+  return { ok: true, message: json.message || 'Broken link report submitted. Thank you!' };
+}
+
 export async function refreshAuthState(): Promise<LewdZoneAuthState> {
   const prevAuth = cachedState.isAuthenticated;
   const prevId = cachedState.user?.id || '';

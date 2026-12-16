@@ -3,6 +3,7 @@ import {
   BookOpen,
   Download,
   ExternalLink,
+  Flag,
   FolderOpen,
   Globe,
   Heart,
@@ -31,6 +32,7 @@ import { MirrorPickerModal } from '../components/MirrorPickerModal';
 import { Button } from '../components/ui/Button';
 import { Badge } from '../components/ui/Badge';
 import { EmptyState } from '../components/ui/EmptyState';
+import { Modal } from '../components/ui/Modal';
 import type { Navigate, OpenGame } from '../routes';
 import styles from './GameDetailPage.module.scss';
 
@@ -80,6 +82,11 @@ export function GameDetailPage({
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [mirrorOpen, setMirrorOpen] = useState(false);
+  const [reportOpen, setReportOpen] = useState(false);
+  const [reportReason, setReportReason] = useState('Link is dead / 404');
+  const [reportHost, setReportHost] = useState('');
+  const [reportDetails, setReportDetails] = useState('');
+  const [reportBusy, setReportBusy] = useState(false);
   const [lightboxImg, setLightboxImg] = useState<string | null>(null);
   const [targetPlatform, setTargetPlatform] = useState<MirrorPlatform>(preferredPlatform);
   const [selectedVer, setSelectedVer] = useState<string | undefined>(undefined);
@@ -611,6 +618,9 @@ export function GameDetailPage({
                   Help Forum <ExternalLink size={12} />
                 </Button>
               </div>
+              <Button variant="ghost" size="sm" fullWidth onClick={() => setReportOpen(true)}>
+                <Flag size={13} /> Report Broken Link
+              </Button>
             </div>
           </section>
         </aside>
@@ -635,6 +645,102 @@ export function GameDetailPage({
         onSelectMirror={(m) => void installMirror(m)}
         onSelectSplitGroup={(ms) => void installSplitGroup(ms)}
       />
+
+      <Modal open={reportOpen} title={`Report Broken Link — ${game.title}`} onClose={() => setReportOpen(false)}>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+          <p style={{ margin: 0, fontSize: 13, opacity: 0.8 }}>
+            Submit a broken-link report to LewdZone for <strong>{game.title}</strong> ({getPlatformLabel(targetPlatform)}).
+          </p>
+          <select
+            className={styles.platformSelect}
+            value={reportReason}
+            onChange={(e) => setReportReason(e.target.value)}
+            aria-label="Report reason"
+          >
+            <option value="Link is dead / 404">Link is dead / 404</option>
+            <option value="File deleted / DMCA">File deleted / DMCA</option>
+            <option value="Wrong version or corrupted archive">Wrong version or corrupted archive</option>
+            <option value="Other issue">Other issue</option>
+          </select>
+          <input
+            type="text"
+            placeholder="Host name (optional, e.g. Pixeldrain, FileKnot)"
+            value={reportHost}
+            onChange={(e) => setReportHost(e.target.value)}
+            style={{
+              height: 34,
+              padding: '0 10px',
+              borderRadius: 6,
+              border: '1px solid rgba(255,255,255,0.12)',
+              background: '#121420',
+              color: '#fff',
+            }}
+          />
+          <textarea
+            placeholder="Additional details (optional)..."
+            rows={3}
+            value={reportDetails}
+            onChange={(e) => setReportDetails(e.target.value)}
+            style={{
+              padding: 10,
+              borderRadius: 6,
+              border: '1px solid rgba(255,255,255,0.12)',
+              background: '#121420',
+              color: '#fff',
+              resize: 'vertical',
+            }}
+          />
+          <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8 }}>
+            {game.reportBrokenUrl && (
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={() => void window.desktop?.app.openExternal(game.reportBrokenUrl!)}
+              >
+                Open Web Forum
+              </Button>
+            )}
+            <Button
+              variant="primary"
+              size="sm"
+              disabled={reportBusy}
+              onClick={async () => {
+                if (!authState.isAuthenticated) {
+                  report('Sign in with your LewdZone username and password to submit a report.');
+                  navigate({ page: 'profile' });
+                  return;
+                }
+                const activeVerId =
+                  game.versions?.find((v) =>
+                    selectedVer ? v.label.replace(/^v\.?\s*/i, '') === selectedVer : v.latest
+                  )?.id || game.postId;
+                setReportBusy(true);
+                try {
+                  const res = await window.desktop?.auth.reportBrokenLink({
+                    versionId: activeVerId,
+                    platform: targetPlatform,
+                    reason: reportReason,
+                    host: reportHost.trim() || undefined,
+                    details: reportDetails.trim() || undefined,
+                  });
+                  if (!res) return;
+                  report(res.message);
+                  if (res.ok) {
+                    setReportDetails('');
+                    setReportOpen(false);
+                  }
+                } catch (err: unknown) {
+                  report(errorMessage(err));
+                } finally {
+                  setReportBusy(false);
+                }
+              }}
+            >
+              {authState.isAuthenticated ? 'Submit Report' : 'Sign In to Report'}
+            </Button>
+          </div>
+        </div>
+      </Modal>
 
       {lightboxImg && (
         <div className={styles.lightbox} onClick={() => setLightboxImg(null)} role="presentation">

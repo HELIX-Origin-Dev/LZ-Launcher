@@ -56,6 +56,7 @@ const IpcChannel = {
     refresh: 'auth:refresh',
     loginWithCredentials: 'auth:loginWithCredentials',
     logout: 'auth:logout',
+    reportBrokenLink: 'auth:reportBrokenLink',
   },
   downloads: {
     list: 'downloads:list',
@@ -170,6 +171,7 @@ const bridge: DesktopBridge = {
     loginWithCredentials: (usernameOrEmail, password) =>
       ipcRenderer.invoke(IpcChannel.auth.loginWithCredentials, usernameOrEmail, password),
     logout: () => ipcRenderer.invoke(IpcChannel.auth.logout),
+    reportBrokenLink: (payload) => ipcRenderer.invoke(IpcChannel.auth.reportBrokenLink, payload),
     onStateChanged: (cb) => subscribe(IpcEvent.authUpdated, cb),
   },
   downloads: {

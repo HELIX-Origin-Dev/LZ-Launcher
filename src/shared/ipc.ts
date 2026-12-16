@@ -92,6 +92,7 @@ export const IpcChannel = {
     refresh: 'auth:refresh',
     loginWithCredentials: 'auth:loginWithCredentials',
     logout: 'auth:logout',
+    reportBrokenLink: 'auth:reportBrokenLink',
   },
 
   downloads: {
@@ -234,6 +235,13 @@ export interface DesktopBridge {
     refresh: () => Promise<LewdZoneAuthState>;
     loginWithCredentials: (usernameOrEmail: string, password: string) => Promise<LewdZoneAuthState>;
     logout: () => Promise<LewdZoneAuthState>;
+    reportBrokenLink: (payload: {
+      versionId: number;
+      platform: string;
+      reason: string;
+      host?: string;
+      details?: string;
+    }) => Promise<{ ok: boolean; message: string }>;
     onStateChanged: (cb: (state: LewdZoneAuthState) => void) => Unsubscribe;
   };
 

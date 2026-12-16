@@ -47,6 +47,8 @@ import {
   loginWithCredentials,
   logoutLewdZone,
   refreshAuthState,
+  submitBrokenLinkReport,
+  type BrokenLinkReportPayload,
 } from './authService';
 import {
   cancelDownloadTask,
@@ -255,6 +257,9 @@ export function registerIpcHandlers(deps: IpcHandlerDeps): void {
     loginWithCredentials(usernameOrEmail, password)
   );
   ipcMain.handle(IpcChannel.auth.logout, () => logoutLewdZone());
+  ipcMain.handle(IpcChannel.auth.reportBrokenLink, (_e, payload: BrokenLinkReportPayload) =>
+    submitBrokenLinkReport(payload)
+  );
 
   // --- Downloads ---
   ipcMain.handle(IpcChannel.downloads.list, async () => {
