@@ -48,7 +48,11 @@
 }
 
 .brandIcon {
-  color: t.$color-accent;
+  width: 22px;
+  height: 22px;
+  border-radius: t.$radius-sm;
+  object-fit: contain;
+  flex: none;
 }
 
 .titlebarRight {

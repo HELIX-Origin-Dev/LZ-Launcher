@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import {
   Download,
-  Gamepad2,
   LayoutDashboard,
   LibraryBig,
   Lock,
@@ -26,6 +25,7 @@ import { LibraryPage } from './pages/LibraryPage';
 import { DownloadsPage } from './pages/DownloadsPage';
 import { SettingsPage } from './pages/SettingsPage';
 import { ProfilePage } from './pages/ProfilePage';
+import appIcon from './assets/app-icon.png';
 
 /** Accent preset triplets applied as CSS variables on the shell. */
 const ACCENT_VARS: Record<string, Record<string, string>> = {
@@ -232,7 +232,7 @@ export default function App() {
       <header className={styles.titlebar}>
         <div className={styles.titlebarDrag} aria-hidden="true" />
         <div className={styles.brand}>
-          <Gamepad2 size={16} className={styles.brandIcon} />
+          <img src={appIcon} alt="" className={styles.brandIcon} />
           <span>LZ Launcher</span>
         </div>
         <div className={styles.titlebarRight}>

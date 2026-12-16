@@ -85,8 +85,7 @@ import {
   openAdBlockedWebGame,
   stopRunningGame,
 } from './gameLauncher';
-import { computeDirectorySize } from './extractor';
-import type { SevenZipService } from './sevenZipService';
+import { computeDirectorySize, getExtractorStatus } from './extractor';
 import {
   clearVaultCredential,
   getHostVaultSummary,
@@ -99,7 +98,6 @@ import { isSafeExternalHttpUrl } from './security';
 export interface IpcHandlerDeps {
   getMainWindow: () => BrowserWindow | null;
   triggerBossKey: () => void;
-  getSevenZipService: () => SevenZipService;
 }
 
 const VAULT_KEYS: VaultCredentialKey[] = [
@@ -142,15 +140,29 @@ export function registerIpcHandlers(deps: IpcHandlerDeps): void {
   ipcMain.handle(IpcChannel.window.minimize, (event) => {
     currentWindow(event)?.minimize();
   });
+  // Manual pre-maximize bounds: Electron's restored bounds for
+  // frameless windows are unreliable (41.5+ frame-inset bugs,
+  // electron#51876/#51562) — unmaximize() can "restore" to the
+  // maximized rect, making the toggle look dead. Save and
+  // reapply bounds ourselves; fall back to native unmaximize
+  // when the maximize didn't come through this button.
+  let savedBounds: { x: number; y: number; width: number; height: number } | null = null;
   ipcMain.handle(IpcChannel.window.maximize, (event) => {
     const win = currentWindow(event);
     if (!win) return;
-    if (win.isMaximized()) win.unmaximize();
-    else win.maximize();
+    if (win.isMaximized()) {
+      win.unmaximize();
+      if (savedBounds) win.setBounds(savedBounds);
+      savedBounds = null;
+    } else {
+      savedBounds = win.getBounds();
+      win.maximize();
+    }
   });
   ipcMain.handle(IpcChannel.window.close, (event) => {
     currentWindow(event)?.close();
   });
+
   ipcMain.handle(IpcChannel.window.isMaximized, (event) => currentWindow(event)?.isMaximized() ?? false);
   ipcMain.handle(IpcChannel.window.openWebGame, (_e, title: string, url: string) => {
     if (isSafeExternalHttpUrl(url)) openAdBlockedWebGame(title, url);
@@ -231,9 +243,8 @@ export function registerIpcHandlers(deps: IpcHandlerDeps): void {
     return getStoreCacheStats();
   });
 
-  // --- Managed 7-Zip tool ---
-  ipcMain.handle(IpcChannel.sevenzip.getStatus, () => deps.getSevenZipService().getStatus());
-  ipcMain.handle(IpcChannel.sevenzip.download, () => deps.getSevenZipService().downloadManaged());
+  // --- Archive extractor status (installed tools + bundled 7-Zip) ---
+  ipcMain.handle(IpcChannel.extractor.getStatus, () => getExtractorStatus());
 
   // --- LewdZone auth (password sign-in only) ---
   ipcMain.handle(IpcChannel.auth.getState, () => getAuthState());
