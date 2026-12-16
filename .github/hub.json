@@ -1,7 +1,7 @@
 {
   "exclude": false,
   "display_name": "LZ Launcher",
-  "category": "Desktop Launcher",
+  "category": "Apps",
   "fallback_description": "Clean, account-free cross-platform desktop storefront, two-tier multi-host download manager, and game library for LewdZone.",
   "featured": true,
   "docs_title": "LZ Launcher Docs",
@@ -10,6 +10,16 @@
   "icon_light": ".github/branding/logo/png/lz-launcher-256x256-light.png",
   "preview_image": ".github/branding/social/github-social-preview-1280x640-dark.png",
   "preview_image_light": ".github/branding/social/github-social-preview-1280x640-light.png",
-  "platforms": ["Windows", "macOS", "Linux"],
-  "topics": ["helix-origin", "electron", "react", "typescript", "game-launcher"]
+  "platforms": [
+    "Windows",
+    "macOS",
+    "Linux"
+  ],
+  "topics": [
+    "helix-origin",
+    "electron",
+    "react",
+    "typescript",
+    "game-launcher"
+  ]
 }
