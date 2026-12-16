@@ -32,12 +32,22 @@ import type {
   DownloadTask,
   ExtraLink,
   GameCommentItem,
+  GameCommentSubmission,
   GameDetail,
+  GameRequestItem,
+  GameRequestStatus,
+  GameRequestUserState,
+  GameRequestVoteResult,
+  GameReviewSubmission,
+  GameReviewSummary,
+  GameSummary,
   GameStatsSummary,
   HomeData,
   HostVaultSummary,
   LeaderboardData,
   LewdZoneAuthState,
+  LewdZoneGameUserState,
+  LewdZoneNotification,
   LibraryCollection,
   LibraryGame,
   MirrorHealthRecord,
@@ -96,6 +106,18 @@ export const IpcChannel = {
     loginWithCredentials: 'auth:loginWithCredentials',
     logout: 'auth:logout',
     reportBrokenLink: 'auth:reportBrokenLink',
+    getGameStates: 'auth:getGameStates',
+    toggleFavorite: 'auth:toggleFavorite',
+    getProfileCollection: 'auth:getProfileCollection',
+    getProfileLists: 'auth:getProfileLists',
+    submitGameComment: 'auth:submitGameComment',
+    getGameReviews: 'auth:getGameReviews',
+    submitGameReview: 'auth:submitGameReview',
+    getRequests: 'auth:getRequests',
+    getRequestUserState: 'auth:getRequestUserState',
+    voteForRequest: 'auth:voteForRequest',
+    getNotifications: 'auth:getNotifications',
+    markNotificationsRead: 'auth:markNotificationsRead',
   },
 
   downloads: {
@@ -252,6 +274,20 @@ export interface DesktopBridge {
       host?: string;
       details?: string;
     }) => Promise<{ ok: boolean; message: string }>;
+    getGameStates: (gameIds: number[]) => Promise<LewdZoneGameUserState>;
+    toggleFavorite: (gameId: number) => Promise<{ ok: boolean; isFavorited: boolean }>;
+    getProfileCollection: (kind: 'favorites' | 'library' | 'history') => Promise<GameSummary[]>;
+    getProfileLists: () => Promise<ProfileListItem[]>;
+    submitGameComment: (gameId: number, body: string) => Promise<GameCommentSubmission>;
+    getGameReviews: (gameId: number) => Promise<GameReviewSummary>;
+    submitGameReview: (gameId: number, score: number, review?: string) => Promise<GameReviewSubmission>;
+    getRequests: (status: GameRequestStatus, sort?: 'votes' | 'new') => Promise<GameRequestItem[]>;
+    getRequestUserState: (requestIds: number[]) => Promise<GameRequestUserState>;
+    voteForRequest: (requestId: number) => Promise<GameRequestVoteResult>;
+    getNotifications: (
+      limit?: number
+    ) => Promise<{ notifications: LewdZoneNotification[]; unreadCount: number }>;
+    markNotificationsRead: () => Promise<void>;
     onStateChanged: (cb: (state: LewdZoneAuthState) => void) => Unsubscribe;
   };
 

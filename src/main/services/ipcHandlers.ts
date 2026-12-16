@@ -16,6 +16,7 @@ import type {
   CatalogQuery,
   ExtraLink,
   GameDetail,
+  GameRequestStatus,
   LibraryGame,
   MirrorLink,
   MirrorPlatform,
@@ -49,6 +50,18 @@ import {
   logoutLewdZone,
   refreshAuthState,
   submitBrokenLinkReport,
+  fetchGameRequests,
+  fetchGameReviews,
+  fetchNotifications,
+  fetchProfileCollection,
+  fetchProfileLists,
+  fetchRemoteGameStates,
+  fetchRequestUserState,
+  markNotificationsRead,
+  submitGameComment,
+  submitGameReview,
+  toggleRemoteFavorite,
+  voteForGameRequest,
   type BrokenLinkReportPayload,
 } from './authService';
 import {
@@ -269,6 +282,28 @@ export function registerIpcHandlers(deps: IpcHandlerDeps): void {
   ipcMain.handle(IpcChannel.auth.reportBrokenLink, (_e, payload: BrokenLinkReportPayload) =>
     submitBrokenLinkReport(payload)
   );
+  ipcMain.handle(IpcChannel.auth.getGameStates, (_e, gameIds: number[]) => fetchRemoteGameStates(gameIds || []));
+  ipcMain.handle(IpcChannel.auth.toggleFavorite, (_e, gameId: number) => toggleRemoteFavorite(gameId));
+  ipcMain.handle(IpcChannel.auth.getProfileCollection, (_e, kind: 'favorites' | 'library' | 'history') =>
+    fetchProfileCollection(kind)
+  );
+  ipcMain.handle(IpcChannel.auth.getProfileLists, () => fetchProfileLists());
+  ipcMain.handle(IpcChannel.auth.submitGameComment, (_e, gameId: number, body: string) =>
+    submitGameComment(gameId, body)
+  );
+  ipcMain.handle(IpcChannel.auth.getGameReviews, (_e, gameId: number) => fetchGameReviews(gameId));
+  ipcMain.handle(IpcChannel.auth.submitGameReview, (_e, gameId: number, score: number, review?: string) =>
+    submitGameReview(gameId, score, review)
+  );
+  ipcMain.handle(IpcChannel.auth.getRequests, (_e, status: GameRequestStatus, sort?: 'votes' | 'new') =>
+    fetchGameRequests(status, sort)
+  );
+  ipcMain.handle(IpcChannel.auth.getRequestUserState, (_e, requestIds: number[]) =>
+    fetchRequestUserState(requestIds || [])
+  );
+  ipcMain.handle(IpcChannel.auth.voteForRequest, (_e, requestId: number) => voteForGameRequest(requestId));
+  ipcMain.handle(IpcChannel.auth.getNotifications, (_e, limit?: number) => fetchNotifications(limit));
+  ipcMain.handle(IpcChannel.auth.markNotificationsRead, () => markNotificationsRead());
 
   // --- Downloads ---
   ipcMain.handle(IpcChannel.downloads.list, async () => {
