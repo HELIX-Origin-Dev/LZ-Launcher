@@ -73,15 +73,19 @@ const appDirs = getPlatform().directories(dataRootOverride);
 // explicitly from the canonical app name.
 app.setName('LZ Launcher');
 app.setPath('userData', appDirs.dataDir);
-// No explicit AppUserModelId: NH-reader/r34v-player (proven on this
-// machine) don't set one either — with a custom AUMID but no
-// registered shortcut, Windows serves its cached icon for that ID
-// (the stock Electron icon) instead of the window icon. Leaving the
-// default identity lets BrowserWindow icon/setIcon apply, and the
-// packaged build's stamped exe icon carries release builds. The
-// toast activator CLSID is fixed (not random per run) so
+// Fresh explicit AppUserModelId (never used by any previous LZ build):
+// Windows caches taskbar icons per AUMID, and the entries for both
+// `electron.app.LZ Launcher` (default from setName) and the earlier
+// `com.helixorigin.lz-launcher` were populated with the stock Electron
+// icon during the broken-icon era — serving stale icons no matter how
+// correct the exe/window icons became (electron-builder#2062,
+// electron#28581). A never-used ID starts with an empty cache slot, so
+// Windows resolves the icon from the stamped exe / window icon and
+// caches the right one. NH/r34v set no AUMID and never poisoned theirs.
+// The toast activator CLSID is fixed (not random per run) so
 // notifications attribute to this app consistently.
 if (getPlatform().id === 'windows') {
+  app.setAppUserModelId('com.helixorigin.lzlauncher');
   app.setToastActivatorCLSID('{6E2A4B1C-9D3F-4A57-8E10-1C5B7D2F9A04}');
 }
 // Main-process logging + uncaught-exception capture to
