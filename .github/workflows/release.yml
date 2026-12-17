@@ -119,9 +119,9 @@ jobs:
       fail-fast: false
       # Windows exe installer (NSIS) + Linux deb/AppImage/tarball,
       # each built on its native runner (the packager refuses
-      # cross-packaging). No macOS leg: prepackaged macOS builds
-      # were dropped (hosted macOS runners proved unreliable) —
-      # macOS is source-build only, on the user's own machine.
+      # cross-packaging). No macOS leg here: DMGs are built by the
+      # standalone macos-build.yml after publish (decoupled — hosted
+      # macOS capacity must never block the Windows/Linux release).
       # Fallback only: normally the tag-push CI run already packaged
       # this commit and publish reuses its artifacts.
       matrix:
@@ -379,7 +379,7 @@ jobs:
             echo "| Audience | Action | Why |"
             echo "|---|---|---|"
             echo "| Existing Windows users | Install $TAG over your current version | Settings, library, and downloads are preserved unless you choose remove-all-files-and-data in the installer |"
-            echo "| macOS users | Build from source on your Mac (\`node scripts/build/all.mjs --target=mac\`) | No prepackaged DMG is published — macOS hosted runners proved unreliable |"
+            echo "| macOS users | Download the DMG attached by the standalone macOS workflow after publish, or build from source (\`node scripts/build/all.mjs --target=mac\`) | macOS builds run decoupled on hosted Mac runners (capacity-constrained pools) |"
             echo "| Linux users | Download the .deb, .AppImage, or .tar.gz | Install with your package manager, run the AppImage anywhere, or extract the tarball |"
             echo ""
             echo "## ✅ Verification"
@@ -418,12 +418,13 @@ jobs:
             cat .missing-platforms.md >> .release-notes.md
             echo "missing-platform note appended to release notes."
           fi
-          # macOS is source-build only (no prepackaged DMG) — always noted.
+          # macOS DMGs follow after publish via standalone macos-build.yml
+          # (triggered below), which rewrites this section when attached.
           {
             echo ""
-            echo "## 🍎 macOS: build from source"
+            echo "## 🍎 macOS: builds follow after publish"
             echo ""
-            echo "No prepackaged macOS build is published (macOS hosted runners proved unreliable). On a Mac, build the DMG locally from source: \`node scripts/build/all.mjs --target=mac\` (ad-hoc signed, not notarized — Gatekeeper may warn on first launch)."
+            echo "This release was published by the Windows/Linux runners first. A standalone macOS workflow (macos-build.yml), triggered by this release, builds arm64/x64 DMGs on hosted Mac runners and attaches them to this release afterwards, updating this section. Until a DMG appears here, build locally from source on a Mac: \`node scripts/build/all.mjs --target=mac\` (ad-hoc signed, not notarized — Gatekeeper may warn on first launch)."
             echo ""
           } >> .release-notes.md
 
@@ -487,4 +488,22 @@ jobs:
               --title "LZ Launcher $TAG" \
               --latest \
               --notes-file .release-notes.md
+          fi
+
+      - name: Trigger standalone macOS build
+        env:
+          GH_TOKEN: ${{ secrets.PAT_TOKEN || github.token }}
+          TAG: ${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.ref_name }}
+        run: |
+          # Decoupled macOS (hosted Mac pools are capacity-constrained and
+          # can cancel with zero steps): the release above is already
+          # published by the Windows/Linux runners. This dispatches the
+          # standalone macos-build.yml, which builds arm64/x64 DMGs and
+          # attaches them to this release afterwards, updating the notes.
+          # Non-fatal: a dispatch failure only warns (release is live);
+          # re-dispatch manually with: gh workflow run macos-build.yml -f tag=$TAG
+          if gh workflow run macos-build.yml -R "${{ github.repository }}" -f tag="$TAG"; then
+            echo "dispatched standalone macOS build for $TAG"
+          else
+            echo "::warning::could not dispatch macos-build.yml for $TAG — re-dispatch manually: gh workflow run macos-build.yml -f tag=$TAG"
           fi

@@ -1,0 +1,235 @@
+# Canonical standalone macOS build workflow (Electron apps only).
+# Copy to .github/workflows/macos-build.yml and replace LZ Launcher.
+#
+# Why standalone/decoupled: hosted macOS runner pools are capacity
+# constrained — jobs can sit in the provisioning queue and cancel with
+# zero steps executed, and the legacy Intel pool is the scarcest. Those
+# capacity events must never block the Windows/Linux release. So:
+# - release.yml publishes first (Windows/Linux runners), THEN triggers
+#   this workflow with the tag (`gh workflow run macos-build.yml -f tag=…`).
+# - This workflow builds arm64 (macos-15) + x64 (macos-15-intel) DMGs in
+#   independent matrix legs (fail-fast: false), attaches whatever built
+#   to the already-published release, recomputes SHA256SUMS.txt, and
+#   rewrites the macOS section of the release notes.
+# - Runner-failed-start rule (all runners): a leg that never started
+#   (zero/cancelled-without-running steps = capacity) is noted in the
+#   release notes as a manual build for that arch — no issue. A leg that
+#   ran steps and failed is genuine: the attach step opens a
+#   `[release] macOS build failed for <tag>` tracking issue, leaves the
+#   published release intact, and fails the run. Fix, then re-dispatch
+#   this workflow for the tag to attach late builds.
+# - Re-running is safe/idempotent: artifacts upload with --clobber,
+#   SHA256SUMS recomputed over all release assets, notes macOS sections
+#   stripped and rewritten. macOS packaging itself is host-arch only
+#   (each packager emits <Product>-macos-<host-arch>.dmg), hence two legs.
+
+name: macOS Build
+run-name: "macOS Build · ${{ github.event_name }} · ${{ github.ref_name }}"
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Published release tag to attach macOS builds to (e.g. v0.1.0)'
+        required: true
+        type: string
+
+permissions:
+  contents: write
+  actions: read
+  issues: write
+
+concurrency:
+  group: macos-build-${{ inputs.tag }}
+  cancel-in-progress: false
+
+jobs:
+  build-macos:
+    name: Build macOS (${{ matrix.label }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - label: arm64
+            os: macos-15
+          - label: x64
+            os: macos-15-intel
+    steps:
+      - name: Checkout release tag
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.tag }}
+          token: ${{ secrets.PAT_TOKEN || secrets.GITHUB_TOKEN }}
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: lts/*
+          cache: npm
+
+      - name: Cache installed dependencies
+        id: node_modules_cache
+        uses: actions/cache@v6
+        with:
+          path: node_modules
+          key: ${{ runner.os }}-node-modules-${{ hashFiles('package-lock.json') }}
+
+      - name: Cache Electron binary download
+        if: steps.node_modules_cache.outputs.cache-hit != 'true'
+        uses: actions/cache@v6
+        with:
+          path: .electron-cache
+          key: ${{ runner.os }}-electron-${{ hashFiles('package-lock.json') }}
+          restore-keys: |
+            ${{ runner.os }}-electron-
+
+      - name: Install dependencies
+        if: steps.node_modules_cache.outputs.cache-hit != 'true'
+        env:
+          electron_config_cache: ${{ github.workspace }}/.electron-cache
+        run: npm ci
+
+      - name: Install Electron binary
+        if: steps.node_modules_cache.outputs.cache-hit != 'true'
+        env:
+          electron_config_cache: ${{ github.workspace }}/.electron-cache
+        run: npx install-electron
+
+      - name: Verify TypeScript & Build
+        run: |
+          node scripts/check/typecheck.mjs
+          node scripts/build/all.mjs --no-package
+
+      - name: Build & Package (macOS DMG)
+        run: node scripts/build/all.mjs --target=mac
+
+      - name: Upload macOS Artifacts
+        uses: actions/upload-artifact@v7
+        with:
+          name: macos-${{ matrix.label }}
+          path: build/app/*.dmg
+          if-no-files-found: error
+
+  attach-macos:
+    name: Attach macOS builds to release
+    needs: build-macos
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download macOS artifacts and verify published release
+        env:
+          GH_TOKEN: ${{ secrets.PAT_TOKEN || github.token }}
+          TAG: ${{ inputs.tag }}
+        run: |
+          set -uo pipefail
+          mkdir -p mac-artifacts
+          gh run download "${{ github.run_id }}" -R "${{ github.repository }}" -D mac-artifacts -p 'macos-*' \
+            || echo "::warning::no macOS artifacts downloaded (both legs may have capacity-cancelled before running)"
+          find mac-artifacts -type f | sort || true
+          if ! gh release view "$TAG" -R "${{ github.repository }}" >/dev/null 2>&1; then
+            echo "::error::release $TAG is not published yet — this workflow must run AFTER release.yml has published it."
+            exit 1
+          fi
+          echo "release $TAG exists — proceeding to attach."
+
+      - name: Attach DMGs, recompute SHA256SUMS, rewrite macOS notes section
+        env:
+          GH_TOKEN: ${{ secrets.PAT_TOKEN || github.token }}
+          TAG: ${{ inputs.tag }}
+          DISPLAY_NAME: LZ Launcher
+        run: |
+          set -euo pipefail
+          ATTACHED=$(find mac-artifacts -name '*.dmg' -printf '%f\n' 2>/dev/null | sort | paste -sd ',' -)
+          MISSING=""
+          echo "$ATTACHED" | grep -q 'arm64\.dmg' || MISSING="${MISSING}arm64,"
+          echo "$ATTACHED" | grep -q 'x64\.dmg' || MISSING="${MISSING}x64,"
+          echo "attached=${ATTACHED:-none} missing=${MISSING:-none}"
+          if [ -n "$ATTACHED" ]; then
+            mkdir -p existing-assets
+            gh release download "$TAG" -R "${{ github.repository }}" -D existing-assets --clobber
+            rm -f existing-assets/SHA256SUMS.txt
+            find mac-artifacts -name '*.dmg' -exec cp -v {} existing-assets/ \;
+            (cd existing-assets && sha256sum ./* > ../SHA256SUMS.txt)
+            cat SHA256SUMS.txt
+            # shellcheck disable=SC2046
+            gh release upload "$TAG" $(find mac-artifacts -name '*.dmg' | sort) SHA256SUMS.txt \
+              -R "${{ github.repository }}" --clobber
+          fi
+          gh release view "$TAG" -R "${{ github.repository }}" --json body --jq .body > current-notes.md
+          ATTACHED_CSV="$ATTACHED" MISSING_CSV="$MISSING" \
+          RUN_URL="https://github.com/${{ github.repository }}/actions/runs/${{ github.run_id }}" \
+          python3 - <<'PYEOF'
+          import os, sys
+          src = open('current-notes.md', encoding='utf-8').read()
+          attached = [a for a in os.environ.get('ATTACHED_CSV','').split(',') if a]
+          missing = [a for a in os.environ.get('MISSING_CSV','').split(',') if a]
+          run_url = os.environ.get('RUN_URL','')
+          lines = src.splitlines()
+          out = []
+          i = 0
+          while i < len(lines):
+              line = lines[i]
+              if line.startswith('## 🍎 macOS'):
+                  i += 1
+                  while i < len(lines) and not lines[i].startswith('## '):
+                      i += 1
+                  continue
+              if line.startswith('| macOS users |'):
+                  if attached and not missing:
+                      action = 'Download the macOS DMG attached to this release | Ad-hoc signed, not notarized — Gatekeeper may warn on first launch'
+                  elif attached:
+                      action = 'Download the attached macOS DMG for your arch, or build the missing arch from source (`node scripts/build/all.mjs --target=mac`) | Ad-hoc signed, not notarized — Gatekeeper may warn on first launch'
+                  else:
+                      action = 'Build from source on your Mac (`node scripts/build/all.mjs --target=mac`) | No DMG attached yet — see the macOS section below'
+                  out.append(f'| macOS users | {action} |')
+                  i += 1
+                  continue
+              out.append(line)
+              i += 1
+          section = ['', '## 🍎 macOS builds', '',
+                     f'Built by the standalone macOS workflow ([run]({run_url})) after this release was published by the Windows/Linux runners:', '']
+          for f in attached:
+              section.append(f'- `{f}` — attached to this release')
+          if not attached:
+              section.append('- No macOS DMG attached in the latest macOS workflow run (hosted macOS runner capacity).')
+          for arch in missing:
+              section.append(f'- {arch} DMG not attached: build on a Mac ({arch}) from source: `node scripts/build/all.mjs --target=mac`')
+          section += ['', 'macOS builds are ad-hoc signed, not notarized — Gatekeeper may warn on first launch.', '']
+          text = '\n'.join(out).rstrip() + '\n'
+          if '\n## 🙏 Thanks' in text:
+              text = text.replace('\n## 🙏 Thanks', '\n'.join(section) + '\n## 🙏 Thanks', 1)
+          else:
+              text = text + '\n'.join(section) + '\n'
+          open('updated-notes.md', 'w', encoding='utf-8').write(text)
+          PYEOF
+          gh release edit "$TAG" -R "${{ github.repository }}" --notes-file updated-notes.md
+          echo "release notes macOS section updated."
+
+      - name: Open issue on genuine macOS leg failures (capacity skips exempt)
+        if: always()
+        env:
+          GH_TOKEN: ${{ secrets.PAT_TOKEN || github.token }}
+          TAG: ${{ inputs.tag }}
+        run: |
+          set -uo pipefail
+          # Genuine = a leg that actually ran steps and one failed.
+          # Zero-step / cancelled-without-running legs are runner-capacity
+          # skips: noted in the release notes above, never an issue.
+          JOBS_JSON=$(gh api "repos/${{ github.repository }}/actions/runs/${{ github.run_id }}/jobs?per_page=100" 2>/dev/null || echo "")
+          GENUINE=$(echo "$JOBS_JSON" | jq -r '[.jobs[] | select([.steps[]? | select(.conclusion == "failure")] | length > 0) | .name] | join(", ")' 2>/dev/null || echo "")
+          if [ -n "$GENUINE" ]; then
+            {
+              echo "macOS build failed for $TAG (run: https://github.com/${{ github.repository }}/actions/runs/${{ github.run_id }})."
+              echo ""
+              echo "A macOS leg ran steps and failed. The published release is left intact (not deleted) — by the time a rescheduled macOS runner runs, the release is already live. Any DMG that did build was attached; please fix the failure so the next release, or a re-dispatch of macos-build.yml for this tag once fixed, can succeed."
+              echo ""
+              echo "Genuine failures: $GENUINE"
+            } > .release-failure.md
+            gh issue create -R "${{ github.repository }}" --title "[release] macOS build failed for $TAG" --body-file .release-failure.md \
+              || echo "::warning::tracking issue creation failed"
+            echo "::error::genuine macOS leg failures: $GENUINE (tracking issue opened; release left intact)"
+            exit 1
+          fi
+          echo "No genuine macOS leg failures (capacity skips only, if any — noted in release notes)."
