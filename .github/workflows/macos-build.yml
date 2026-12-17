@@ -15,12 +15,13 @@
 #   (daily = latest release). This workflow NEVER creates a release —
 #   no `gh release create` path; a missing target release fails loudly.
 # - Notes SLOT-FILL model: the main release notes carry NO asset
-#   information, but pre-append slot headings at the bottom (one per
-#   packaging runner, e.g. '## 🍎 macOS builds' + a pending line). Each
-#   runner fetches the current body fresh at attach time and fills ONLY
-#   its own slot in place (legacy bodies without a slot: append at the
-#   bottom), publishing via gh release edit — runners never overwrite
-#   each other. Stale per-platform upgrade-table rows are dropped.
+#   information, but pre-append comment-marked slots at the bottom (one
+#   per packaging runner: '<!-- slot:macos -->' …pending… '<!-- /slot:macos -->').
+#   Each runner fetches the current body fresh at attach time and
+#   replaces ONLY its marked block with its filled section (markers
+#   removed; re-runs replace its own filled section). No fallbacks: a
+#   missing, duplicated, unterminated, or legacy-shaped macOS section
+#   aborts the attach BEFORE any edit — notes are never mangled.
 # - Runner-failed-start rule: a leg that never started (capacity) is
 #   noted as a manual build for that arch; a leg that ran and failed is
 #   genuine — a `[release] macOS build failed for <tag>` issue opens,
@@ -213,7 +214,7 @@ jobs:
           ATTACHED_CSV="$ATTACHED" MISSING_CSV="$MISSING" \
           RUN_URL="https://github.com/${{ github.repository }}/actions/runs/${{ github.run_id }}" \
           python3 - <<'PYEOF'
-          import os
+          import os, sys
           attached = [a for a in os.environ.get('ATTACHED_CSV','').split(',') if a]
           missing = [a for a in os.environ.get('MISSING_CSV','').split(',') if a]
           run_url = os.environ.get('RUN_URL','')
@@ -224,28 +225,40 @@ jobs:
           if not attached: section.append('- No macOS DMG attached in this run (hosted macOS runner capacity). The daily workflow retries tomorrow.')
           for arch in missing: section.append(f'- {arch} DMG not attached: build on a Mac ({arch}) from source: `node scripts/build/all.mjs --target=mac`')
           section += ['', 'macOS builds are ad-hoc signed, not notarized — Gatekeeper may warn on first launch.', '']
+          # Slot-fill ONLY: replace our marked pending block, or our own
+          # previously filled section. Anything else mac-shaped (legacy
+          # publish-time sections), or a missing/duplicated/unterminated
+          # slot, aborts BEFORE any edit — notes are never mangled.
           out = []
-          inserted = False
+          filled = False
           i = 0
+          def fail(msg):
+              print(f'::error::{msg} — aborting without editing notes')
+              sys.exit(1)
           while i < len(lines):
               line = lines[i]
-              if line.startswith('## 🍎 macOS'):
-                  if not inserted:
-                      # Fill the pre-appended slot in place; on re-runs
-                      # this replaces only our own prior slot content.
-                      out.extend(section)
-                      inserted = True
+              if line.strip() == '<!-- slot:macos -->':
+                  if filled: fail('duplicate macOS slot')
+                  out.extend(section)
+                  filled = True
+                  i += 1
+                  while i < len(lines) and lines[i].strip() != '<!-- /slot:macos -->': i += 1
+                  if i >= len(lines): fail('unterminated macOS slot (missing <!-- /slot:macos -->)')
+                  i += 1
+                  continue
+              if line == '## 🍎 macOS builds':
+                  if filled: fail('duplicate macOS slot')
+                  # Our own previously filled slot (markers were removed
+                  # when it was filled) — replace it in place.
+                  out.extend(section)
+                  filled = True
                   i += 1
                   while i < len(lines) and not lines[i].startswith('## '): i += 1
                   continue
-              if line.startswith('| macOS users |'):
-                  # asset-specific row: main notes are asset-free; drop it
-                  i += 1
-                  continue
+              if line.startswith('## 🍎 macOS'):
+                  fail(f'legacy/foreign macOS section {line!r} found — slot protocol violated')
               out.append(line); i += 1
-          if not inserted:
-              # Legacy notes without a pre-appended slot: append at bottom.
-              out.extend(section)
+          if not filled: fail('no macOS slot found (expected <!-- slot:macos --> block or filled macOS section)')
           text = '\n'.join(out).rstrip() + '\n'
           open('updated-notes.md', 'w', encoding='utf-8').write(text)
           PYEOF

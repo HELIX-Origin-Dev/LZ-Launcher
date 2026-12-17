@@ -397,9 +397,12 @@ jobs:
             echo ""
             echo "Thanks to everyone who contributed."
             echo ""
+            echo "<!-- slot:macos -->"
             echo "## 🍎 macOS builds"
             echo ""
             echo "_Pending the daily macOS packaging runner — it checks this release daily, builds missing DMGs in its scheduled slot, and fills this section._"
+            echo ""
+            echo "<!-- /slot:macos -->"
           } > .release-notes.md
           cat .release-notes.md
 
