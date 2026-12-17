@@ -320,7 +320,51 @@ async function fetchDiscussionCommentBodies(discussionId) {
   }
 }
 
-function buildAnnouncementBody({ repoName, displayName, release }) {
+// hub.json overlay (display names, docs URLs, exclusions) — applied
+// ONCE, before every mode dispatches, so no mode can fall back to raw
+// repo slugs for titles. (Previously only release mode applied it;
+// docs/rewrite modes posted slug titles like "r34v-player docs".)
+let hubOverlayPromise = null;
+function applyHubOverlay() {
+  hubOverlayPromise ??= (async () => {
+    const overlay = { excludedNow: EXCLUDED, hubPresentSlugs: null };
+    try {
+      const { fetchHubRepoConfigs, applyHubConfigs } = await import('./lib/hub-repo-config.mjs');
+      const hubConfigs = await fetchHubRepoConfigs({ org: ORG, token: TOKEN });
+      if (hubConfigs.size) {
+        applyHubConfigs(PORTAL_CONFIG, hubConfigs);
+        overlay.excludedNow = new Set(
+          (PORTAL_CONFIG.excludedRepos || []).map((r) => String(r).toLowerCase())
+        );
+        overlay.hubPresentSlugs = new Set([...hubConfigs.keys()].map((s) => String(s).toLowerCase()));
+      }
+    } catch (err) {
+      console.warn(`hub config overlay skipped (${err.message})`);
+    }
+    return overlay;
+  })();
+  return hubOverlayPromise;
+}
+
+function repoMetaFor(repoName) {
+  return (PORTAL_CONFIG.repoMeta || {})[repoName] || {};
+}
+
+/** Unified announcement format (all modes): marker comment, emoji
+ *  heading with the repo's proper display name, body, then one meta
+ *  line of `**Label:** value · …` bits. Structure is shared; each
+ *  type fills it from its own data. */
+function buildDocsBody({ marker, repoName, displayName, message, sha, commitUrl, meta }) {
+  const parts = [`<!-- ${marker} -->`, `## 📚 ${displayName} documentation updated`, '', message];
+  const bits = [];
+  if (commitUrl) bits.push(`**Commit:** ${sha ? `[\`${sha.slice(0, 7)}\`](${commitUrl})` : commitUrl}`);
+  if (meta?.docsUrl) bits.push(`**Docs:** ${meta.docsUrl}`);
+  bits.push(`**Repository:** https://github.com/${ORG}/${repoName}`);
+  parts.push('', bits.join(' · '));
+  return parts.join('\n');
+}
+
+function buildAnnouncementBody({ repoName, displayName, release, meta }) {
   const marker = `<!-- helix-release-announce:${ORG}/${repoName}@${release.tagName} -->`;
   // Proper summary only: the release body's blockquote summary when
   // present and substantial, else its opening prose paragraphs. No
@@ -341,12 +385,13 @@ function buildAnnouncementBody({ repoName, displayName, release }) {
   // actual role/group as a header pill from generated discussion data
   // (scripts/generate-guestbook.mjs).
   const parts = [marker, `## 🚀 ${release.name} is out!`, '', summary];
-  parts.push(
-    '',
-    `**Released:** ${releasedDate} · **Assets:** ${assets.length} · **Downloads:** ${totalDownloads}`,
-    '',
-    `👉 [View the release](${release.htmlUrl}) and grab the latest build.`
-  );
+  const bits = [
+    `**Released:** ${releasedDate}`,
+    `**Assets:** ${assets.length}`,
+    `**Downloads:** ${totalDownloads}`,
+  ];
+  if (meta?.docsUrl) bits.push(`**Docs:** ${meta.docsUrl}`);
+  parts.push('', bits.join(' · '), '', `👉 [View the release](${release.htmlUrl}) and grab the latest build.`);
   return parts.join('\n');
 }
 
@@ -485,7 +530,7 @@ async function announceStandalone() {
       );
     }
     const sha = String(process.env.ANNOUNCE_SHA || '').trim();
-    const meta = (PORTAL_CONFIG.repoMeta || {})[repoName] || {};
+    const meta = repoMetaFor(repoName);
     const displayName = meta.displayName || repoName;
     // Full commit message (subject + body) as the announcement
     // summary — detailed but concise (capped at 1200 chars).
@@ -504,10 +549,7 @@ async function announceStandalone() {
     marker = `helix-docs-announce:${ORG}/${repoName}@${markerId}`;
     heading = `Documentation: ${displayName} docs updated${sha ? ` (${sha.slice(0, 7)})` : ''}`;
     purposeKey = 'docs';
-    const docsParts = [`<!-- ${marker} -->`, `## 📚 ${displayName} documentation updated`, '', message];
-    if (commitUrl) docsParts.push('', `**Commit:** ${commitUrl}`);
-    if (meta.docsUrl) docsParts.push(`**Docs:** ${meta.docsUrl}`);
-    body = docsParts.join('\n');
+    body = buildDocsBody({ marker, repoName, displayName, message, sha, commitUrl, meta });
   } else {
     // news -> General purpose thread
     const newsTitle = String(process.env.ANNOUNCE_TITLE || '').trim();
@@ -524,7 +566,14 @@ async function announceStandalone() {
     marker = `helix-news-announce:${announcementId}`;
     heading = newsTitle;
     purposeKey = 'general';
-    body = [`<!-- ${marker} -->`, `## ${newsTitle}`, '', text].join('\n');
+    body = [
+      `<!-- ${marker} -->`,
+      `## 📣 ${newsTitle}`,
+      '',
+      text,
+      '',
+      `**Announced:** ${new Date().toISOString().slice(0, 10)}`,
+    ].join('\n');
   }
 
   const { repositoryId, categories } = await fetchRepositoryCategories(discussionsOwner, discussionsRepo);
@@ -564,12 +613,12 @@ async function announceStandalone() {
   const comment = await postPurposeComment(thread, body);
   console.log(`COMMENTED in "${thread.title}": ${heading} -> ${comment.url}`);
 }
-/** Rewrite pass (companion to the summary-format change): every posted
- *  release announcement comment in the Releases purpose thread is
- *  regenerated from its release (marker carries owner/repo@tag) in the
- *  current proper-summary format and edited in place. Idempotent —
- *  comments already in the current format are left untouched. Docs and
- *  news comments are authored summaries already and are not rewritten. */
+/** Rewrite pass: every posted announcement comment in the Releases
+ *  and Docs purpose threads is regenerated in the current unified
+ *  format (proper display names, shared meta line) and edited in
+ *  place — releases from their release data (marker carries
+ *  owner/repo@tag), docs from the stored message. Idempotent:
+ *  comments already in the current format are left untouched. */
 async function rewriteExistingAnnouncements() {
   const [discussionsOwner, discussionsRepo] = String(PORTAL_CONFIG.giscus.repo).split('/');
   const raConfig = PORTAL_CONFIG.releaseAnnouncements || {};
@@ -602,6 +651,31 @@ async function rewriteExistingAnnouncements() {
   const markerRe = /helix-release-announce:([^/\s]+)\/([^\s@>]+)@([^\s>]+?)\s*-->/g;
   let rewritten = 0;
   let skipped = 0;
+  const applyRewrite = async (comment, fresh, label) => {
+    if (fresh === String(comment.body || '')) {
+      console.log(`OK (already current): ${label}`);
+      skipped++;
+      return;
+    }
+    if (DRY_RUN) {
+      console.log(`WOULD REWRITE: ${label} -> ${comment.url}\n---\n${fresh}\n---`);
+      rewritten++;
+      return;
+    }
+    const mutation = `
+      mutation($commentId: ID!, $body: String!) {
+        updateDiscussionComment(input: { commentId: $commentId, body: $body }) {
+          comment { url }
+        }
+      }`;
+    const data = await ghGraphQL(mutation, { commentId: comment.id, body: fresh });
+    const updated = data?.updateDiscussionComment?.comment;
+    if (!updated) {
+      throw new Error(`updateDiscussionComment returned no comment for ${label}`);
+    }
+    console.log(`REWROTE: ${label} -> ${updated.url}`);
+    rewritten++;
+  };
   for (const comment of comments) {
     const match = [...String(comment.body || '').matchAll(markerRe)][0];
     if (!match) continue; // not a release announcement comment
@@ -622,36 +696,70 @@ async function rewriteExistingAnnouncements() {
       publishedAt: rest.published_at,
       assets: (rest.assets || []).map((a) => ({ name: a.name, download_count: a.download_count })),
     };
-    const displayName = PORTAL_CONFIG.repoMeta?.[repoName]?.displayName || repoName;
-    const fresh = buildAnnouncementBody({ repoName, displayName, release });
-    if (fresh === String(comment.body || '')) {
-      console.log(`OK (already current): ${owner}/${repoName}@${tag}`);
-      skipped++;
-      continue;
-    }
-    if (DRY_RUN) {
-      console.log(`WOULD REWRITE: ${owner}/${repoName}@${tag} -> ${comment.url}\n---\n${fresh}\n---`);
-      rewritten++;
-      continue;
-    }
-    const mutation = `
-      mutation($commentId: ID!, $body: String!) {
-        updateDiscussionComment(input: { commentId: $commentId, body: $body }) {
-          comment { url }
-        }
-      }`;
-    const data = await ghGraphQL(mutation, { commentId: comment.id, body: fresh });
-    const updated = data?.updateDiscussionComment?.comment;
-    if (!updated) {
-      throw new Error(`updateDiscussionComment returned no comment for ${owner}/${repoName}@${tag}`);
-    }
-    console.log(`REWROTE: ${owner}/${repoName}@${tag} -> ${updated.url}`);
-    rewritten++;
+    const meta = repoMetaFor(repoName);
+    const displayName = meta.displayName || repoName;
+    const fresh = buildAnnouncementBody({ repoName, displayName, release, meta });
+    await applyRewrite(comment, fresh, `${owner}/${repoName}@${tag}`);
   }
-  console.log(`Rewrite pass complete: ${rewritten} rewritten, ${skipped} skipped, ${comments.length} comments scanned.`);
+  console.log(`Releases rewrite scanned ${comments.length} comments.`);
+
+  // Docs thread: regenerate with proper display names + the unified
+  // meta line. The stored message is recovered by dropping the
+  // marker, the heading, and any trailing meta lines of the old
+  // format (**Commit:**/**Docs:** lines, old or unified).
+  const docsThread = await ensurePurposeThread({
+    owner: discussionsOwner,
+    name: discussionsRepo,
+    repositoryId,
+    category,
+    key: 'docs',
+    allDiscussions,
+  });
+  if (docsThread) {
+    const docsComments = await fetchDiscussionComments(docsThread.id);
+    const docsMarkerRe = /helix-docs-announce:([^/\s]+)\/([^\s@>]+)@([^\s>]+?)\s*-->/g;
+    for (const comment of docsComments) {
+      const bodyText = String(comment.body || '');
+      const match = [...bodyText.matchAll(docsMarkerRe)][0];
+      if (!match) continue;
+      const [, owner, repoName, id] = match;
+      const meta = repoMetaFor(repoName);
+      const displayName = meta.displayName || repoName;
+      const lines = bodyText.split(/\r?\n/);
+      const headingIdx = lines.findIndex((l) => l.startsWith('## '));
+      const rest = headingIdx >= 0 ? lines.slice(headingIdx + 1) : lines.slice(1);
+      while (rest.length && !rest[0].trim()) rest.shift();
+      while (
+        rest.length &&
+        (/^\*\*(Commit|Docs|Repository):\*\*/.test(rest[rest.length - 1].trim()) || !rest[rest.length - 1].trim())
+      ) {
+        rest.pop();
+      }
+      const message = rest.join('\n').trim() || 'Documentation updated';
+      const sha = /^[0-9a-f]{40}$/i.test(id) ? id : '';
+      const commitUrl =
+        bodyText.match(/https:\/\/github\.com\/[^/\s)]+\/[^/\s)]+\/commit\/[0-9a-f]{40}/i)?.[0] ||
+        (sha ? `https://github.com/${owner}/${repoName}/commit/${sha}` : '');
+      const fresh = buildDocsBody({
+        marker: `helix-docs-announce:${owner}/${repoName}@${id}`,
+        repoName,
+        displayName,
+        message,
+        sha,
+        commitUrl,
+        meta,
+      });
+      await applyRewrite(comment, fresh, `${owner}/${repoName}@${id}`);
+    }
+    console.log(`Docs rewrite scanned ${docsComments.length} comments.`);
+  }
+  console.log(`Rewrite pass complete: ${rewritten} rewritten, ${skipped} skipped.`);
 }
 
 async function main() {
+  // Proper repo titles everywhere: the hub.json overlay (display
+  // names/docs URLs) lands before ANY mode builds a title or body.
+  await applyHubOverlay();
   if (String(process.env.ANNOUNCE_REWRITE || '').trim() === '1') {
     await rewriteExistingAnnouncements();
     return;
@@ -695,19 +803,7 @@ async function main() {
   // no .github/hub.json does not appear in the hub, so it gets no
   // announcements either. Best-effort: if the config fetch is
   // unavailable, fall back to the _config exclusion list alone.
-  let excludedNow = EXCLUDED;
-  let hubPresentSlugs = null;
-  try {
-    const { fetchHubRepoConfigs, applyHubConfigs } = await import('./lib/hub-repo-config.mjs');
-    const hubConfigs = await fetchHubRepoConfigs({ org: ORG, token: TOKEN });
-    if (hubConfigs.size) {
-      applyHubConfigs(PORTAL_CONFIG, hubConfigs);
-      excludedNow = new Set((PORTAL_CONFIG.excludedRepos || []).map((r) => String(r).toLowerCase()));
-      hubPresentSlugs = new Set([...hubConfigs.keys()].map((s) => String(s).toLowerCase()));
-    }
-  } catch (err) {
-    console.warn(`hub config overlay skipped (${err.message})`);
-  }
+  const { excludedNow, hubPresentSlugs } = await applyHubOverlay();
   const active = (rawRepos || []).filter(
     (r) =>
       !excludedNow.has(String(r.name).toLowerCase()) &&
@@ -742,10 +838,11 @@ async function main() {
       continue;
     }
     if (!rel || rel.draft || rel.prerelease) continue; // stable releases only
-    const meta = (PORTAL_CONFIG.repoMeta || {})[repo.name] || {};
+    const meta = repoMetaFor(repo.name);
     candidates.push({
       repoName: repo.name,
       displayName: meta.displayName || repo.name,
+      meta,
       release: {
         name: rel.name || rel.tag_name,
         tagName: rel.tag_name,
