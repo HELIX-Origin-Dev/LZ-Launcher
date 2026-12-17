@@ -2,8 +2,8 @@
 # `electron`: install, global suite, typecheck, lint on Windows + Linux.
 # Packaging does NOT happen here: releases are created notes-only by
 # release.yml, and assets are built by the standalone per-platform
-# packaging runners (packaging-build.yml daily-check workflow). The lab electron-package
-# profile remains available via manual test-matrix dispatch only.
+# packaging workflow (packaging-build.yml). The test suite never
+# packages (electron-package profile retired; quality lanes only).
 # Manual dispatch on a tag validates that tag's tree (no packaging).
 name: CI
 run-name: "CI · ${{ github.event_name }} · ${{ github.ref_name }}"
