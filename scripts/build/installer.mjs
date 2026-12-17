@@ -406,7 +406,7 @@ async function main() {
   const singleStaging = WORK_DIR;
   const zipPath = path.join(singleStaging, 'embedded.zip');
   const stampPath = path.join(singleStaging, 'stamp.txt');
-  const singleExe = fromRoot('build', 'installer', 'release', 'LZ-Launcher-setup.exe');
+  const singleExe = fromRoot('build', 'installer', 'release', process.arch === 'arm64' ? 'LZ-Launcher-setup-arm64.exe' : 'LZ-Launcher-setup.exe');
   const windir = process.env.WINDIR || process.env.SystemRoot;
   const csc = [
     process.env.CSC,

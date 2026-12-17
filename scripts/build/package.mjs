@@ -317,7 +317,9 @@ function buildLinuxDeb({ outDir, productName, appVersion }) {
   }
 }
 
-const APPIMAGETOOL_CACHE = fromRoot('build', 'tools', 'appimagetool-x86_64.AppImage');
+// AppImage arch suffix (appimagetool asset naming): x86_64 or aarch64.
+const APPIMAGE_ARCH = HOST_ARCH === 'arm64' ? 'aarch64' : 'x86_64';
+const APPIMAGETOOL_CACHE = fromRoot('build', 'tools', `appimagetool-${APPIMAGE_ARCH}.AppImage`);
 
 async function resolveAppimagetool() {
   // Explicit override wins (CI can pre-seed/cache the tool).
@@ -332,13 +334,13 @@ async function resolveAppimagetool() {
     });
     if (res.ok) {
       const release = await res.json();
-      const asset = (release.assets ?? []).find((a) => /^appimagetool-.*x86_64\.AppImage$/.test(a.name ?? ''));
+      const asset = (release.assets ?? []).find((a) => new RegExp('^appimagetool-.*' + APPIMAGE_ARCH + '\\.AppImage$').test(a.name ?? ''));
       if (asset?.browser_download_url) urls.push(asset.browser_download_url);
     }
   } catch {
     // fall through to the continuous asset below
   }
-  urls.push('https://github.com/AppImage/AppImageKit/releases/download/continuous/appimagetool-x86_64.AppImage');
+  urls.push(`https://github.com/AppImage/AppImageKit/releases/download/continuous/appimagetool-${APPIMAGE_ARCH}.AppImage`);
   for (const url of urls) {
     try {
       const res = await fetch(url);
@@ -356,15 +358,11 @@ async function resolveAppimagetool() {
 }
 
 async function buildLinuxAppImage({ outDir, productName, appVersion }) {
-  const outPath = fromRoot('build', 'app', `lz-launcher-x86_64.AppImage`);
+  const outPath = fromRoot('build', 'app', `lz-launcher-${APPIMAGE_ARCH}.AppImage`);
   log.step(SCOPE, `appimage -> ${path.relative(ROOT_DIR, outPath)}`);
   if (DRY_RUN) return;
   if (process.platform !== 'linux') {
     log.warn(SCOPE, 'skipping AppImage creation (appimagetool requires a Linux host)');
-    return;
-  }
-  if (HOST_ARCH !== 'x64') {
-    log.warn(SCOPE, `skipping AppImage creation (appimagetool x86_64 only, host arch=${HOST_ARCH})`);
     return;
   }
   const tool = await resolveAppimagetool();
@@ -450,7 +448,7 @@ async function buildLinuxAppImage({ outDir, productName, appVersion }) {
     removePath(outPath);
     execFileSync(tool, [appDir, outPath], {
       stdio: 'inherit',
-      env: { ...process.env, APPIMAGE_EXTRACT_AND_RUN: '1', ARCH: 'x86_64' },
+      env: { ...process.env, APPIMAGE_EXTRACT_AND_RUN: '1', ARCH: APPIMAGE_ARCH },
     });
     fs.chmodSync(outPath, 0o755);
   } finally {
@@ -469,26 +467,56 @@ async function buildLinuxAppImage({ outDir, productName, appVersion }) {
 // versions and 404s for the Linux/macOS tarballs.
 const SEVENZIP_PIN = {
   version: '26.06',
+  // platform -> arch -> pin (all-arch packaging standard). Windows
+  // binaries come from www.7-zip.org (GitHub carries the same bytes
+  // for linux/mac tarballs; www 404s for those at 26.06).
   win: {
-    file: '7z2606-x64.exe',
-    url: 'https://www.7-zip.org/a/7z2606-x64.exe',
-    sha256: '9b697f65ecc2d9b0152f5ee96d72dde522a7827690349d9307935dacf40f42ec',
-    binary: '7z.exe',
-    extras: ['7z.dll'],
+    x64: {
+      file: '7z2606-x64.exe',
+      url: 'https://www.7-zip.org/a/7z2606-x64.exe',
+      sha256: '9b697f65ecc2d9b0152f5ee96d72dde522a7827690349d9307935dacf40f42ec',
+      binary: '7z.exe',
+      extras: ['7z.dll'],
+    },
+    arm64: {
+      file: '7z2606-arm64.exe',
+      url: 'https://github.com/ip7z/7zip/releases/download/26.06/7z2606-arm64.exe',
+      sha256: '036a00d478ef81f4b4b85fb37b0f934d558341f3f51aa7d36d2a26454740e625',
+      binary: '7z.exe',
+      extras: ['7z.dll'],
+    },
   },
   linux: {
-    file: '7z2606-linux-x64.tar.xz',
-    url: 'https://github.com/ip7z/7zip/releases/download/26.06/7z2606-linux-x64.tar.xz',
-    sha256: '2b539cf067b2ad48e1baa5093dbaa8818b73542d1222a0ffde9dc5f2922ea62e',
-    binary: '7zz',
-    extras: [],
+    x64: {
+      file: '7z2606-linux-x64.tar.xz',
+      url: 'https://github.com/ip7z/7zip/releases/download/26.06/7z2606-linux-x64.tar.xz',
+      sha256: '2b539cf067b2ad48e1baa5093dbaa8818b73542d1222a0ffde9dc5f2922ea62e',
+      binary: '7zz',
+      extras: [],
+    },
+    arm64: {
+      file: '7z2606-linux-arm64.tar.xz',
+      url: 'https://github.com/ip7z/7zip/releases/download/26.06/7z2606-linux-arm64.tar.xz',
+      sha256: 'edcc408aacce77da5223728f2eceb5e9f6dc713b8a9df934ad21e2a7f7560627',
+      binary: '7zz',
+      extras: [],
+    },
   },
   mac: {
-    file: '7z2606-mac.tar.xz',
-    url: 'https://github.com/ip7z/7zip/releases/download/26.06/7z2606-mac.tar.xz',
-    sha256: 'b6f17920b4240940461dac8ef4009891881ac44d2a5ead625ede2ec8472185dd',
-    binary: '7zz',
-    extras: [],
+    x64: {
+      file: '7z2606-mac-x64.tar.xz',
+      url: 'https://github.com/ip7z/7zip/releases/download/26.06/7z2606-mac-x64.tar.xz',
+      sha256: '3af68b124052da7fc2a246c96b0bea6a68bfee389baa788f4cead1a133445586',
+      binary: '7zz',
+      extras: [],
+    },
+    arm64: {
+      file: '7z2606-mac.tar.xz',
+      url: 'https://github.com/ip7z/7zip/releases/download/26.06/7z2606-mac.tar.xz',
+      sha256: 'b6f17920b4240940461dac8ef4009891881ac44d2a5ead625ede2ec8472185dd',
+      binary: '7zz',
+      extras: [],
+    },
   },
 };
 
@@ -510,8 +538,11 @@ function findFileRecursive(dir, name) {
 }
 
 async function stageBundledSevenZip(binDir, platform) {
-  const pin = SEVENZIP_PIN[platform];
-  if (!pin) return;
+  const pin = SEVENZIP_PIN[platform]?.[HOST_ARCH];
+  if (!pin) {
+    log.warn(SCOPE, `skipping bundled 7-Zip (no ${platform}/${HOST_ARCH} pin)`);
+    return;
+  }
   log.step(SCOPE, `bundled 7-Zip ${SEVENZIP_PIN.version} baseline -> ${path.relative(ROOT_DIR, binDir)}/`);
   const cacheDir = fromRoot('build', 'tools-cache', `7zip-${SEVENZIP_PIN.version}`);
   const archivePath = path.join(cacheDir, pin.file);
