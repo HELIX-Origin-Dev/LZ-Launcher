@@ -341,7 +341,14 @@ jobs:
           end_marker = f'<!-- /slot:{slot} -->'
           lines = open('current-notes.md', encoding='utf-8').read().splitlines()
           if attached:
-              gen = [f"**{arch}**: " + ', '.join(f'`{f}`' for f in attached)]
+              if len(attached) > 1:
+                  # Multiple packages for one arch: label by package format.
+                  gen = []
+                  for f in attached:
+                      fmt = '.tar.gz' if f.endswith('.tar.gz') else '.' + f.rsplit('.', 1)[-1]
+                      gen.append(f'**{fmt}**: `{f}`')
+              else:
+                  gen = [f"**{arch}**: `{attached[0]}`"]
           else:
               gen = [f'**{arch}**: Build from source: `{manual}`']
           def fail(msg):
@@ -358,6 +365,11 @@ jobs:
                   end = j; break
           def own_arch(line):
               if line.startswith(f'**{arch}**:'): return True
+              fm = re.match(r'^\*\*(\.[A-Za-z0-9.]+)\*\*: `([^`]+)`', line)
+              if fm:
+                  fn = fm.group(2)
+                  if exclude_re and exclude_re.search(fn): return False
+                  return bool(match_re.search(fn))
               # Previous fill format ("- `file` — attached…") migrates too.
               m = re.match(r'^- `([^`]+)`', line)
               if not m: return False
