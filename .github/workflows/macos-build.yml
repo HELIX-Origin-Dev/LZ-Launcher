@@ -53,7 +53,28 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  # Non-overlapping macOS slots: simultaneous release dispatches from
+  # several apps would compete for the same scarce hosted-Mac pool and
+  # cancel each other at the queue timeout. Each app owns a distinct
+  # OFFSET_MINUTES slot (org-wide unique; keep slots >=25m apart):
+  # LZ Launcher 0, NH Reader 25, R34V Player 50. This Ubuntu gate holds
+  # the Mac legs until the slot opens; the release run that dispatched
+  # us has already completed, so nothing blocks on the wait.
+  stagger:
+    name: Stagger macOS queue slot
+    runs-on: ubuntu-latest
+    timeout-minutes: 70
+    env:
+      OFFSET_MINUTES: "0"
+    steps:
+      - name: Hold for this app's macOS slot
+        run: |
+          echo "macOS stagger offset: ${OFFSET_MINUTES}m (slot for LZ Launcher)"
+          sleep $((OFFSET_MINUTES * 60))
+          echo "slot open — releasing macOS legs"
+
   build-macos:
+    needs: stagger
     name: Build macOS (${{ matrix.label }})
     runs-on: ${{ matrix.os }}
     timeout-minutes: 90
