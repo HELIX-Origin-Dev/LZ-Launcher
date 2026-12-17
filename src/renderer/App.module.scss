@@ -18,11 +18,11 @@
   max-width: min(560px, 90vw);
   padding: 10px 16px;
   border-radius: t.$radius-md;
-  border: 1px solid t.$color-border;
-  background: t.$color-bg-raised;
+  border: 1px solid t.$color-border-strong;
+  background: t.$gradient-panel;
   color: t.$color-text;
   font-size: t.$font-size-sm;
-  box-shadow: t.$shadow-lg;
+  box-shadow: t.$shadow-inset-bevel, t.$shadow-lg;
   pointer-events: none;
 }
 
@@ -33,8 +33,9 @@
   justify-content: space-between;
   height: t.$titlebar-height;
   padding: 0 12px 0 16px;
-  background: t.$color-bg-raised;
-  border-bottom: 1px solid t.$color-border;
+  background: t.$gradient-bar-top;
+  box-shadow: inset 0 1px 0 t.$color-bar-edge-light, inset 0 -2px 0 t.$color-bar-edge-dark;
+  border-bottom: 1px solid t.$color-border-strong;
   user-select: none;
   flex: none;
   // NOTE: no -webkit-app-region on the titlebar itself — a drag
@@ -60,6 +61,7 @@
   display: flex;
   align-items: center;
   gap: t.$space-2;
+  font-family: t.$font-display;
   font-weight: t.$font-weight-bold;
   letter-spacing: 0.02em;
 }
@@ -90,19 +92,37 @@
 .captionButton {
   width: 38px;
   height: 28px;
-  border-radius: 6px;
-  border: 1px solid t.$color-border;
-  background: t.$color-surface;
+  border-radius: t.$radius-sm;
+  border: 1px solid t.$color-bar-edge-dark;
+  background: t.$gradient-btn;
   color: t.$color-text;
   cursor: pointer;
   box-shadow: t.$shadow-inset-bevel;
 
   &:hover {
-    background: t.$color-surface-hover;
+    background: t.$gradient-btn-hover;
   }
 
   &:active {
+    background: t.$gradient-btn-pressed;
     box-shadow: t.$shadow-inset-pressed;
+  }
+
+  // Close is the Luna red candy button: accent gloss gradient at rest.
+  &:last-child {
+    background: t.$gradient-btn-primary;
+    border-color: t.$color-accent-deep;
+    color: t.$color-on-accent;
+
+    &:hover {
+      background: t.$gradient-btn-primary-hover;
+      border-color: t.$color-accent-hover;
+    }
+
+    &:active {
+      background: t.$gradient-btn-primary;
+      box-shadow: t.$shadow-inset-pressed;
+    }
   }
 }
 
@@ -120,8 +140,9 @@
   justify-content: center;
   gap: t.$space-2;
   padding: t.$space-2;
-  background: t.$color-bg-raised;
-  border-top: 1px solid t.$color-border;
+  background: t.$gradient-bar-bottom;
+  box-shadow: inset 0 2px 0 t.$color-bar-edge-dark, inset 0 1px 0 t.$color-bar-edge-light;
+  border-top: 1px solid t.$color-border-strong;
   flex: none;
 }
 
@@ -134,17 +155,31 @@
   height: 2.25rem;
   border-radius: t.$radius-md;
   color: t.$color-text-muted;
-  transition: background t.$duration-fast, color t.$duration-fast;
+  transition: background t.$duration-fast, color t.$duration-fast, box-shadow t.$duration-fast;
 
   &:hover {
-    background: t.$color-surface-hover;
+    background: t.$gradient-btn-hover;
+    box-shadow: t.$shadow-inset-bevel;
     color: t.$color-text;
+  }
+
+  // Dock glyphs: soft-filled Lucide (XP taskbar glyphs were chunky
+  // filled shapes, not thin strokes) — partial fill keeps the line
+  // readable while giving the key its molded-plastic weight.
+  svg {
+    fill: currentColor;
+    fill-opacity: 0.18;
   }
 }
 
 .dockActive {
-  background: t.$color-accent-soft;
+  background: t.$gradient-btn-pressed;
+  box-shadow: t.$shadow-inset-pressed;
   color: t.$color-accent-text;
+
+  svg {
+    fill-opacity: 0.38;
+  }
 }
 
 .dockBadge {
@@ -154,7 +189,8 @@
   min-width: 1.1rem;
   padding: 0 0.3rem;
   border-radius: t.$radius-full;
-  background: t.$color-accent;
+  background: t.$gradient-gloss, t.$color-accent;
+  box-shadow: t.$shadow-inset-bevel;
   color: t.$color-on-accent;
   font-size: 0.65rem;
   font-weight: t.$font-weight-bold;
@@ -205,7 +241,8 @@
   input {
     background: t.$color-surface;
     border: 1px solid t.$color-border-strong;
-    border-radius: t.$radius-md;
+    border-radius: t.$radius-sm;
+    box-shadow: t.$shadow-inset-pressed;
     color: t.$color-text;
     padding: t.$space-2 t.$space-3;
     width: 180px;

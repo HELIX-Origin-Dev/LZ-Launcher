@@ -42,9 +42,10 @@
   flex-direction: column;
   gap: 2px;
   padding: t.$space-3 t.$space-4;
-  background: t.$color-surface;
-  border: 1px solid t.$color-border;
+  background: t.$gradient-panel;
+  border: 1px solid t.$color-border-strong;
   border-radius: t.$radius-lg;
+  box-shadow: t.$shadow-inset-bevel;
 
   strong {
     font-size: t.$font-size-xl;
@@ -67,20 +68,28 @@
 .filterBtn {
   padding: t.$space-1 t.$space-3;
   border-radius: t.$radius-full;
-  border: 1px solid t.$color-border-strong;
-  background: t.$color-surface;
+  border: 1px solid t.$color-bar-edge-dark;
+  background: t.$gradient-btn;
+  box-shadow: t.$shadow-inset-bevel;
   color: t.$color-text-muted;
   font-size: t.$font-size-sm;
   font-weight: t.$font-weight-medium;
 
   &:hover {
+    background: t.$gradient-btn-hover;
     color: t.$color-text;
+  }
+
+  &:active {
+    background: t.$gradient-btn-pressed;
+    box-shadow: t.$shadow-inset-pressed;
   }
 }
 
 .filterActive {
-  background: t.$color-accent;
-  border-color: transparent;
+  background: t.$gradient-btn-primary;
+  border-color: t.$color-accent-deep;
+  box-shadow: t.$shadow-inset-bevel;
   color: t.$color-on-accent;
 }
 
@@ -91,9 +100,10 @@
 }
 
 .card {
-  background: t.$color-surface;
-  border: 1px solid t.$color-border;
+  background: t.$gradient-panel;
+  border: 1px solid t.$color-border-strong;
   border-radius: t.$radius-lg;
+  box-shadow: t.$shadow-inset-bevel;
   padding: t.$space-4;
   display: flex;
   flex-direction: column;
@@ -156,23 +166,24 @@
 
 .progressTrack {
   height: 8px;
-  border-radius: t.$radius-full;
+  border-radius: t.$radius-sm;
   background: t.$color-surface-active;
+  box-shadow: t.$shadow-inset-pressed;
   overflow: hidden;
 }
 
 .progressFill {
   height: 100%;
-  background: t.$color-accent;
+  background: t.$gradient-gloss, t.$color-accent;
   transition: width t.$duration-base;
 }
 
 .progressDone {
-  background: t.$color-success;
+  background: t.$gradient-gloss, t.$color-success;
 }
 
 .progressError {
-  background: t.$color-danger;
+  background: t.$gradient-gloss, t.$color-danger;
 }
 
 .statsRow {

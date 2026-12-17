@@ -67,8 +67,9 @@
   min-height: 300px;
   display: flex;
   align-items: flex-end;
-  border: 1px solid t.$color-border;
+  border: 1px solid t.$color-border-strong;
   background: t.$color-surface;
+  box-shadow: t.$shadow-inset-bevel;
 }
 
 .heroBg {
@@ -156,15 +157,15 @@
   align-items: center;
   gap: t.$space-3;
   padding: t.$space-4;
-  background: t.$color-surface;
-  border: 1px solid t.$color-border;
+  background: t.$gradient-panel;
+  border: 1px solid t.$color-border-strong;
   border-radius: t.$radius-lg;
+  box-shadow: t.$shadow-inset-bevel;
   text-align: left;
-  transition: background t.$duration-fast, border-color t.$duration-fast;
+  transition: border-color t.$duration-fast;
 
   &:hover {
-    background: t.$color-surface-hover;
-    border-color: t.$color-border-strong;
+    border-color: t.$color-accent;
   }
 }
 
@@ -175,7 +176,8 @@
   width: 40px;
   height: 40px;
   border-radius: t.$radius-md;
-  background: t.$color-surface-active;
+  background: t.$gradient-gloss, t.$color-surface-active;
+  box-shadow: t.$shadow-inset-bevel;
   color: t.$color-text-muted;
   flex: none;
 }
@@ -221,9 +223,10 @@
 }
 
 .panel {
-  background: t.$color-surface;
-  border: 1px solid t.$color-border;
+  background: t.$gradient-panel;
+  border: 1px solid t.$color-border-strong;
   border-radius: t.$radius-lg;
+  box-shadow: t.$shadow-inset-bevel;
   padding: t.$space-4;
 }
 
@@ -264,7 +267,7 @@
   border-radius: t.$radius-md;
 
   &:hover {
-    background: t.$color-surface-hover;
+    background: t.$gradient-gloss, t.$color-surface-hover;
   }
 }
 
@@ -283,7 +286,7 @@
   width: 96px;
   height: 54px;
   border-radius: t.$radius-sm;
-  background: t.$color-surface-active;
+  background: t.$gradient-gloss, t.$color-surface-active;
   color: t.$color-text-disabled;
   flex: none;
 }
@@ -312,8 +315,9 @@
 .progressTrack {
   display: block;
   height: 6px;
-  border-radius: t.$radius-full;
+  border-radius: t.$radius-sm;
   background: t.$color-surface-active;
+  box-shadow: t.$shadow-inset-pressed;
   overflow: hidden;
   margin-top: t.$space-1;
   min-width: 160px;
@@ -322,7 +326,7 @@
 .progressBar {
   display: block;
   height: 100%;
-  background: t.$color-accent;
+  background: t.$gradient-gloss, t.$color-accent;
   transition: width t.$duration-base;
 }
 
@@ -351,8 +355,9 @@
 .skeletonCard {
   aspect-ratio: 4 / 5;
   border-radius: t.$radius-lg;
-  background: t.$color-surface;
-  border: 1px solid t.$color-border;
+  background: t.$gradient-panel;
+  border: 1px solid t.$color-border-strong;
+  box-shadow: t.$shadow-inset-bevel;
   animation: pulse 1.4s ease-in-out infinite;
 }
 

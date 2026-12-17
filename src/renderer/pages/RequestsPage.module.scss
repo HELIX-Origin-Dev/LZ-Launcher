@@ -72,6 +72,7 @@
   border: 1px solid $border-default;
   border-radius: $radius-sm;
   background: $bg-input;
+  box-shadow: $shadow-inset-pressed;
   color: $text-primary;
   font-size: 13px;
 
@@ -86,9 +87,10 @@
   padding: 0;
   overflow: hidden;
   list-style: none;
-  border: 1px solid $border-subtle;
+  border: 1px solid $color-border-strong;
   border-radius: $radius-lg;
-  background: $bg-surface;
+  background: $gradient-panel;
+  box-shadow: $shadow-inset-bevel, $shadow-sm;
 }
 
 .requestRow {
@@ -111,9 +113,10 @@
   justify-content: center;
   gap: 2px;
   min-height: 54px;
-  border: 1px solid $border-default;
+  border: 1px solid $color-bar-edge-dark;
   border-radius: $radius-sm;
-  background: transparent;
+  background: $gradient-btn;
+  box-shadow: $shadow-inset-bevel;
   color: $text-secondary;
   font-size: 12px;
   font-variant-numeric: tabular-nums;
@@ -121,8 +124,14 @@
   cursor: pointer;
 
   &:hover:not(:disabled) {
+    background: $gradient-btn-hover;
     border-color: $border-strong;
     color: $text-primary;
+  }
+
+  &:active:not(:disabled) {
+    background: $gradient-btn-pressed;
+    box-shadow: $shadow-inset-pressed;
   }
 
   &:disabled {
@@ -133,7 +142,7 @@
 
 .voted {
   border-color: $accent-border;
-  background: $accent-muted;
+  background: $gradient-gloss, $accent-muted;
   color: $accent-text;
 }
 

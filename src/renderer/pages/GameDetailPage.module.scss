@@ -16,8 +16,9 @@
   position: relative;
   border-radius: t.$radius-xl;
   overflow: hidden;
-  border: 1px solid t.$color-border;
+  border: 1px solid t.$color-border-strong;
   background: t.$color-surface;
+  box-shadow: t.$shadow-inset-bevel;
   min-height: 260px;
   display: flex;
   align-items: flex-end;
@@ -143,9 +144,10 @@
 }
 
 .panel {
-  background: t.$color-surface;
-  border: 1px solid t.$color-border;
+  background: t.$gradient-panel;
+  border: 1px solid t.$color-border-strong;
   border-radius: t.$radius-lg;
+  box-shadow: t.$shadow-inset-bevel;
   padding: t.$space-4;
 
   h2 {
@@ -325,7 +327,8 @@
   padding: 2px t.$space-3;
   border-radius: t.$radius-full;
   border: 1px solid t.$color-border-strong;
-  background: t.$color-surface-active;
+  background: t.$gradient-gloss, t.$color-surface-active;
+  box-shadow: t.$shadow-inset-bevel;
   color: t.$color-text-muted;
   font-size: t.$font-size-sm;
 

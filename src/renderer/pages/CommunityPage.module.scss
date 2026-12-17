@@ -37,22 +37,30 @@
   gap: 7px;
   padding: 8px 14px;
   border-radius: 999px;
-  border: 1px solid $border-subtle;
-  background: $bg-card;
+  border: 1px solid $color-bar-edge-dark;
+  background: $gradient-btn;
+  box-shadow: $shadow-inset-bevel;
   color: $text-secondary;
   font-size: 12.5px;
   font-weight: 600;
   cursor: pointer;
 
   &:hover {
+    background: $gradient-btn-hover;
     color: $text-primary;
+  }
+
+  &:active {
+    background: $gradient-btn-pressed;
+    box-shadow: $shadow-inset-pressed;
   }
 }
 
 .tabActive {
   border-color: $accent-border;
   color: $accent-text;
-  background: $accent-subtle;
+  background: $gradient-gloss, $accent-subtle;
+  box-shadow: $shadow-inset-bevel;
 }
 
 .devGrid {
@@ -67,8 +75,9 @@
   gap: 8px;
   padding: 10px;
   border-radius: $radius-md;
-  border: 1px solid $border-subtle;
-  background: $bg-card;
+  border: 1px solid $color-border-strong;
+  background: $gradient-panel;
+  box-shadow: $shadow-inset-bevel, $shadow-sm;
   cursor: pointer;
   text-align: left;
   transition: border-color $transition-fast, transform $transition-fast, box-shadow $transition-fast;
@@ -76,7 +85,7 @@
   &:hover {
     border-color: $accent-border;
     transform: translateY(-2px);
-    box-shadow: $shadow-md;
+    box-shadow: $shadow-inset-bevel, $shadow-md;
   }
 }
 
@@ -167,8 +176,9 @@
   gap: 12px;
   padding: 12px;
   border-radius: $radius-md;
-  border: 1px solid $border-subtle;
-  background: $bg-card;
+  border: 1px solid $color-border-strong;
+  background: $gradient-panel;
+  box-shadow: $shadow-inset-bevel, $shadow-sm;
   cursor: pointer;
   text-align: left;
 
@@ -231,8 +241,9 @@
   gap: 14px;
   padding: 14px 16px;
   border-radius: $radius-md;
-  border: 1px solid $border-subtle;
-  background: $bg-card;
+  border: 1px solid $color-border-strong;
+  background: $gradient-panel;
+  box-shadow: $shadow-inset-bevel, $shadow-sm;
   cursor: pointer;
   text-align: left;
 
@@ -360,6 +371,7 @@
   border-radius: $radius-sm;
   border: 1px solid $border-subtle;
   background: $bg-input;
+  box-shadow: $shadow-inset-pressed;
   color: $text-muted;
 
   input {
@@ -418,8 +430,9 @@
   gap: 10px;
   padding: 16px;
   border-radius: $radius-lg;
-  border: 1px solid $border-subtle;
-  background: $bg-surface;
+  border: 1px solid $color-border-strong;
+  background: $gradient-panel;
+  box-shadow: $shadow-inset-bevel, $shadow-sm;
 
   h2 {
     margin: 0 0 4px;
@@ -433,8 +446,9 @@
   gap: 10px;
   padding: 8px 10px;
   border-radius: $radius-sm;
-  border: 1px solid $border-subtle;
-  background: $bg-card;
+  border: 1px solid $color-border-strong;
+  background: $gradient-gloss, $bg-card;
+  box-shadow: $shadow-inset-bevel;
   cursor: pointer;
   text-align: left;
 

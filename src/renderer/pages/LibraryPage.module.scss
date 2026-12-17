@@ -73,7 +73,8 @@
   padding: t.$space-1 t.$space-3;
   border-radius: t.$radius-full;
   border: 1px solid t.$color-border-strong;
-  background: t.$color-surface;
+  background: t.$gradient-gloss, t.$color-surface;
+  box-shadow: t.$shadow-inset-bevel;
   color: t.$color-text-muted;
   font-size: t.$font-size-sm;
   font-weight: t.$font-weight-medium;
@@ -113,7 +114,8 @@
   input {
     background: t.$color-surface;
     border: 1px solid t.$color-border-strong;
-    border-radius: t.$radius-md;
+    border-radius: t.$radius-sm;
+    box-shadow: t.$shadow-inset-pressed;
     color: t.$color-text;
     padding: t.$space-1 t.$space-3;
     width: 180px;
@@ -129,7 +131,8 @@
   max-width: 380px;
   background: t.$color-surface;
   border: 1px solid t.$color-border-strong;
-  border-radius: t.$radius-md;
+  border-radius: t.$radius-sm;
+  box-shadow: t.$shadow-inset-pressed;
   color: t.$color-text;
   padding: t.$space-2 t.$space-3;
 }
@@ -166,15 +169,15 @@
 .card {
   display: flex;
   flex-direction: column;
-  background: t.$color-surface;
-  border: 1px solid t.$color-border;
+  background: t.$gradient-panel;
+  border: 1px solid t.$color-border-strong;
   border-radius: t.$radius-lg;
+  box-shadow: t.$shadow-inset-bevel;
   overflow: hidden;
-  transition: border-color t.$duration-fast, background t.$duration-fast;
+  transition: border-color t.$duration-fast;
 
   &:hover {
-    border-color: t.$color-border-strong;
-    background: t.$color-surface-hover;
+    border-color: t.$color-accent;
   }
 }
 
@@ -265,7 +268,8 @@
   input {
     background: t.$color-surface;
     border: 1px solid t.$color-border-strong;
-    border-radius: t.$radius-md;
+    border-radius: t.$radius-sm;
+    box-shadow: t.$shadow-inset-pressed;
     color: t.$color-text;
     padding: t.$space-2 t.$space-3;
     font-size: t.$font-size-md;
@@ -301,7 +305,8 @@
   input:not([type]) {
     background: t.$color-surface;
     border: 1px solid t.$color-border-strong;
-    border-radius: t.$radius-md;
+    border-radius: t.$radius-sm;
+    box-shadow: t.$shadow-inset-pressed;
     color: t.$color-text;
     padding: t.$space-2 t.$space-3;
   }

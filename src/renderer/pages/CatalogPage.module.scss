@@ -48,8 +48,9 @@
 .skeleton {
   aspect-ratio: 4 / 5;
   border-radius: t.$radius-lg;
-  background: t.$color-surface;
-  border: 1px solid t.$color-border;
+  background: t.$gradient-panel;
+  border: 1px solid t.$color-border-strong;
+  box-shadow: t.$shadow-inset-bevel;
   animation: pulse 1.4s ease-in-out infinite;
 }
 

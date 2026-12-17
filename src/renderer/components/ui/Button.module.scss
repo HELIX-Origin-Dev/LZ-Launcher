@@ -5,7 +5,8 @@
   align-items: center;
   justify-content: center;
   gap: t.$space-2;
-  border-radius: t.$radius-md;
+  // Luna command buttons are near-square (3px curve); softened to 4px.
+  border-radius: t.$radius-sm;
   border: 1px solid transparent;
   font-weight: t.$font-weight-semibold;
   transition: background t.$duration-fast, border-color t.$duration-fast, transform t.$duration-fast;
@@ -36,40 +37,42 @@
   padding: t.$space-3 t.$space-5;
 }
 
-// Modern-XP button treatment (org visual standard — the installer
-// wizard's .btn is the reference): vertical gradient, deep border,
-// inset bevel + soft shadow, pressed state sinks 1px.
+// Modern-XP button treatment (softened Luna): gloss band over a
+// three-stop body gradient, solid deep border, strong inset top
+// highlight; hover lightens the body, pressed darkens + sinks the
+// shadow (Luna pressed does not translate).
 .primary {
-  background: linear-gradient(180deg, t.$color-accent-hover, t.$color-accent);
+  background: t.$gradient-btn-primary;
   border-color: t.$color-accent-deep;
-  box-shadow: t.$shadow-inset-bevel, t.$shadow-sm;
+  box-shadow: t.$shadow-inset-bevel;
   color: t.$color-on-accent;
   text-shadow: 0 1px 2px rgba(0, 0, 0, 0.25);
 
   &:hover:not(:disabled) {
-    background: linear-gradient(180deg, t.$color-accent-hover, t.$color-accent-hover);
+    background: t.$gradient-btn-primary-hover;
+    border-color: t.$color-accent-hover;
   }
 
   &:active:not(:disabled) {
+    background: t.$gradient-btn-primary;
     box-shadow: t.$shadow-inset-pressed;
-    transform: translateY(1px);
   }
 }
 
 .secondary {
-  background: linear-gradient(180deg, t.$color-surface-hover, t.$color-surface);
-  border-color: t.$color-border-strong;
-  box-shadow: t.$shadow-inset-bevel, t.$shadow-sm;
+  background: t.$gradient-btn;
+  border-color: t.$color-bar-edge-dark;
+  box-shadow: t.$shadow-inset-bevel;
   color: t.$color-text;
 
   &:hover:not(:disabled) {
+    background: t.$gradient-btn-hover;
     border-color: t.$color-accent;
-    background: linear-gradient(180deg, t.$color-surface-hover, t.$color-accent-soft);
   }
 
   &:active:not(:disabled) {
+    background: t.$gradient-btn-pressed;
     box-shadow: t.$shadow-inset-pressed;
-    transform: translateY(1px);
   }
 }
 
@@ -84,12 +87,17 @@
 }
 
 .success {
-  background: t.$color-success;
-  box-shadow: t.$shadow-inset-bevel, t.$shadow-sm;
+  background: t.$gradient-gloss, t.$color-success;
+  border-color: t.$color-bar-edge-dark;
+  box-shadow: t.$shadow-inset-bevel;
   color: #052e16;
 
   &:hover:not(:disabled) {
-    filter: brightness(1.1);
+    background: t.$gradient-gloss-strong, t.$color-success;
+  }
+
+  &:active:not(:disabled) {
+    box-shadow: t.$shadow-inset-pressed;
   }
 }
 

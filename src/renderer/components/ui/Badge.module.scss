@@ -9,7 +9,8 @@
   font-size: t.$font-size-xs;
   font-weight: t.$font-weight-semibold;
   line-height: 1.4;
-  background: t.$color-surface-active;
+  background: t.$gradient-gloss, t.$color-surface-active;
+  box-shadow: t.$shadow-inset-bevel;
   color: t.$color-text-muted;
   border: 1px solid t.$color-border;
 }
@@ -21,32 +22,32 @@
 }
 
 .accent {
-  background: t.$color-accent-soft;
+  background: t.$gradient-gloss, t.$color-accent-soft;
   color: t.$color-accent-text;
   border-color: transparent;
 }
 
 .overlay.accent {
-  background: t.$color-accent;
+  background: t.$gradient-gloss, t.$color-accent;
   color: t.$color-on-accent;
 }
 
 .success {
-  background: rgba(34, 197, 94, 0.16);
+  background: t.$gradient-gloss, rgba(34, 197, 94, 0.16);
   color: t.$color-success;
 }
 
 .warning {
-  background: rgba(245, 158, 11, 0.16);
+  background: t.$gradient-gloss, rgba(245, 158, 11, 0.16);
   color: t.$color-warning;
 }
 
 .danger {
-  background: rgba(239, 68, 68, 0.16);
+  background: t.$gradient-gloss, rgba(239, 68, 68, 0.16);
   color: t.$color-danger;
 }
 
 .info {
-  background: rgba(56, 189, 248, 0.16);
+  background: t.$gradient-gloss, rgba(56, 189, 248, 0.16);
   color: t.$color-blue;
 }

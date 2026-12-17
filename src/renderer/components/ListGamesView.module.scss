@@ -128,21 +128,21 @@
   padding: 10px 12px;
   text-align: left;
   color: $text-primary;
-  background: $bg-card;
-  border: 1px solid $border-subtle;
+  background: $gradient-panel;
+  border: 1px solid $color-border-strong;
   border-radius: $radius-md;
+  box-shadow: $shadow-inset-bevel, $shadow-sm;
   cursor: pointer;
   transition: border-color $transition-fast, background $transition-fast;
 
   &:hover {
     border-color: $accent-border;
-    background: rgba(255, 255, 255, 0.04);
   }
 }
 
 .gameRowActive {
   border-color: $accent-border;
-  background: $accent-muted;
+  background: $gradient-gloss, $accent-muted;
 }
 
 .pager {
@@ -161,15 +161,22 @@
   justify-content: center;
   width: 28px;
   height: 28px;
-  border: 1px solid $border-subtle;
+  border: 1px solid $color-bar-edge-dark;
   border-radius: $radius-sm;
-  background: $bg-card;
+  background: $gradient-btn;
+  box-shadow: $shadow-inset-bevel, $shadow-sm;
   color: $text-primary;
   cursor: pointer;
   transition: all $transition-fast;
 
   &:hover:not(:disabled) {
+    background: $gradient-btn-hover;
     border-color: $accent-border;
+  }
+
+  &:active:not(:disabled) {
+    background: $gradient-btn-pressed;
+    box-shadow: $shadow-inset-pressed;
   }
 
   &:disabled {
@@ -259,9 +266,10 @@
   flex-direction: column;
   gap: 10px;
   padding: 14px;
-  background: $bg-card;
-  border: 1px solid $border-subtle;
+  background: $gradient-panel;
+  border: 1px solid $color-border-strong;
   border-radius: $radius-md;
+  box-shadow: $shadow-inset-bevel, $shadow-sm;
 
   // No hover zoom on the main preview image (unneeded GPU work).
   .previewMain:hover img {

@@ -47,9 +47,10 @@
 }
 
 .card {
-  background: t.$color-surface;
-  border: 1px solid t.$color-border;
+  background: t.$gradient-panel;
+  border: 1px solid t.$color-border-strong;
   border-radius: t.$radius-lg;
+  box-shadow: t.$shadow-inset-bevel;
   padding: t.$space-5;
   display: flex;
   flex-direction: column;
@@ -87,7 +88,8 @@
   input {
     background: t.$color-bg;
     border: 1px solid t.$color-border-strong;
-    border-radius: t.$radius-md;
+    border-radius: t.$radius-sm;
+    box-shadow: t.$shadow-inset-pressed;
     color: t.$color-text;
     padding: t.$space-2 t.$space-3;
     width: 260px;
@@ -179,7 +181,7 @@
   width: 96px;
   height: 54px;
   border-radius: t.$radius-sm;
-  background: t.$color-surface-active;
+  background: t.$gradient-gloss, t.$color-surface-active;
   color: t.$color-text-disabled;
   flex: none;
 }
@@ -215,21 +217,29 @@
   gap: 6px;
   padding: 6px 12px;
   border-radius: t.$radius-full;
-  border: 1px solid t.$color-border;
-  background: t.$color-surface;
+  border: 1px solid t.$color-bar-edge-dark;
+  background: t.$gradient-btn;
+  box-shadow: t.$shadow-inset-bevel;
   color: t.$color-text-muted;
   font-size: t.$font-size-sm;
   cursor: pointer;
 
   &:hover {
+    background: t.$gradient-btn-hover;
     color: t.$color-text;
-    border-color: t.$color-border-strong;
+    border-color: t.$color-accent;
+  }
+
+  &:active {
+    background: t.$gradient-btn-pressed;
+    box-shadow: t.$shadow-inset-pressed;
   }
 }
 
 .tabActive {
-  background: t.$color-accent;
-  border-color: t.$color-accent;
+  background: t.$gradient-btn-primary;
+  border-color: t.$color-accent-deep;
+  box-shadow: t.$shadow-inset-bevel;
   color: t.$color-on-accent;
 }
 
@@ -252,8 +262,9 @@
   gap: 12px;
   padding: 10px 12px;
   border-radius: t.$radius-md;
-  border: 1px solid t.$color-border;
-  background: t.$color-surface;
+  border: 1px solid t.$color-border-strong;
+  background: t.$gradient-gloss, t.$color-surface;
+  box-shadow: t.$shadow-inset-bevel;
 }
 
 .notifUnread {
@@ -287,8 +298,9 @@
   width: 100%;
   padding: 8px 10px;
   border-radius: t.$radius-md;
-  border: 1px solid t.$color-border;
-  background: t.$color-surface;
+  border: 1px solid t.$color-border-strong;
+  background: t.$gradient-gloss, t.$color-surface;
+  box-shadow: t.$shadow-inset-bevel;
   color: t.$color-text;
   text-align: left;
   cursor: pointer;
@@ -312,7 +324,7 @@
   width: 54px;
   height: 40px;
   border-radius: t.$radius-sm;
-  background: t.$color-surface-active;
+  background: t.$gradient-gloss, t.$color-surface-active;
   color: t.$color-text-disabled;
   flex: none;
 }

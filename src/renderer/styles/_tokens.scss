@@ -33,6 +33,13 @@ $color-accent-deep: var(--color-accent-deep); // installer gradient base (modern
 $color-accent-soft: var(--color-accent-soft);
 $color-accent-text: var(--color-accent-text); // accent as readable text
 
+// Modern-XP frame/bar material (installer wizard values, verbatim):
+// the content-area frame gradient and the lit/groove bar edges.
+$color-frame-from: var(--frame-from);
+$color-frame-to: var(--frame-to);
+$color-bar-edge-dark: var(--bar-edge-dark);
+$color-bar-edge-light: var(--bar-edge-light);
+
 // Interactive / informational
 $color-blue: var(--color-blue);
 $color-indigo: var(--color-indigo);
@@ -69,6 +76,13 @@ $color-text-disabled: var(--color-text-disabled);
   --color-text-muted: #b6becf;
   --color-text-subtle: #94a3b8;
   --color-text-disabled: #64748b;
+  --frame-from: #170d18;
+  --frame-to: #0d0d14;
+  --bar-edge-dark: rgba(0, 0, 0, 0.55);
+  --bar-edge-light: rgba(248, 250, 252, 0.08);
+  --gradient-panel: linear-gradient(180deg, var(--color-bg-raised), var(--color-surface));
+  --gradient-gloss: linear-gradient(180deg, rgba(255,255,255,0.12) 0%, rgba(255,255,255,0.03) 45%, rgba(0,0,0,0.08) 100%);
+  --gradient-gloss-strong: linear-gradient(180deg, rgba(255,255,255,0.20) 0%, rgba(255,255,255,0.05) 45%, rgba(0,0,0,0.10) 100%);
 
   // Legacy alias names used across module stylesheets (var(--surface, …)
   // with hex fallbacks that now only serve pre-CSS contexts).
@@ -108,11 +122,20 @@ $color-text-disabled: var(--color-text-disabled);
   --color-text-muted: #475569;
   --color-text-subtle: #64748b;
   --color-text-disabled: #94a3b8;
+  --frame-from: #e2e8f0;
+  --frame-to: #f8fafc;
+  --bar-edge-dark: rgba(15, 23, 42, 0.18);
+  --bar-edge-light: rgba(255, 255, 255, 0.85);
 }
 
 // ── Typography ─────────────────────────────────────────────────────────────
 
-$font-sans: 'Segoe UI', system-ui, -apple-system, 'Helvetica Neue', sans-serif;
+// Modern-XP type (softened classic XP): Tahoma is the XP UI face
+// (8–11pt per the XP Visual Guidelines); Segoe UI/system-ui are the
+// modern fallbacks where Tahoma is absent (macOS/Linux).
+$font-sans: Tahoma, 'Segoe UI', system-ui, -apple-system, 'Helvetica Neue', sans-serif;
+// Display/headings/titlebar: Trebuchet MS is the Luna title-bar face.
+$font-display: 'Trebuchet MS', Tahoma, 'Segoe UI', system-ui, -apple-system, sans-serif;
 $font-mono: 'Cascadia Code', ui-monospace, 'SF Mono', Menlo, monospace;
 
 $font-size-xs: 0.6875rem; // 11px
@@ -158,8 +181,10 @@ $shadow-sm: var(--shadow-sm);
 $shadow-md: var(--shadow-md);
 $shadow-lg: var(--shadow-lg);
 $shadow-accent: var(--shadow-accent);
-// Compact inset bevel (custom title-bar chrome buttons): a lit top edge and
-// a shaded bottom edge read as a small raised key; pressed inverts it.
+// Sunken bevel (org modern-XP): a shaded top groove and lit bottom
+// edge read as an engraved well — frames, buttons and bar elements
+// sit IN the surface and pop from the darker solid content.
+// Pressed deepens the same groove.
 $shadow-inset-bevel: var(--shadow-inset-bevel);
 $shadow-inset-pressed: var(--shadow-inset-pressed);
 
@@ -170,7 +195,7 @@ $shadow-inset-pressed: var(--shadow-inset-pressed);
   --shadow-md: 0 4px 12px rgba(0, 0, 0, 0.4);
   --shadow-lg: 0 12px 32px rgba(0, 0, 0, 0.5);
   --shadow-accent: 0 0 0 1px rgba(244, 63, 94, 0.35), 0 4px 16px rgba(244, 63, 94, 0.18);
-  --shadow-inset-bevel: inset 0 1px 0 rgba(248, 250, 252, 0.07), inset 0 -1px 2px rgba(0, 0, 0, 0.35);
+  --shadow-inset-bevel: inset 0 2px 5px rgba(0, 0, 0, 0.45), inset 0 -1px 0 rgba(248, 250, 252, 0.10);
   --shadow-inset-pressed: inset 0 2px 4px rgba(0, 0, 0, 0.4), inset 0 -1px 0 rgba(248, 250, 252, 0.04);
 }
 
@@ -179,9 +204,45 @@ $shadow-inset-pressed: var(--shadow-inset-pressed);
   --shadow-md: 0 4px 12px rgba(15, 23, 42, 0.12);
   --shadow-lg: 0 12px 32px rgba(15, 23, 42, 0.16);
   --shadow-accent: 0 0 0 1px rgba(225, 29, 72, 0.3), 0 4px 16px rgba(225, 29, 72, 0.14);
-  --shadow-inset-bevel: inset 0 1px 0 rgba(255, 255, 255, 0.7), inset 0 -1px 2px rgba(15, 23, 42, 0.08);
+  --shadow-inset-bevel: inset 0 2px 5px rgba(15, 23, 42, 0.16), inset 0 -1px 0 rgba(255, 255, 255, 0.75);
   --shadow-inset-pressed: inset 0 2px 4px rgba(15, 23, 42, 0.12), inset 0 -1px 0 rgba(255, 255, 255, 0.5);
 }
+
+// ── Modern-XP gradients (softened Luna recipes) ─────────────────────────────
+// Researched from the Windows XP Luna visual style (Microsoft XP
+// Visual Guidelines 2001 + measured Luna recreations), adapted to
+// the dark palette at lower contrast — "slightly more soft" than
+// authentic Luna: gloss band over the top ~45%. Bevels/bar
+// gradients keep our original installer renditions verbatim.
+$gradient-frame: linear-gradient(135deg, var(--frame-from), var(--frame-to));
+$gradient-gloss: linear-gradient(
+  180deg,
+  rgba(255, 255, 255, 0.12) 0%,
+  rgba(255, 255, 255, 0.03) 45%,
+  rgba(0, 0, 0, 0.08) 100%
+);
+$gradient-gloss-strong: linear-gradient(
+  180deg,
+  rgba(255, 255, 255, 0.20) 0%,
+  rgba(255, 255, 255, 0.05) 45%,
+  rgba(0, 0, 0, 0.10) 100%
+);
+// Sunken system (org modern-XP rendition): content background is
+// solid and darker than every element; frames/buttons/bars sit in
+// sunken bevels (inset-pressed shadow at the usage site) so they
+// pop from the dark content while sharing its color family. The
+// gloss color-blend survives only as a hover lightening and on
+// filled accents (progress, badges, primary keys).
+$gradient-panel: linear-gradient(180deg, var(--color-bg-raised), var(--color-surface));
+$gradient-btn: var(--color-surface);
+$gradient-btn-hover: $gradient-gloss-strong, linear-gradient(180deg, var(--color-surface-hover), var(--color-surface));
+$gradient-btn-primary: linear-gradient(180deg, var(--color-accent-hover) 0%, var(--color-accent) 48%, var(--color-accent-deep) 100%);
+$gradient-btn-primary-hover: linear-gradient(180deg, var(--color-accent-hover) 0%, var(--color-accent) 55%, var(--color-accent-hover) 100%);
+$gradient-btn-pressed: linear-gradient(180deg, var(--color-surface) 0%, var(--color-surface-active) 100%);
+// Bars keep the installer renditions exactly (2-stop gradient +
+// bar-edge inset lines applied at the usage site).
+$gradient-bar-top: linear-gradient(180deg, var(--color-bg-raised), var(--color-surface));
+$gradient-bar-bottom: linear-gradient(180deg, var(--color-surface), var(--color-bg-raised));
 
 // ── Motion ─────────────────────────────────────────────────────────────────
 
