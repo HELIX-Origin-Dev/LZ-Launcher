@@ -1030,7 +1030,7 @@ jobs:
 
   attach-linux:
     name: Attach Linux assets and fill linux slots
-    needs: [check, build-linux, attach-windows]
+    needs: [check, build-linux]
     if: always() && needs.check.outputs.need_linux == 'true'
     runs-on: ubuntu-latest
     steps:
@@ -1181,7 +1181,7 @@ jobs:
 
   attach-macos:
     name: Attach macOS assets and fill macos slots
-    needs: [check, build-macos, attach-linux]
+    needs: [check, build-macos]
     if: always() && needs.check.outputs.need_macos == 'true'
     runs-on: ubuntu-latest
     steps:
@@ -1344,6 +1344,118 @@ jobs:
           ref: main
           path: lab-templates
           token: ${{ secrets.PAT_TOKEN || secrets.GITHUB_TOKEN }}
+      - name: Final SHA256SUMS recompute and notes slot sweep (parallel-attach consistency)
+        if: always()
+        env:
+          GH_TOKEN: ${{ secrets.PAT_TOKEN || github.token }}
+          TAG: ${{ needs.check.outputs.tag }}
+          RUN_URL: https://github.com/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          set -uo pipefail
+          mkdir -p final-assets
+          gh release download "$TAG" -R "${{ github.repository }}" -D final-assets --clobber || true
+          rm -f final-assets/SHA256SUMS.txt
+          if ls final-assets/* >/dev/null 2>&1; then
+            (cd final-assets && sha256sum ./* > ../SHA256SUMS.txt)
+            gh release upload "$TAG" SHA256SUMS.txt -R "${{ github.repository }}" --clobber || echo "::warning::final SHA256SUMS upload failed"
+          fi
+          gh release view "$TAG" -R "${{ github.repository }}" --json body --jq .body > current-notes.md
+          # Per-arch lists from the RELEASE asset list (after attach above):
+          # an arch already present from an earlier run counts as attached
+          # even when its leg was skipped this run.
+          ASSETS_AFTER=$(gh release view "$TAG" -R "${{ github.repository }}" --json assets --jq '.assets[].name')
+          list_arch() { echo "$ASSETS_AFTER" | grep -E "$1" | grep -vE "${2:-^$}" | sort | paste -sd ',' -; }
+          FILL_FAILURES=""
+          fill_arch() {
+            SLOT_NAME="$1" HEADING="$2" ARCH_LABEL="$3" MATCH_REGEX="$4" EXCLUDE_REGEX="$5" MANUAL_CMD="$6" \
+            ATTACHED_CSV="$(list_arch "$4" "$5")" RUN_URL="$RUN_URL" \
+            python3 - <<'PYEOF' || { echo "::error::slot fill failed for $1 — leaving that arch slot untouched, continuing"; FILL_FAILURES="${FILL_FAILURES}$1,"; return 0; }
+          import os, re, sys
+          slot = os.environ['SLOT_NAME']
+          heading = os.environ['HEADING']
+          arch = os.environ['ARCH_LABEL']
+          attached = [a for a in os.environ.get('ATTACHED_CSV','').split(',') if a]
+          manual = os.environ.get('MANUAL_CMD','')
+          run_url = os.environ.get('RUN_URL','')
+          match_re = re.compile(os.environ['MATCH_REGEX'])
+          exclude_re = re.compile(os.environ['EXCLUDE_REGEX']) if os.environ.get('EXCLUDE_REGEX') else None
+          start_marker = f'<!-- slot:{slot} -->'
+          end_marker = f'<!-- /slot:{slot} -->'
+          lines = open('current-notes.md', encoding='utf-8').read().splitlines()
+          if attached:
+              if len(attached) > 1:
+                  # Multiple packages for one arch: label by package format.
+                  gen = []
+                  for f in attached:
+                      fmt = '.tar.gz' if f.endswith('.tar.gz') else '.' + f.rsplit('.', 1)[-1]
+                      gen.append(f'**{fmt}**: `{f}`')
+              else:
+                  gen = [f"**{arch}**: `{attached[0]}`"]
+          else:
+              gen = [f'**{arch}**: Build from source: `{manual}`']
+          def fail(msg):
+              print(f'::error::{msg} — aborting this arch fill without editing notes')
+              sys.exit(1)
+          # Scope: only inside this platform's heading section.
+          try:
+              h = lines.index(heading)
+          except ValueError:
+              fail(f'platform heading {heading!r} not found')
+          end = len(lines)
+          for j in range(h+1, len(lines)):
+              if lines[j].startswith('## '):
+                  end = j; break
+          def own_arch(line):
+              if line.startswith(f'**{arch}**:'): return True
+              lm = re.match(r'^- (x64|arm64) artifacts\b', line)
+              if lm: return lm.group(1) == arch
+              fm = re.match(r'^\*\*(\.[A-Za-z0-9.]+)\*\*: `([^`]+)`', line)
+              if fm:
+                  fn = fm.group(2)
+                  if exclude_re and exclude_re.search(fn): return False
+                  return bool(match_re.search(fn))
+              # Previous fill format ("- `file` — attached…") migrates too.
+              m = re.match(r'^- `([^`]+)`', line)
+              if not m: return False
+              fn = m.group(1)
+              if exclude_re and exclude_re.search(fn): return False
+              return bool(match_re.search(fn))
+          out = lines[:h+1]
+          i = h+1
+          filled = False
+          while i < end:
+              line = lines[i]
+              if line.strip() == start_marker:
+                  if filled: fail(f'duplicate {slot} slot')
+                  out.extend(gen)
+                  filled = True
+                  i += 1
+                  while i < end and lines[i].strip() != end_marker: i += 1
+                  if i >= end: fail(f'unterminated {slot} slot (missing {end_marker})')
+                  i += 1
+                  continue
+              if (not filled) and own_arch(line):
+                  # Our own previously filled arch lines (markers were
+                  # removed when filled) — replace this arch's group.
+                  out.extend(gen)
+                  filled = True
+                  while i < end and own_arch(lines[i]): i += 1
+                  continue
+              out.append(line); i += 1
+          if not filled: fail(f'no {slot} slot found (expected {start_marker} block or filled arch lines)')
+          out.extend(lines[end:])
+          open('updated-notes.md', 'w', encoding='utf-8').write('\n'.join(out).rstrip() + '\n')
+          PYEOF
+            mv updated-notes.md current-notes.md
+          }
+          fill_arch windows-x64 '## 🪟 Windows builds' x64 'setup\.exe$' '-arm64\.exe$' 'node scripts/build/all.mjs --target=win'
+          fill_arch windows-arm64 '## 🪟 Windows builds' arm64 '-arm64\.exe$' '' 'node scripts/build/all.mjs --target=win'
+          fill_arch linux-x64 '## 🐧 Linux builds' x64 '(_amd64\.deb|x86_64\.AppImage|-linux-x64\.tar\.gz)$' '' 'node scripts/build/all.mjs --target=linux'
+          fill_arch linux-arm64 '## 🐧 Linux builds' arm64 '(_arm64\.deb|aarch64\.AppImage|-linux-arm64\.tar\.gz)$' '' 'node scripts/build/all.mjs --target=linux'
+          fill_arch macos-x64 '## 🍎 macOS builds' x64 '-macos-x64\.dmg$' '' 'node scripts/build/all.mjs --target=mac'
+          fill_arch macos-arm64 '## 🍎 macOS builds' arm64 '-macos-arm64\.dmg$' '' 'node scripts/build/all.mjs --target=mac'
+          gh release edit "$TAG" -R "${{ github.repository }}" --notes-file current-notes.md || echo "::warning::final notes sweep publish failed"
+          if [ -n "$FILL_FAILURES" ]; then echo "::warning::final notes sweep fills failed for: $FILL_FAILURES (attach jobs already reported their own fills)"; fi
       - name: Open one issue on genuine leg failures (per run, failed parts only)
         if: always()
         env:
