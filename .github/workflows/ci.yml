@@ -2,8 +2,7 @@
 # `electron`: install, global suite, typecheck, lint on Windows + Linux.
 # Packaging does NOT happen here: releases are created notes-only by
 # release.yml, and assets are built by the standalone per-platform
-# packaging runners (windows-build.yml / linux-build.yml /
-# macos-build.yml daily-check workflows). The lab electron-package
+# packaging runners (packaging-build.yml daily-check workflow). The lab electron-package
 # profile remains available via manual test-matrix dispatch only.
 # Manual dispatch on a tag validates that tag's tree (no packaging).
 name: CI
@@ -23,9 +22,7 @@ on:
       - 'vite.config.mts'
       - 'eslint.config.mjs'
       - '.github/workflows/ci.yml'
-      - '.github/workflows/windows-build.yml'
-      - '.github/workflows/linux-build.yml'
-      - '.github/workflows/macos-build.yml'
+      - '.github/workflows/packaging-build.yml'
       - '.github/workflows/release.yml'
       - '.github/hub.json'
   pull_request:
@@ -40,9 +37,7 @@ on:
       - 'vite.config.mts'
       - 'eslint.config.mjs'
       - '.github/workflows/ci.yml'
-      - '.github/workflows/windows-build.yml'
-      - '.github/workflows/linux-build.yml'
-      - '.github/workflows/macos-build.yml'
+      - '.github/workflows/packaging-build.yml'
       - '.github/workflows/release.yml'
       - '.github/hub.json'
   workflow_dispatch:

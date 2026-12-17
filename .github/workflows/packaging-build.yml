@@ -1,0 +1,432 @@
+# Canonical standalone packaging workflow (Electron apps only).
+# Copy to .github/workflows/packaging-build.yml, replace LZ Launcher,
+# and set per-platform stagger offsets (priority order __APPS_PRIORITY__).
+#
+# ONE packaging workflow per app for ALL three platforms (matrix), with
+# the isolation logic built in so platforms cannot interfere:
+# - Daily schedule (05:17 UTC) + manual workflow_dispatch (optional tag;
+#   empty = latest release). The release workflow itself is notes-only.
+# - CHECK (ubuntu): resolves the target release and emits a matrix with
+#   ONLY the legs whose assets are missing (per arch/platform). When
+#   nothing is missing the whole run skips its builds.
+# - STAGGER: each matrix leg sleeps its platform slot first (offsets
+#   unique per runner type org-wide, assigned in app priority order
+#   LZ > NH > R34V > next app; baked into the check leg definitions).
+# - BUILD: one matrix job, fail-fast false — a capacity-cancelled or
+#   failed leg never cancels other platforms/arches.
+# - ATTACH (single ubuntu job, after all legs): attaches whatever built,
+#   recomputes SHA256SUMS, fills each platform's comment-marked notes
+#   slot sequentially on one fetched body (strict slot protocol: abort
+#   untouched on malformed slots), one release edit. Genuine leg
+#   failures (steps ran and failed) open per-platform [release] issues;
+#   capacity legs (never started) are noted in their slot as manual
+#   builds. ATTACH-ONLY: never creates a release.
+
+name: Packaging Build
+run-name: "Packaging Build · ${{ github.event_name }} · ${{ github.ref_name }}"
+
+on:
+  schedule:
+    - cron: '17 5 * * *'
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Release tag to check/attach (empty = latest published release)'
+        required: false
+        default: ''
+        type: string
+
+permissions:
+  contents: write
+  actions: read
+  issues: write
+
+concurrency:
+  group: packaging-build-daily
+  cancel-in-progress: false
+
+jobs:
+  check:
+    name: Check latest release for missing platform assets
+    runs-on: ubuntu-latest
+    outputs:
+      tag: ${{ steps.check.outputs.tag }}
+      skip: ${{ steps.check.outputs.skip }}
+      matrix: ${{ steps.check.outputs.matrix }}
+    steps:
+      - name: Resolve target release and build missing-leg matrix
+        id: check
+        env:
+          GH_TOKEN: ${{ secrets.PAT_TOKEN || github.token }}
+          TAG_IN: ${{ inputs.tag }}
+        run: |
+          set -uo pipefail
+          if [ -n "$TAG_IN" ]; then TAG="$TAG_IN"; else
+            TAG=$(gh release view -R "${{ github.repository }}" --json tagName --jq .tagName)
+          fi
+          echo "target release: $TAG"
+          ASSETS=$(gh release view "$TAG" -R "${{ github.repository }}" --json assets --jq '.assets[].name')
+          echo "$ASSETS"
+          has() { echo "$ASSETS" | grep -q -- "$1"; }
+          LEGS='[]'
+          add_leg() {
+            LEGS=$(echo "$LEGS" | jq -c --arg platform "$1" --arg label "$2" --arg os "$3" --arg target "$4" --argjson offset "$5" \
+              '. + [{platform: $platform, label: $label, os: $os, target: $target, offset: $offset}]')
+          }
+          # Windows: x64 Setup (non-arm) + arm64 Setup
+          echo "$ASSETS" | grep -E 'setup\.exe$' | grep -qv -- '-arm64\.exe$' || add_leg windows x64 windows-latest win 75
+          has '-arm64\.exe$' || add_leg windows arm64 windows-11-arm win 75
+          # Linux: deb/AppImage/tarball per arch
+          { has '_amd64\.deb$' && has 'x86_64\.AppImage$' && has '-linux-x64\.tar\.gz$'; } || add_leg linux x64 ubuntu-latest linux 150
+          { has '_arm64\.deb$' && has 'aarch64\.AppImage$' && has '-linux-arm64\.tar\.gz$'; } || add_leg linux arm64 ubuntu-24.04-arm linux 150
+          # macOS: DMG per arch
+          has '-macos-x64\.dmg$' || add_leg macos x64 macos-15-intel mac 0
+          has '-macos-arm64\.dmg$' || add_leg macos arm64 macos-15 mac 0
+          MATRIX=$(echo "$LEGS" | jq -c '{include: .}')
+          echo "matrix: $MATRIX"
+          if [ "$(echo "$LEGS" | jq -c '. | length')" -eq 0 ]; then
+            echo "all platform assets already attached to $TAG — skipping builds."
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "skip=false" >> "$GITHUB_OUTPUT"
+          fi
+          echo "matrix=$MATRIX" >> "$GITHUB_OUTPUT"
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+
+  build:
+    name: Build ${{ matrix.platform }}:${{ matrix.label }}
+    needs: check
+    if: needs.check.outputs.skip != 'true'
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 300
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.check.outputs.matrix) }}
+    steps:
+      - name: Stagger slot (per-platform offset)
+        shell: bash
+        run: |
+          echo "stagger offset ${{ matrix.offset }}m for ${{ matrix.platform }}:${{ matrix.label }}"
+          sleep $(( ${{ matrix.offset }} * 60 ))
+
+      - name: Checkout release tag
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ needs.check.outputs.tag }}
+          token: ${{ secrets.PAT_TOKEN || secrets.GITHUB_TOKEN }}
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: lts/*
+          cache: npm
+
+      - name: Cache installed dependencies
+        id: node_modules_cache
+        uses: actions/cache@v6
+        with:
+          path: node_modules
+          key: ${{ runner.os }}-node-modules-${{ hashFiles('package-lock.json') }}
+
+      - name: Cache Electron binary download
+        if: steps.node_modules_cache.outputs.cache-hit != 'true'
+        uses: actions/cache@v6
+        with:
+          path: .electron-cache
+          key: ${{ runner.os }}-electron-${{ hashFiles('package-lock.json') }}
+          restore-keys: |
+            ${{ runner.os }}-electron-
+
+      - name: Install dependencies
+        if: steps.node_modules_cache.outputs.cache-hit != 'true'
+        env:
+          electron_config_cache: ${{ github.workspace }}/.electron-cache
+        run: npm ci
+
+      - name: Install Electron binary
+        if: steps.node_modules_cache.outputs.cache-hit != 'true'
+        env:
+          electron_config_cache: ${{ github.workspace }}/.electron-cache
+        run: npx install-electron
+
+      - name: Verify TypeScript & Build
+        run: |
+          node scripts/check/typecheck.mjs
+          node scripts/build/all.mjs --no-package
+
+      - name: Prepare Windows Code Signing Certificate
+        if: matrix.platform == 'windows'
+        shell: pwsh
+        env:
+          WINDOWS_CERTIFICATE: ${{ secrets.WINDOWS_CERTIFICATE }}
+          WINDOWS_CERTIFICATE_PASSWORD: ${{ secrets.WINDOWS_CERTIFICATE_PASSWORD }}
+          WINDOWS_CODESIGN_CERT_THUMBPRINT: ${{ secrets.WINDOWS_CODESIGN_CERT_THUMBPRINT }}
+        run: |
+          if ([string]::IsNullOrWhiteSpace($env:WINDOWS_CERTIFICATE)) {
+            Write-Warning "WINDOWS_CERTIFICATE secret is not set; Windows artifacts will be packaged unsigned."
+            exit 0
+          }
+          $cleanB64 = $env:WINDOWS_CERTIFICATE -replace '\s+', ''
+          $pfxPath = Join-Path $env:RUNNER_TEMP 'helix-origin-codesign.pfx'
+          [IO.File]::WriteAllBytes($pfxPath, [Convert]::FromBase64String($cleanB64))
+          if (-not [string]::IsNullOrWhiteSpace($env:WINDOWS_CODESIGN_CERT_THUMBPRINT)) {
+            $cert = New-Object System.Security.Cryptography.X509Certificates.X509Certificate2($pfxPath, $env:WINDOWS_CERTIFICATE_PASSWORD)
+            try {
+              $expected = ($env:WINDOWS_CODESIGN_CERT_THUMBPRINT -replace '\s+', '').ToUpperInvariant()
+              if ($cert.Thumbprint.ToUpperInvariant() -ne $expected) {
+                throw "Decoded PFX certificate thumbprint does not match WINDOWS_CODESIGN_CERT_THUMBPRINT."
+              }
+            } finally {
+              $cert.Dispose()
+            }
+          }
+          "HELIX_CODESIGN_PFX=$pfxPath" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+          "HELIX_CODESIGN_PASSWORD=$($env:WINDOWS_CERTIFICATE_PASSWORD)" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+          "HELIX_SIGNING_PREPARED=true" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+          Write-Host "Windows code signing certificate prepared."
+
+      - name: Install osslsigncode (Windows signing)
+        if: matrix.platform == 'windows' && env.HELIX_SIGNING_PREPARED == 'true'
+        shell: pwsh
+        run: choco install osslsigncode -y --no-progress
+
+      - name: Install NSIS (Windows installer engine)
+        if: matrix.platform == 'windows'
+        shell: pwsh
+        run: choco install nsis -y --no-progress
+
+      - name: Build & Package
+        shell: bash
+        env:
+          PLATFORM: ${{ matrix.platform }}
+          TARGET: ${{ matrix.target }}
+        run: |
+          if [ "$PLATFORM" = "windows" ] && [ "${HELIX_SIGNING_PREPARED:-}" = "true" ]; then
+            node scripts/build/all.mjs --target="$TARGET" --sign
+          else
+            node scripts/build/all.mjs --target="$TARGET"
+          fi
+
+      - name: Verify Windows Code Signatures
+        if: matrix.platform == 'windows' && env.HELIX_SIGNING_PREPARED == 'true'
+        shell: pwsh
+        env:
+          WINDOWS_CODESIGN_CERT_THUMBPRINT: ${{ secrets.WINDOWS_CODESIGN_CERT_THUMBPRINT }}
+        run: |
+          $files = Get-ChildItem -Path "build\installer\release" -Filter "*.exe" -ErrorAction SilentlyContinue
+          if (-not $files) {
+            throw "No Windows .exe artifacts found in build/installer/release/ to verify."
+          }
+          $expected = ($env:WINDOWS_CODESIGN_CERT_THUMBPRINT -replace '\s+', '').ToUpperInvariant()
+          foreach ($f in $files) {
+            $sig = Get-AuthenticodeSignature -LiteralPath $f.FullName
+            if ($null -eq $sig.SignerCertificate) {
+              throw "Expected signed executable but no signature found on $($f.Name) (status=$($sig.Status))."
+            }
+            if ($expected -and ($sig.SignerCertificate.Thumbprint.ToUpperInvariant() -ne $expected)) {
+              throw "Signature thumbprint mismatch on $($f.Name)."
+            }
+            Write-Host "Verified Authenticode signature on $($f.Name) (status=$($sig.Status))."
+          }
+
+      - name: Cleanup Windows Code Signing Certificate
+        if: always() && matrix.platform == 'windows'
+        shell: pwsh
+        run: |
+          $pfxPath = Join-Path $env:RUNNER_TEMP 'helix-origin-codesign.pfx'
+          if (Test-Path -LiteralPath $pfxPath) {
+            Remove-Item -LiteralPath $pfxPath -Force
+          }
+
+      - name: Upload Windows Artifacts
+        if: matrix.platform == 'windows'
+        uses: actions/upload-artifact@v7
+        with:
+          name: windows-${{ matrix.label }}
+          path: build/installer/release/*.exe
+          if-no-files-found: error
+
+      - name: Upload Linux Artifacts
+        if: matrix.platform == 'linux'
+        uses: actions/upload-artifact@v7
+        with:
+          name: linux-${{ matrix.label }}
+          path: |
+            build/app/*.deb
+            build/app/*.AppImage
+            build/app/*.tar.gz
+          if-no-files-found: error
+
+      - name: Upload macOS Artifacts
+        if: matrix.platform == 'macos'
+        uses: actions/upload-artifact@v7
+        with:
+          name: macos-${{ matrix.label }}
+          path: build/app/*.dmg
+          if-no-files-found: error
+
+  attach:
+    name: Attach platform assets and fill notes slots
+    needs: [check, build]
+    if: always() && needs.check.outputs.skip != 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download artifacts and verify target release (attach-only)
+        env:
+          GH_TOKEN: ${{ secrets.PAT_TOKEN || github.token }}
+          TAG: ${{ needs.check.outputs.tag }}
+        run: |
+          set -uo pipefail
+          mkdir -p all-artifacts
+          for pat in 'windows-*' 'linux-*' 'macos-*'; do
+            gh run download "${{ github.run_id }}" -R "${{ github.repository }}" -D all-artifacts -p "$pat" \
+              || echo "::warning::no artifacts for pattern $pat (legs may have capacity-cancelled)"
+          done
+          find all-artifacts -type f | sort || true
+          if ! gh release view "$TAG" -R "${{ github.repository }}" >/dev/null 2>&1; then
+            echo "::error::release $TAG is not published — attach-only: refusing to create a packaging-only release."
+            exit 1
+          fi
+          gh release view "$TAG" -R "${{ github.repository }}" --json body --jq .body > current-notes.md
+          echo "target release $TAG verified (attach-only)."
+
+      - name: Attach all built assets and recompute SHA256SUMS
+        env:
+          GH_TOKEN: ${{ secrets.PAT_TOKEN || github.token }}
+          TAG: ${{ needs.check.outputs.tag }}
+        run: |
+          set -euo pipefail
+          FILES=$(find all-artifacts -type f \( -name '*.exe' -o -name '*.deb' -o -name '*.AppImage' -o -name '*.tar.gz' -o -name '*.dmg' \) | sort)
+          echo "built files:"; echo "$FILES"
+          if [ -n "$FILES" ]; then
+            mkdir -p existing-assets
+            gh release download "$TAG" -R "${{ github.repository }}" -D existing-assets --clobber
+            rm -f existing-assets/SHA256SUMS.txt
+            find all-artifacts -type f \( -name '*.exe' -o -name '*.deb' -o -name '*.AppImage' -o -name '*.tar.gz' -o -name '*.dmg' \) -exec cp -v {} existing-assets/ \;
+            (cd existing-assets && sha256sum ./* > ../SHA256SUMS.txt)
+            cat SHA256SUMS.txt
+            # shellcheck disable=SC2046
+            gh release upload "$TAG" $FILES SHA256SUMS.txt -R "${{ github.repository }}" --clobber
+          fi
+          # Per-platform attached/missing lists for the slot fills below.
+          find all-artifacts -name '*.exe' -printf '%f\n' 2>/dev/null | sort > attached-windows.txt || true
+          find all-artifacts \( -name '*.deb' -o -name '*.AppImage' -o -name '*.tar.gz' \) -printf '%f\n' 2>/dev/null | sort > attached-linux.txt || true
+          find all-artifacts -name '*.dmg' -printf '%f\n' 2>/dev/null | sort > attached-macos.txt || true
+
+      - name: Fill windows/linux/macos notes slots (sequential, strict protocol)
+        env:
+          RUN_URL: https://github.com/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          set -euo pipefail
+          fill_slot() {
+            # $1=slot-name $2=heading $3=platform-label $4=attached-file $5=manual-target $6=footer $7=missing-arches(csv)
+            SLOT_NAME="$1" HEADING="$2" PLATFORM_LABEL="$3" ATTACHED_FILE="$4" MANUAL_TARGET="$5" FOOTER_TEXT="$6" MISSING_CSV="$7" \
+            ATTACHED_CSV="$(paste -sd ',' "$ATTACHED_FILE" 2>/dev/null || true)" RUN_URL="$RUN_URL" \
+            python3 - <<'PYEOF'
+          import os, sys
+          slot = os.environ['SLOT_NAME']
+          heading = os.environ['HEADING']
+          label = os.environ['PLATFORM_LABEL']
+          attached = [a for a in os.environ.get('ATTACHED_CSV','').split(',') if a]
+          missing = [a for a in os.environ.get('MISSING_CSV','').split(',') if a]
+          run_url = os.environ.get('RUN_URL','')
+          manual = os.environ.get('MANUAL_TARGET','')
+          footer = os.environ.get('FOOTER_TEXT','')
+          start_marker = f'<!-- slot:{slot} -->'
+          end_marker = f'<!-- /slot:{slot} -->'
+          lines = open('current-notes.md', encoding='utf-8').read().splitlines()
+          section = ['', heading, '',
+                     f'Built by the standalone daily packaging runner ([run]({run_url})):', '']
+          for f in attached: section.append(f'- `{f}` — attached to this release')
+          if not attached: section.append(f'- No {label} artifacts attached in this run (runner capacity). The daily packaging workflow retries tomorrow.')
+          for arch in missing: section.append(f'- {arch} artifacts not attached: build on {label} ({arch}) from source: `node scripts/build/all.mjs --target={manual}`')
+          if footer: section += ['', footer, '']
+          out = []
+          filled = False
+          i = 0
+          def fail(msg):
+              print(f'::error::{msg} — aborting without editing notes')
+              sys.exit(1)
+          while i < len(lines):
+              line = lines[i]
+              if line.strip() == start_marker:
+                  if filled: fail(f'duplicate {label} slot')
+                  out.extend(section)
+                  filled = True
+                  i += 1
+                  while i < len(lines) and lines[i].strip() != end_marker: i += 1
+                  if i >= len(lines): fail(f'unterminated {label} slot (missing {end_marker})')
+                  i += 1
+                  continue
+              if line == heading:
+                  if filled: fail(f'duplicate {label} slot')
+                  out.extend(section)
+                  filled = True
+                  i += 1
+                  while i < len(lines) and not lines[i].startswith('## '): i += 1
+                  continue
+              if line.startswith('## ') and heading[3:].split(' builds')[0] in line and line != heading:
+                  fail(f'legacy/foreign {label} section {line!r} found — slot protocol violated')
+              out.append(line); i += 1
+          if not filled: fail(f'no {label} slot found (expected {start_marker} block or filled section)')
+          text = '\n'.join(out).rstrip() + '\n'
+          open('updated-notes.md', 'w', encoding='utf-8').write(text)
+          PYEOF
+            mv updated-notes.md current-notes.md
+          }
+          WIN_MISSING=""
+          grep -q -- '-arm64\.exe$' attached-windows.txt 2>/dev/null || WIN_MISSING="${WIN_MISSING}arm64,"
+          grep 'setup\.exe$' attached-windows.txt 2>/dev/null | grep -qv -- '-arm64\.exe$' || WIN_MISSING="${WIN_MISSING}x64,"
+          LIN_MISSING=""
+          grep -q '_amd64\.deb$' attached-linux.txt 2>/dev/null || LIN_MISSING="${LIN_MISSING}x64,"
+          grep -q '_arm64\.deb$' attached-linux.txt 2>/dev/null || LIN_MISSING="${LIN_MISSING}arm64,"
+          MAC_MISSING=""
+          grep -q -- '-macos-arm64\.dmg$' attached-macos.txt 2>/dev/null || MAC_MISSING="${MAC_MISSING}arm64,"
+          grep -q -- '-macos-x64\.dmg$' attached-macos.txt 2>/dev/null || MAC_MISSING="${MAC_MISSING}x64,"
+          fill_slot windows '## 🪟 Windows builds' Windows attached-windows.txt win 'Setup installers are signed when the org codesign certificate is present in CI.' "$WIN_MISSING"
+          fill_slot linux '## 🐧 Linux builds' Linux attached-linux.txt linux 'Linux artifacts: .deb (Debian/Ubuntu), .AppImage (any distro), .tar.gz (portable).' "$LIN_MISSING"
+          fill_slot macos '## 🍎 macOS builds' macOS attached-macos.txt mac 'macOS builds are ad-hoc signed, not notarized — Gatekeeper may warn on first launch.' "$MAC_MISSING"
+          echo "all three slots filled sequentially on one body."
+
+      - name: Publish updated release notes (single edit)
+        env:
+          GH_TOKEN: ${{ secrets.PAT_TOKEN || github.token }}
+          TAG: ${{ needs.check.outputs.tag }}
+        run: |
+          gh release edit "$TAG" -R "${{ github.repository }}" --notes-file current-notes.md
+          echo "release notes updated (all slots filled by packaging runner)."
+
+      - name: Open issues on genuine leg failures per platform (capacity skips exempt)
+        if: always()
+        env:
+          GH_TOKEN: ${{ secrets.PAT_TOKEN || github.token }}
+          TAG: ${{ needs.check.outputs.tag }}
+        run: |
+          set -uo pipefail
+          JOBS_JSON=$(gh api "repos/${{ github.repository }}/actions/runs/${{ github.run_id }}/jobs?per_page=100" 2>/dev/null || echo "")
+          FAIL=0
+          for plat in windows linux macos; do
+            GENUINE=$(echo "$JOBS_JSON" | jq -r --arg p "$plat" '[.jobs[] | select(.name | test("^Build " + $p + ":")) | select([.steps[]? | select(.conclusion == "failure")] | length > 0) | .name] | join(", ")' 2>/dev/null || echo "")
+            if [ -n "$GENUINE" ]; then
+              case "$plat" in
+                windows) TITLE="Windows";;
+                linux) TITLE="Linux";;
+                macos) TITLE="macOS";;
+              esac
+              {
+                echo "$TITLE build failed for $TAG (run: https://github.com/${{ github.repository }}/actions/runs/${{ github.run_id }})."
+                echo ""
+                echo "A $TITLE matrix leg ran steps and failed. The published release is left intact (not deleted) — by the time a rescheduled runner runs, the release is already live. Any artifacts that did build were attached; please fix the failure so the next release, the next daily packaging run, or a manual packaging-build.yml dispatch for this tag can succeed."
+                echo ""
+                echo "Genuine failures: $GENUINE"
+              } > .release-failure.md
+              gh issue create -R "${{ github.repository }}" --title "[release] $TITLE build failed for $TAG" --body-file .release-failure.md \
+                || echo "::warning::tracking issue creation failed"
+              FAIL=1
+            fi
+          done
+          if [ "$FAIL" -eq 1 ]; then
+            echo "::error::genuine packaging leg failures (tracking issues opened; release left intact)"
+            exit 1
+          fi
+          echo "No genuine packaging leg failures (capacity skips only, if any — noted in slots)."
