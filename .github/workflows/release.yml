@@ -439,7 +439,7 @@ jobs:
           set -uo pipefail
           if [ "$PROBE_FOUND" = "true" ]; then SRC_RUN="$PROBE_RUN_ID"; else SRC_RUN="${{ github.run_id }}"; fi
           JOBS_JSON=$(gh api "repos/${{ github.repository }}/actions/runs/$SRC_RUN/jobs?per_page=100" 2>/dev/null || echo "")
-          FAIL=0
+          FAIL=0; GENUINE=""
           check_platform() {
             label="$1"; pat="$2"; present="$3"
             if [ "$present" = "yes" ]; then echo "$label present — ok."; return; fi
@@ -450,13 +450,23 @@ jobs:
               echo "$label runner never acquired — capacity skip; publishing without it (manual-build note appended)."
             else
               echo "::error::$label leg ran $STEPS steps and failed — genuine failure, blocking publish."
-              FAIL=1
+              FAIL=1; GENUINE="${GENUINE} $label;"
             fi
           }
           WIN_PRESENT=$(find artifacts -name '*.exe' -print -quit | grep -q . && echo yes || echo no)
           LINUX_PRESENT=$(find artifacts \( -name '*.deb' -o -name '*.AppImage' -o -name '*.tar.gz' \) -print -quit | grep -q . && echo yes || echo no)
           check_platform "Windows" "windows" "$WIN_PRESENT"
           check_platform "Linux" "ubuntu|linux" "$LINUX_PRESENT"
+          if [ "$FAIL" -eq 1 ]; then
+            {
+              echo "Release packaging failed for $TAG (run: https://github.com/${{ github.repository }}/actions/runs/${{ github.run_id }})."
+              echo ""
+              echo "A platform leg ran and failed; no prior CI artifacts substituted. The published release is left intact (not deleted) — by the time a rescheduled runner runs, the release is already live. Please fix the failure so the next release, or a re-run of this tag to attach late assets, can succeed."
+              echo ""
+              echo "Genuine failures:${GENUINE:- see gate log above}"
+            } > .release-failure.md
+            gh issue create --repo "${{ github.repository }}" --title "[release] Release failed for $TAG" --body-file .release-failure.md || echo "::warning::tracking issue creation failed"
+          fi
           exit $FAIL
 
       - name: Publish GitHub Release
@@ -465,8 +475,16 @@ jobs:
         run: |
           TAG="${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.ref_name }}"
           mapfile -d '' files < <(find artifacts -type f ! -name 'SHA256SUMS.txt' -print0 | sort -z)
-          gh release create "$TAG" "${files[@]}" artifacts/SHA256SUMS.txt \
-            --repo "${{ github.repository }}" \
-            --title "LZ Launcher $TAG" \
-            --latest \
-            --notes-file .release-notes.md
+          if gh release view "$TAG" --repo "${{ github.repository }}" >/dev/null 2>&1; then
+            echo "Release $TAG already exists — uploading late artifacts + updating notes."
+            gh release upload "$TAG" "${files[@]}" artifacts/SHA256SUMS.txt \
+              --repo "${{ github.repository }}" --clobber
+            gh release edit "$TAG" --repo "${{ github.repository }}" \
+              --notes-file .release-notes.md --draft=false
+          else
+            gh release create "$TAG" "${files[@]}" artifacts/SHA256SUMS.txt \
+              --repo "${{ github.repository }}" \
+              --title "LZ Launcher $TAG" \
+              --latest \
+              --notes-file .release-notes.md
+          fi
