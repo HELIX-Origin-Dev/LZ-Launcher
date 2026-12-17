@@ -125,31 +125,31 @@ jobs:
             echo "## 🪟 Windows builds"
             echo ""
             echo "<!-- slot:windows-x64 -->"
-            echo "**x64**: *`Pending package upload.`*"
+            echo '**x64**: *`Pending package upload.`*'
             echo "<!-- /slot:windows-x64 -->"
             echo ""
             echo "<!-- slot:windows-arm64 -->"
-            echo "**arm64**: *`Pending package upload.`*"
+            echo '**arm64**: *`Pending package upload.`*'
             echo "<!-- /slot:windows-arm64 -->"
             echo ""
             echo "## 🐧 Linux builds"
             echo ""
             echo "<!-- slot:linux-x64 -->"
-            echo "**x64**: *`Pending package upload.`*"
+            echo '**x64**: *`Pending package upload.`*'
             echo "<!-- /slot:linux-x64 -->"
             echo ""
             echo "<!-- slot:linux-arm64 -->"
-            echo "**arm64**: *`Pending package upload.`*"
+            echo '**arm64**: *`Pending package upload.`*'
             echo "<!-- /slot:linux-arm64 -->"
             echo ""
             echo "## 🍎 macOS builds"
             echo ""
             echo "<!-- slot:macos-x64 -->"
-            echo "**x64**: *`Pending package upload.`*"
+            echo '**x64**: *`Pending package upload.`*'
             echo "<!-- /slot:macos-x64 -->"
             echo ""
             echo "<!-- slot:macos-arm64 -->"
-            echo "**arm64**: *`Pending package upload.`*"
+            echo '**arm64**: *`Pending package upload.`*'
             echo "<!-- /slot:macos-arm64 -->"
 
           } > .release-notes.md
