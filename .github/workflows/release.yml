@@ -213,6 +213,9 @@ jobs:
           has '-macos-arm64\.dmg$' || add_leg macos arm64 macos-15 mac
           MATRIX=$(echo "$LEGS" | jq -c '{include: .}')
           echo "matrix: $MATRIX"
+          WIN=$(echo "$LEGS" | jq -r '[.[] | select(.platform=="windows")] | length > 0')
+          LIN=$(echo "$LEGS" | jq -r '[.[] | select(.platform=="linux")] | length > 0')
+          MAC=$(echo "$LEGS" | jq -r '[.[] | select(.platform=="macos")] | length > 0')
           if [ "$(echo "$LEGS" | jq -c '. | length')" -eq 0 ]; then
             echo "all platform assets already attached to $TAG — skipping builds."
             echo "skip=true" >> "$GITHUB_OUTPUT"
