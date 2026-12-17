@@ -1,0 +1,352 @@
+# Canonical standalone Windows packaging runner (Electron apps only).
+# Copy to .github/workflows/windows-build.yml, replace LZ Launcher,
+# and set this app's stagger slot (OFFSET_MINUTES in the stagger job).
+#
+# Daily self-check design (same pattern as macos-build.yml):
+# - Daily schedule (05:17 UTC) + manual workflow_dispatch (optional tag;
+#   empty = latest release). Release workflow itself is notes-only.
+# - CHECK FIRST: skip when the target release already has both Setup
+#   installers (x64 + arm64).
+# - SCHEDULED SLOT: stagger gate holds legs until this app/platform's
+#   org-wide unique offset so same-pool apps never queue-compete.
+# - ATTACH-ONLY: never creates a release; attaches to the checked
+#   release, recomputes SHA256SUMS.txt, fills only its notes slot.
+# - Runner availability gate: legs that never started (capacity) are
+#   noted in the slot as manual builds; legs that ran and failed are
+#   genuine — a `[release] Windows build failed for <tag>` issue opens
+#   and the published release stays intact.
+
+name: Windows Build
+run-name: "Windows Build · ${{ github.event_name }} · ${{ github.ref_name }}"
+
+on:
+  schedule:
+    - cron: '17 5 * * *'
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Release tag to check/attach (empty = latest published release)'
+        required: false
+        default: ''
+        type: string
+
+permissions:
+  contents: write
+  actions: read
+  issues: write
+
+concurrency:
+  group: windows-build-daily
+  cancel-in-progress: false
+
+jobs:
+  check:
+    name: Check latest release for Windows assets
+    runs-on: ubuntu-latest
+    outputs:
+      tag: ${{ steps.check.outputs.tag }}
+      skip: ${{ steps.check.outputs.skip }}
+    steps:
+      - name: Resolve target release and scan for Setup installers
+        id: check
+        env:
+          GH_TOKEN: ${{ secrets.PAT_TOKEN || github.token }}
+          TAG_IN: ${{ inputs.tag }}
+        run: |
+          set -uo pipefail
+          if [ -n "$TAG_IN" ]; then TAG="$TAG_IN"; else
+            TAG=$(gh release view -R "${{ github.repository }}" --json tagName --jq .tagName)
+          fi
+          echo "target release: $TAG"
+          ASSETS=$(gh release view "$TAG" -R "${{ github.repository }}" --json assets --jq '.assets[].name')
+          echo "$ASSETS"
+          HAS_ARM=$(echo "$ASSETS" | grep -c -- '-arm64\.exe$' || true)
+          HAS_X64=$(echo "$ASSETS" | grep -E 'setup\.exe$' | grep -vc -- '-arm64\.exe$' || true)
+          if [ "${HAS_ARM:-0}" -gt 0 ] && [ "${HAS_X64:-0}" -gt 0 ]; then
+            echo "both Windows Setup installers already attached to $TAG — skipping."
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "Windows Setup installer(s) missing on $TAG — scheduling builds."
+            echo "skip=false" >> "$GITHUB_OUTPUT"
+          fi
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+
+  stagger:
+    name: Stagger Windows queue slot
+    if: needs.check.outputs.skip != 'true'
+    needs: check
+    runs-on: ubuntu-latest
+    timeout-minutes: 240
+    env:
+      OFFSET_MINUTES: "75"
+    steps:
+      - name: Hold for this app's Windows slot
+        run: |
+          echo "Windows stagger offset: ${OFFSET_MINUTES}m (slot for LZ Launcher)"
+          sleep $((OFFSET_MINUTES * 60))
+          echo "slot open — releasing Windows legs"
+
+  build-windows:
+    name: Build Windows (${{ matrix.label }})
+    needs: [check, stagger]
+    if: needs.check.outputs.skip != 'true'
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - label: x64
+            os: windows-latest
+          - label: arm64
+            os: windows-11-arm
+    steps:
+      - name: Checkout release tag
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ needs.check.outputs.tag }}
+          token: ${{ secrets.PAT_TOKEN || secrets.GITHUB_TOKEN }}
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: lts/*
+          cache: npm
+
+      - name: Cache installed dependencies
+        id: node_modules_cache
+        uses: actions/cache@v6
+        with:
+          path: node_modules
+          key: ${{ runner.os }}-node-modules-${{ hashFiles('package-lock.json') }}
+
+      - name: Cache Electron binary download
+        if: steps.node_modules_cache.outputs.cache-hit != 'true'
+        uses: actions/cache@v6
+        with:
+          path: .electron-cache
+          key: ${{ runner.os }}-electron-${{ hashFiles('package-lock.json') }}
+          restore-keys: |
+            ${{ runner.os }}-electron-
+
+      - name: Install dependencies
+        if: steps.node_modules_cache.outputs.cache-hit != 'true'
+        env:
+          electron_config_cache: ${{ github.workspace }}/.electron-cache
+        run: npm ci
+
+      - name: Install Electron binary
+        if: steps.node_modules_cache.outputs.cache-hit != 'true'
+        env:
+          electron_config_cache: ${{ github.workspace }}/.electron-cache
+        run: npx install-electron
+
+      - name: Verify TypeScript & Build
+        run: |
+          node scripts/check/typecheck.mjs
+          node scripts/build/all.mjs --no-package
+
+      - name: Prepare Windows Code Signing Certificate
+        shell: pwsh
+        env:
+          WINDOWS_CERTIFICATE: ${{ secrets.WINDOWS_CERTIFICATE }}
+          WINDOWS_CERTIFICATE_PASSWORD: ${{ secrets.WINDOWS_CERTIFICATE_PASSWORD }}
+          WINDOWS_CODESIGN_CERT_THUMBPRINT: ${{ secrets.WINDOWS_CODESIGN_CERT_THUMBPRINT }}
+        run: |
+          if ([string]::IsNullOrWhiteSpace($env:WINDOWS_CERTIFICATE)) {
+            Write-Warning "WINDOWS_CERTIFICATE secret is not set; Windows artifacts will be packaged unsigned."
+            exit 0
+          }
+          $cleanB64 = $env:WINDOWS_CERTIFICATE -replace '\s+', ''
+          $pfxPath = Join-Path $env:RUNNER_TEMP 'helix-origin-codesign.pfx'
+          [IO.File]::WriteAllBytes($pfxPath, [Convert]::FromBase64String($cleanB64))
+          if (-not [string]::IsNullOrWhiteSpace($env:WINDOWS_CODESIGN_CERT_THUMBPRINT)) {
+            $cert = New-Object System.Security.Cryptography.X509Certificates.X509Certificate2($pfxPath, $env:WINDOWS_CERTIFICATE_PASSWORD)
+            try {
+              $expected = ($env:WINDOWS_CODESIGN_CERT_THUMBPRINT -replace '\s+', '').ToUpperInvariant()
+              if ($cert.Thumbprint.ToUpperInvariant() -ne $expected) {
+                throw "Decoded PFX certificate thumbprint does not match WINDOWS_CODESIGN_CERT_THUMBPRINT."
+              }
+            } finally {
+              $cert.Dispose()
+            }
+          }
+          "HELIX_CODESIGN_PFX=$pfxPath" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+          "HELIX_CODESIGN_PASSWORD=$($env:WINDOWS_CERTIFICATE_PASSWORD)" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+          "HELIX_SIGNING_PREPARED=true" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+          Write-Host "Windows code signing certificate prepared."
+
+      - name: Install osslsigncode (Windows signing)
+        if: env.HELIX_SIGNING_PREPARED == 'true'
+        shell: pwsh
+        run: choco install osslsigncode -y --no-progress
+
+      - name: Install NSIS (Windows installer engine)
+        shell: pwsh
+        run: choco install nsis -y --no-progress
+
+      - name: Build & Package (Windows Setup installer)
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.PAT_TOKEN || secrets.GITHUB_TOKEN }}
+        run: |
+          $cmd = "node scripts/build/all.mjs --target=win"
+          if ($env:HELIX_SIGNING_PREPARED -eq 'true') { $cmd = "$cmd --sign" }
+          Write-Host $cmd
+          Invoke-Expression $cmd
+
+      - name: Verify Windows Code Signatures
+        if: env.HELIX_SIGNING_PREPARED == 'true'
+        shell: pwsh
+        env:
+          WINDOWS_CODESIGN_CERT_THUMBPRINT: ${{ secrets.WINDOWS_CODESIGN_CERT_THUMBPRINT }}
+        run: |
+          $files = Get-ChildItem -Path "build\installer\release" -Filter "*.exe" -ErrorAction SilentlyContinue
+          if (-not $files) {
+            throw "No Windows .exe artifacts found in build/installer/release/ to verify."
+          }
+          $expected = ($env:WINDOWS_CODESIGN_CERT_THUMBPRINT -replace '\s+', '').ToUpperInvariant()
+          foreach ($f in $files) {
+            $sig = Get-AuthenticodeSignature -LiteralPath $f.FullName
+            if ($null -eq $sig.SignerCertificate) {
+              throw "Expected signed executable but no signature found on $($f.Name) (status=$($sig.Status))."
+            }
+            if ($expected -and ($sig.SignerCertificate.Thumbprint.ToUpperInvariant() -ne $expected)) {
+              throw "Signature thumbprint mismatch on $($f.Name)."
+            }
+            Write-Host "Verified Authenticode signature on $($f.Name) (status=$($sig.Status))."
+          }
+
+      - name: Cleanup Windows Code Signing Certificate
+        if: always()
+        shell: pwsh
+        run: |
+          $pfxPath = Join-Path $env:RUNNER_TEMP 'helix-origin-codesign.pfx'
+          if (Test-Path -LiteralPath $pfxPath) {
+            Remove-Item -LiteralPath $pfxPath -Force
+          }
+
+      - name: Upload Windows Artifacts
+        uses: actions/upload-artifact@v7
+        with:
+          name: windows-${{ matrix.label }}
+          path: build/installer/release/*.exe
+          if-no-files-found: error
+
+  attach-windows:
+    name: Attach Windows builds to release
+    needs: [check, build-windows]
+    if: always() && needs.check.outputs.skip != 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download Windows artifacts and verify target release
+        env:
+          GH_TOKEN: ${{ secrets.PAT_TOKEN || github.token }}
+          TAG: ${{ needs.check.outputs.tag }}
+        run: |
+          set -uo pipefail
+          mkdir -p win-artifacts
+          gh run download "${{ github.run_id }}" -R "${{ github.repository }}" -D win-artifacts -p 'windows-*' \
+            || echo "::warning::no Windows artifacts downloaded (both legs may have capacity-cancelled before running)"
+          find win-artifacts -type f | sort || true
+          if ! gh release view "$TAG" -R "${{ github.repository }}" >/dev/null 2>&1; then
+            echo "::error::release $TAG is not published — attach-only: refusing to create a Windows-only release."
+            exit 1
+          fi
+          gh release view "$TAG" -R "${{ github.repository }}" --json body --jq .body > fetched-notes.md
+          echo "target release $TAG verified (attach-only)."
+
+      - name: Attach installers, recompute SHA256SUMS, fill Windows notes slot
+        env:
+          GH_TOKEN: ${{ secrets.PAT_TOKEN || github.token }}
+          TAG: ${{ needs.check.outputs.tag }}
+        run: |
+          set -euo pipefail
+          ATTACHED=$(find win-artifacts -name '*.exe' -printf '%f\n' 2>/dev/null | sort | paste -sd ',' -)
+          MISSING=""
+          echo "$ATTACHED" | grep -q -- '-arm64\.exe$' || MISSING="${MISSING}arm64,"
+          echo "$ATTACHED" | grep 'setup\.exe$' | grep -qv -- '-arm64\.exe$' || MISSING="${MISSING}x64,"
+          echo "attached=${ATTACHED:-none} missing=${MISSING:-none}"
+          if [ -n "$ATTACHED" ]; then
+            mkdir -p existing-assets
+            gh release download "$TAG" -R "${{ github.repository }}" -D existing-assets --clobber
+            rm -f existing-assets/SHA256SUMS.txt
+            find win-artifacts -name '*.exe' -exec cp -v {} existing-assets/ \;
+            (cd existing-assets && sha256sum ./* > ../SHA256SUMS.txt)
+            cat SHA256SUMS.txt
+            # shellcheck disable=SC2046
+            gh release upload "$TAG" $(find win-artifacts -name '*.exe' | sort) SHA256SUMS.txt \
+              -R "${{ github.repository }}" --clobber
+          fi
+          cp fetched-notes.md current-notes.md
+          ATTACHED_CSV="$ATTACHED" MISSING_CSV="$MISSING" \
+          RUN_URL="https://github.com/${{ github.repository }}/actions/runs/${{ github.run_id }}" \
+          python3 - <<'PYEOF'
+          import os, sys
+          attached = [a for a in os.environ.get('ATTACHED_CSV','').split(',') if a]
+          missing = [a for a in os.environ.get('MISSING_CSV','').split(',') if a]
+          run_url = os.environ.get('RUN_URL','')
+          lines = open('current-notes.md', encoding='utf-8').read().splitlines()
+          section = ['', '## 🪟 Windows builds', '',
+                     f'Built by the standalone daily Windows packaging runner ([run]({run_url})):', '']
+          for f in attached: section.append(f'- `{f}` — attached to this release')
+          if not attached: section.append('- No Windows installer attached in this run (hosted Windows runner capacity). The daily workflow retries tomorrow.')
+          for arch in missing: section.append(f'- {arch} installer not attached: build on Windows ({arch}) from source: `node scripts/build/all.mjs --target=win`')
+          section += ['', 'Setup installers are signed when the org codesign certificate is present in CI.', '']
+          out = []
+          filled = False
+          i = 0
+          def fail(msg):
+              print(f'::error::{msg} — aborting without editing notes')
+              sys.exit(1)
+          while i < len(lines):
+              line = lines[i]
+              if line.strip() == '<!-- slot:windows -->':
+                  if filled: fail('duplicate Windows slot')
+                  out.extend(section)
+                  filled = True
+                  i += 1
+                  while i < len(lines) and lines[i].strip() != '<!-- /slot:windows -->': i += 1
+                  if i >= len(lines): fail('unterminated Windows slot (missing <!-- /slot:windows -->)')
+                  i += 1
+                  continue
+              if line == '## 🪟 Windows builds':
+                  if filled: fail('duplicate Windows slot')
+                  out.extend(section)
+                  filled = True
+                  i += 1
+                  while i < len(lines) and not lines[i].startswith('## '): i += 1
+                  continue
+              if line.startswith('## 🪟 Windows'):
+                  fail(f'legacy/foreign Windows section {line!r} found — slot protocol violated')
+              out.append(line); i += 1
+          if not filled: fail('no Windows slot found (expected <!-- slot:windows --> block or filled Windows section)')
+          text = '\n'.join(out).rstrip() + '\n'
+          open('updated-notes.md', 'w', encoding='utf-8').write(text)
+          PYEOF
+          gh release edit "$TAG" -R "${{ github.repository }}" --notes-file updated-notes.md
+          echo "release notes updated (filled Windows slot)."
+
+      - name: Open issue on genuine Windows leg failures (capacity skips exempt)
+        if: always()
+        env:
+          GH_TOKEN: ${{ secrets.PAT_TOKEN || github.token }}
+          TAG: ${{ needs.check.outputs.tag }}
+        run: |
+          set -uo pipefail
+          JOBS_JSON=$(gh api "repos/${{ github.repository }}/actions/runs/${{ github.run_id }}/jobs?per_page=100" 2>/dev/null || echo "")
+          GENUINE=$(echo "$JOBS_JSON" | jq -r '[.jobs[] | select([.steps[]? | select(.conclusion == "failure")] | length > 0) | .name] | join(", ")' 2>/dev/null || echo "")
+          if [ -n "$GENUINE" ]; then
+            {
+              echo "Windows build failed for $TAG (run: https://github.com/${{ github.repository }}/actions/runs/${{ github.run_id }})."
+              echo ""
+              echo "A Windows leg ran steps and failed. The published release is left intact (not deleted) — by the time a rescheduled Windows runner runs, the release is already live. Any installer that did build was attached; please fix the failure so the next release, the next daily Windows run, or a manual windows-build.yml dispatch for this tag can succeed."
+              echo ""
+              echo "Genuine failures: $GENUINE"
+            } > .release-failure.md
+            gh issue create -R "${{ github.repository }}" --title "[release] Windows build failed for $TAG" --body-file .release-failure.md \
+              || echo "::warning::tracking issue creation failed"
+            echo "::error::genuine Windows leg failures: $GENUINE (tracking issue opened; release left intact)"
+            exit 1
+          fi
+          echo "No genuine Windows leg failures (capacity skips only, if any — noted in release notes)."

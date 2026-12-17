@@ -1,0 +1,296 @@
+# Canonical standalone Linux packaging runner (Electron apps only).
+# Copy to .github/workflows/linux-build.yml, replace LZ Launcher,
+# and set this app's stagger slot (OFFSET_MINUTES in the stagger job).
+#
+# Daily self-check design (no release-workflow trigger needed):
+# - Runs on a daily schedule (05:17 UTC, off the top of the hour) and on
+#   manual workflow_dispatch (optional tag input; empty = latest release).
+# - CHECK FIRST: if the target release already has both Linux DMGs
+#   (arm64 + x64), the run skips — no runner time spent.
+# - SCHEDULED SLOTS: hosted Mac pools are capacity-impaired (queue-and-
+#   cancel with zero steps). A stagger gate holds this app's legs until
+#   its org-wide unique slot (LZ 0m, NH Reader 25m, R34V Player 50m;
+#   keep slots >=25m apart) so simultaneous apps never compete.
+# - ATTACH-ONLY: builds attach to the release that triggered this run
+#   (daily = latest release). This workflow NEVER creates a release —
+#   no `gh release create` path; a missing target release fails loudly.
+# - Notes SLOT-FILL model: the main release notes carry NO asset
+#   information, but pre-append comment-marked slots at the bottom (one
+#   per packaging runner: '<!-- slot:linux -->' …pending… '<!-- /slot:linux -->').
+#   Each runner fetches the current body fresh at attach time and
+#   replaces ONLY its marked block with its filled section (markers
+#   removed; re-runs replace its own filled section). No fallbacks: a
+#   missing, duplicated, unterminated, or legacy-shaped Linux section
+#   aborts the attach BEFORE any edit — notes are never mangled.
+# - Runner-failed-start rule: a leg that never started (capacity) is
+#   noted as a manual build for that arch; a leg that ran and failed is
+#   genuine — a `[release] Linux build failed for <tag>` issue opens,
+#   the published release stays intact, fix + re-dispatch (or next day).
+
+name: Linux Build
+run-name: "Linux Build · ${{ github.event_name }} · ${{ github.ref_name }}"
+
+on:
+  schedule:
+    - cron: '17 5 * * *'
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Release tag to check/attach (empty = latest published release)'
+        required: false
+        default: ''
+        type: string
+
+permissions:
+  contents: write
+  actions: read
+  issues: write
+
+concurrency:
+  group: linux-build-daily
+  cancel-in-progress: false
+
+jobs:
+  check:
+    name: Check latest release for Linux assets
+    runs-on: ubuntu-latest
+    outputs:
+      tag: ${{ steps.check.outputs.tag }}
+      skip: ${{ steps.check.outputs.skip }}
+    steps:
+      - name: Resolve target release and scan for DMGs
+        id: check
+        env:
+          GH_TOKEN: ${{ secrets.PAT_TOKEN || github.token }}
+          TAG_IN: ${{ inputs.tag }}
+        run: |
+          set -uo pipefail
+          if [ -n "$TAG_IN" ]; then TAG="$TAG_IN"; else
+            TAG=$(gh release view -R "${{ github.repository }}" --json tagName --jq .tagName)
+          fi
+          echo "target release: $TAG"
+          ASSETS=$(gh release view "$TAG" -R "${{ github.repository }}" --json assets --jq '.assets[].name')
+          echo "$ASSETS"
+          MISSING_CHECK=0
+          for pat in '_amd64\.deb$' '_arm64\.deb$' 'x86_64\.AppImage$' 'aarch64\.AppImage$' '-linux-x64\.tar\.gz$' '-linux-arm64\.tar\.gz$'; do
+            echo "$ASSETS" | grep -q -- "$pat" || MISSING_CHECK=1
+          done
+          if [ "$MISSING_CHECK" -eq 0 ]; then
+            echo "all Linux assets already attached to $TAG — skipping (no runner time spent)."
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "Linux asset(s) missing on $TAG — scheduling builds."
+            echo "skip=false" >> "$GITHUB_OUTPUT"
+          fi
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+
+  stagger:
+    name: Stagger Linux queue slot
+    if: needs.check.outputs.skip != 'true'
+    needs: check
+    runs-on: ubuntu-latest
+    timeout-minutes: 240
+    env:
+      OFFSET_MINUTES: "150"
+    steps:
+      - name: Hold for this app's Linux slot
+        run: |
+          echo "Linux stagger offset: ${OFFSET_MINUTES}m (slot for LZ Launcher)"
+          sleep $((OFFSET_MINUTES * 60))
+          echo "slot open — releasing Linux legs"
+
+  build-linux:
+    name: Build Linux (${{ matrix.label }})
+    needs: [check, stagger]
+    if: needs.check.outputs.skip != 'true'
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - label: x64
+            os: ubuntu-latest
+          - label: arm64
+            os: ubuntu-24.04-arm
+    steps:
+      - name: Checkout release tag
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ needs.check.outputs.tag }}
+          token: ${{ secrets.PAT_TOKEN || secrets.GITHUB_TOKEN }}
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: lts/*
+          cache: npm
+
+      - name: Cache installed dependencies
+        id: node_modules_cache
+        uses: actions/cache@v6
+        with:
+          path: node_modules
+          key: ${{ runner.os }}-node-modules-${{ hashFiles('package-lock.json') }}
+
+      - name: Cache Electron binary download
+        if: steps.node_modules_cache.outputs.cache-hit != 'true'
+        uses: actions/cache@v6
+        with:
+          path: .electron-cache
+          key: ${{ runner.os }}-electron-${{ hashFiles('package-lock.json') }}
+          restore-keys: |
+            ${{ runner.os }}-electron-
+
+      - name: Install dependencies
+        if: steps.node_modules_cache.outputs.cache-hit != 'true'
+        env:
+          electron_config_cache: ${{ github.workspace }}/.electron-cache
+        run: npm ci
+
+      - name: Install Electron binary
+        if: steps.node_modules_cache.outputs.cache-hit != 'true'
+        env:
+          electron_config_cache: ${{ github.workspace }}/.electron-cache
+        run: npx install-electron
+
+      - name: Verify TypeScript & Build
+        run: |
+          node scripts/check/typecheck.mjs
+          node scripts/build/all.mjs --no-package
+
+      - name: Build & Package (Linux artifacts)
+        run: node scripts/build/all.mjs --target=linux
+
+      - name: Upload Linux Artifacts
+        uses: actions/upload-artifact@v7
+        with:
+          name: linux-${{ matrix.label }}
+          path: |
+            build/app/*.deb
+            build/app/*.AppImage
+            build/app/*.tar.gz
+          if-no-files-found: error
+  attach-linux:
+    name: Attach Linux builds to release
+    needs: [check, build-linux]
+    if: always() && needs.check.outputs.skip != 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download Linux artifacts and verify target release
+        env:
+          GH_TOKEN: ${{ secrets.PAT_TOKEN || github.token }}
+          TAG: ${{ needs.check.outputs.tag }}
+        run: |
+          set -uo pipefail
+          mkdir -p linux-artifacts
+          gh run download "${{ github.run_id }}" -R "${{ github.repository }}" -D linux-artifacts -p 'linux-*' \
+            || echo "::warning::no Linux artifacts downloaded (both legs may have capacity-cancelled before running)"
+          find linux-artifacts -type f | sort || true
+          if ! gh release view "$TAG" -R "${{ github.repository }}" >/dev/null 2>&1; then
+            echo "::error::release $TAG is not published — attach-only: refusing to create a Linux-only release."
+            exit 1
+          fi
+          gh release view "$TAG" -R "${{ github.repository }}" --json body --jq .body > fetched-notes.md
+          echo "target release $TAG verified (attach-only)."
+
+      - name: Attach DMGs, recompute SHA256SUMS, append Linux notes section
+        env:
+          GH_TOKEN: ${{ secrets.PAT_TOKEN || github.token }}
+          TAG: ${{ needs.check.outputs.tag }}
+        run: |
+          set -euo pipefail
+          ATTACHED=$(find linux-artifacts \( -name '*.deb' -o -name '*.AppImage' -o -name '*.tar.gz' \) -printf '%f\n' 2>/dev/null | sort | paste -sd ',' -)
+          MISSING=""
+          echo "$ATTACHED" | grep -q '_amd64\.deb$' || MISSING="${MISSING}x64,"
+          echo "$ATTACHED" | grep -q '_arm64\.deb$' || MISSING="${MISSING}arm64,"
+          echo "attached=${ATTACHED:-none} missing=${MISSING:-none}"
+          if [ -n "$ATTACHED" ]; then
+            mkdir -p existing-assets
+            gh release download "$TAG" -R "${{ github.repository }}" -D existing-assets --clobber
+            rm -f existing-assets/SHA256SUMS.txt
+            find linux-artifacts \( -name '*.deb' -o -name '*.AppImage' -o -name '*.tar.gz' \) -exec cp -v {} existing-assets/ \;
+            (cd existing-assets && sha256sum ./* > ../SHA256SUMS.txt)
+            cat SHA256SUMS.txt
+            # shellcheck disable=SC2046
+            gh release upload "$TAG" $(find linux-artifacts \( -name '*.deb' -o -name '*.AppImage' -o -name '*.tar.gz' \) | sort) SHA256SUMS.txt \
+              -R "${{ github.repository }}" --clobber
+          fi
+          cp fetched-notes.md current-notes.md
+          ATTACHED_CSV="$ATTACHED" MISSING_CSV="$MISSING" \
+          RUN_URL="https://github.com/${{ github.repository }}/actions/runs/${{ github.run_id }}" \
+          python3 - <<'PYEOF'
+          import os, sys
+          attached = [a for a in os.environ.get('ATTACHED_CSV','').split(',') if a]
+          missing = [a for a in os.environ.get('MISSING_CSV','').split(',') if a]
+          run_url = os.environ.get('RUN_URL','')
+          lines = open('current-notes.md', encoding='utf-8').read().splitlines()
+          section = ['', '## 🐧 Linux builds', '',
+                     f'Built by the standalone daily Linux workflow ([run]({run_url})):', '']
+          for f in attached: section.append(f'- `{f}` — attached to this release')
+          if not attached: section.append('- No Linux artifacts attached in this run (hosted Linux runner capacity). The daily workflow retries tomorrow.')
+          for arch in missing: section.append(f'- {arch} artifacts not attached: build on Linux ({arch}) from source: `node scripts/build/all.mjs --target=linux`')
+          section += ['', 'Linux artifacts: .deb (Debian/Ubuntu), .AppImage (any distro), .tar.gz (portable).', '']
+          # Slot-fill ONLY: replace our marked pending block, or our own
+          # previously filled section. Anything else mac-shaped (legacy
+          # publish-time sections), or a missing/duplicated/unterminated
+          # slot, aborts BEFORE any edit — notes are never mangled.
+          out = []
+          filled = False
+          i = 0
+          def fail(msg):
+              print(f'::error::{msg} — aborting without editing notes')
+              sys.exit(1)
+          while i < len(lines):
+              line = lines[i]
+              if line.strip() == '<!-- slot:linux -->':
+                  if filled: fail('duplicate Linux slot')
+                  out.extend(section)
+                  filled = True
+                  i += 1
+                  while i < len(lines) and lines[i].strip() != '<!-- /slot:linux -->': i += 1
+                  if i >= len(lines): fail('unterminated Linux slot (missing <!-- /slot:linux -->)')
+                  i += 1
+                  continue
+              if line == '## 🐧 Linux builds':
+                  if filled: fail('duplicate Linux slot')
+                  # Our own previously filled slot (markers were removed
+                  # when it was filled) — replace it in place.
+                  out.extend(section)
+                  filled = True
+                  i += 1
+                  while i < len(lines) and not lines[i].startswith('## '): i += 1
+                  continue
+              if line.startswith('## 🐧 Linux'):
+                  fail(f'legacy/foreign Linux section {line!r} found — slot protocol violated')
+              out.append(line); i += 1
+          if not filled: fail('no Linux slot found (expected <!-- slot:linux --> block or filled Linux section)')
+          text = '\n'.join(out).rstrip() + '\n'
+          open('updated-notes.md', 'w', encoding='utf-8').write(text)
+          PYEOF
+          gh release edit "$TAG" -R "${{ github.repository }}" --notes-file updated-notes.md
+          echo "release notes updated (appended Linux section at bottom)."
+
+      - name: Open issue on genuine Linux leg failures (capacity skips exempt)
+        if: always()
+        env:
+          GH_TOKEN: ${{ secrets.PAT_TOKEN || github.token }}
+          TAG: ${{ needs.check.outputs.tag }}
+        run: |
+          set -uo pipefail
+          JOBS_JSON=$(gh api "repos/${{ github.repository }}/actions/runs/${{ github.run_id }}/jobs?per_page=100" 2>/dev/null || echo "")
+          GENUINE=$(echo "$JOBS_JSON" | jq -r '[.jobs[] | select([.steps[]? | select(.conclusion == "failure")] | length > 0) | .name] | join(", ")' 2>/dev/null || echo "")
+          if [ -n "$GENUINE" ]; then
+            {
+              echo "Linux build failed for $TAG (run: https://github.com/${{ github.repository }}/actions/runs/${{ github.run_id }})."
+              echo ""
+              echo "A Linux leg ran steps and failed. The published release is left intact (not deleted) — by the time a rescheduled Linux runner runs, the release is already live. Any DMG that did build was attached; please fix the failure so the next release, the next daily Linux run, or a manual linux-build.yml dispatch for this tag can succeed."
+              echo ""
+              echo "Genuine failures: $GENUINE"
+            } > .release-failure.md
+            gh issue create -R "${{ github.repository }}" --title "[release] Linux build failed for $TAG" --body-file .release-failure.md \
+              || echo "::warning::tracking issue creation failed"
+            echo "::error::genuine Linux leg failures: $GENUINE (tracking issue opened; release left intact)"
+            exit 1
+          fi
+          echo "No genuine Linux leg failures (capacity skips only, if any — noted in release notes)."

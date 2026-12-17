@@ -1,3 +1,12 @@
+# Release workflow — NOTES ONLY. This workflow creates the GitHub
+# release (Latest) with template-rendered notes and pre-appended
+# packaging-runner slots. It builds/packages NOTHING: assets are
+# handled by the standalone per-platform packaging runners
+# (windows-build.yml / linux-build.yml / macos-build.yml), each a
+# daily-check workflow that attaches its assets to the latest release
+# and fills only its own slot. Re-running this workflow never rewrites
+# an existing release's notes (filled slots cannot be mangled).
+
 name: Release
 run-name: "Release · ${{ github.event_name }} · ${{ github.ref_name }}"
 
@@ -14,304 +23,20 @@ on:
 
 permissions:
   contents: write
-  actions: write
 
 concurrency:
   group: release-${{ github.ref }}
   cancel-in-progress: false
 
 jobs:
-  # Packaging happens once, in CI dispatched by this workflow: the
-  # probe passes the release tag to ci.yml as its dispatch ref, the
-  # tag-ref dispatch runs the lab electron-package profile and
-  # uploads per-OS artifacts, and the probe waits for that run.
-  # The release reuses its artifacts for this exact commit — no
-  # second macOS runner queue — and only builds when CI produced
-  # none. Branch-push CI never builds or packages (validation only).
-  probe:
-    name: Find CI packaging artifacts
-    runs-on: ubuntu-latest
-    timeout-minutes: 120
-    outputs:
-      found: ${{ steps.find.outputs.found }}
-      run_id: ${{ steps.find.outputs.run_id }}
-    steps:
-      - name: Dispatch packaging CI for this tag
-        env:
-          GH_TOKEN: ${{ secrets.PAT_TOKEN || github.token }}
-          TAG_NAME: ${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.ref_name }}
-        run: |
-          # Pass the tag to CI explicitly: dispatch ci.yml with the
-          # tag as its ref. That dispatch (ref_type: tag) runs the
-          # packaging job (electron-package profile, uploads
-          # packaged-* artifacts) — no reliance on a coincident tag
-          # push trigger or its path filters. Non-fatal on failure:
-          # the poll below still finds any existing tag CI run, and
-          # the package job builds as fallback.
-          if gh workflow run ci.yml -R "${{ github.repository }}" --ref "$TAG_NAME"; then echo "dispatched ci.yml packaging for $TAG_NAME"; else echo "::warning::could not dispatch ci.yml for $TAG_NAME — polling for an existing tag CI run, else fallback build"; fi
-
-      - name: Locate successful CI run for this commit
-        id: find
-        env:
-          GH_TOKEN: ${{ secrets.PAT_TOKEN || github.token }}
-          TAG_NAME: ${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.ref_name }}
-        run: |
-          # Poll for the dispatched tag CI run: match by tag branch
-          # (not SHA — a manually dispatched release runs from main,
-          # whose SHA differs from the tag's), ignoring cancelled
-          # runs, wait for completion, and only reuse when the run
-          # actually uploaded packaged artifacts. A same-SHA branch
-          # validation run has no artifacts and must never be
-          # mistaken for the packaging run.
-          FOUND=false; RUN_ID=""
-          for i in $(seq 1 90); do
-            MATCH=$(gh run list -R "${{ github.repository }}" --workflow ci.yml --limit 30 --json databaseId,headSha,headBranch,status,conclusion --jq "[.[] | select(.headBranch == \"$TAG_NAME\" and .conclusion != \"cancelled\")][0] // empty")
-            if [ -n "$MATCH" ]; then
-              RUN_ID=$(echo "$MATCH" | jq -r '.databaseId')
-              STATUS=$(echo "$MATCH" | jq -r '.status')
-              CONCL=$(echo "$MATCH" | jq -r '.conclusion // empty')
-              echo "tag CI run $RUN_ID status=$STATUS conclusion=$CONCL (poll $i)"
-              if [ "$STATUS" = "completed" ]; then
-                # Partial-reuse rule (all runners): a platform whose
-                # packaged artifact exists is reused; a platform whose
-                # job never started (zero steps = runner never
-                # acquired in time while others succeeded) is a
-                # capacity skip — publish proceeds without it, notes
-                # say manual build until a rescheduled run succeeds.
-                # A job that ran steps and failed is a genuine
-                # failure: no partial reuse (fallback, where the
-                # publish guard re-trips genuine failures).
-                ART_NAMES=$(gh api "repos/${{ github.repository }}/actions/runs/$RUN_ID/artifacts" --jq '.artifacts[].name' 2>/dev/null || echo "")
-                JOBS_JSON=$(gh api "repos/${{ github.repository }}/actions/runs/$RUN_ID/jobs?per_page=100" 2>/dev/null || echo "")
-                PRESENT=0; GENUINE_FAIL=0
-                for spec in "windows:packaged-windows-latest:windows" "linux:packaged-ubuntu-latest:ubuntu|linux"; do
-                  PLAT=$(echo "$spec" | cut -d: -f1); ART=$(echo "$spec" | cut -d: -f2); PAT=$(echo "$spec" | cut -d: -f3-)
-                  HAS=$(echo "$ART_NAMES" | grep -c "^${ART}$" || true)
-                  INFO=$(echo "$JOBS_JSON" | jq -r --arg pat "$PAT" '[.jobs[] | select(.name | ascii_downcase | test($pat))][0] | "\(.conclusion // "none") \([.steps // [] | length])"' 2>/dev/null || echo "")
-                  CONCL=$(echo "$INFO" | awk '{print $1}'); STEPS=$(echo "$INFO" | awk '{print $2}')
-                  echo "platform $PLAT: artifact=$HAS conclusion=$CONCL steps=$STEPS"
-                  if [ "${HAS:-0}" -gt 0 ]; then PRESENT=$((PRESENT+1));
-                  elif [ "${STEPS:-0}" -eq 0 ]; then echo "platform $PLAT: runner never acquired — capacity skip";
-                  else GENUINE_FAIL=1; echo "platform $PLAT: genuinely failed — blocking partial reuse"; fi
-                done
-                if [ "$GENUINE_FAIL" -eq 0 ] && [ "$PRESENT" -gt 0 ]; then FOUND=true; echo "reusing packaged artifacts for $PRESENT platform(s)"; fi
-                break
-              fi
-            fi
-            sleep 60
-          done
-          if [ "$FOUND" = "true" ]; then echo "found=true" >> "$GITHUB_OUTPUT"; echo "run_id=$RUN_ID" >> "$GITHUB_OUTPUT"; echo "CI packaging artifacts from run $RUN_ID — release will reuse them."; else echo "found=false" >> "$GITHUB_OUTPUT"; echo "No completed tag CI run with packaged artifacts for ${{ github.sha }} — falling back to building in this workflow."; fi
-
-  package:
-    # Static name (no matrix expression): this job is skipped whenever
-    # the probe reuses CI artifacts, and a skipped matrix job renders
-    # with the raw ${{ matrix.label }} text in the Actions UI.
-    name: Package (fallback)
-    needs: probe
-    if: needs.probe.outputs.found != 'true'
-    runs-on: ${{ matrix.os }}
-    # Runner-capacity failures (a job never acquires a runner) must
-    # not block publishing the platforms that did build: the publish
-    # guard distinguishes never-started legs (skip + manual-build
-    # note) from genuine failures (trip), for every platform.
-    continue-on-error: true
-    strategy:
-      fail-fast: false
-      # Windows exe installer (NSIS) + Linux deb/AppImage/tarball,
-      # each built on its native runner (the packager refuses
-      # cross-packaging). No macOS leg here: DMGs are built by the
-      # standalone macos-build.yml after publish (decoupled — hosted
-      # macOS capacity must never block the Windows/Linux release).
-      # Fallback only: normally the tag-push CI run already packaged
-      # this commit and publish reuses its artifacts.
-      matrix:
-        include:
-          - label: Windows
-            os: windows-latest
-            cmd: node scripts/build/all.mjs --target=win
-          - label: Linux
-            os: ubuntu-latest
-            cmd: node scripts/build/all.mjs --target=linux
-
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v7
-        with:
-          token: ${{ secrets.PAT_TOKEN || secrets.GITHUB_TOKEN }}
-
-      - name: Setup Node.js
-        uses: actions/setup-node@v7
-        with:
-          node-version: lts/*
-          cache: npm
-
-      # Installed-dependencies cache: exact lockfile-keyed hit skips
-      # `npm ci` + Electron install entirely (including postinstalls).
-      # Exact key only — NO restore-keys: a partial restore from an
-      # older lockfile could pair stale postinstall outputs (Electron
-      # dist/path.txt, native prebuilds) with a newer manifest.
-      - name: Cache installed dependencies
-        id: node_modules_cache
-        uses: actions/cache@v6
-        with:
-          path: node_modules
-          key: ${{ runner.os }}-node-modules-${{ hashFiles('package-lock.json') }}
-
-      # Prepackaged Electron binary cache: @electron/get reuses the
-      # downloaded zip from electron_config_cache (read by
-      # electron/install.js), so `npm ci` and `install-electron` skip
-      # the ~110 MB download on cache hits (keyed by the lockfile,
-      # which pins the Electron version). Fallback for node_modules
-      # cache misses.
-      - name: Cache Electron binary download
-        if: steps.node_modules_cache.outputs.cache-hit != 'true'
-        uses: actions/cache@v6
-        with:
-          path: .electron-cache
-          key: ${{ runner.os }}-electron-${{ hashFiles('package-lock.json') }}
-          restore-keys: |
-            ${{ runner.os }}-electron-
-
-      - name: Install dependencies
-        if: steps.node_modules_cache.outputs.cache-hit != 'true'
-        env:
-          electron_config_cache: ${{ github.workspace }}/.electron-cache
-        run: npm ci
-
-      - name: Install Electron binary
-        if: steps.node_modules_cache.outputs.cache-hit != 'true'
-        env:
-          electron_config_cache: ${{ github.workspace }}/.electron-cache
-        run: npx install-electron
-
-      - name: Verify TypeScript & Build
-        run: |
-          node scripts/check/typecheck.mjs
-          node scripts/build/all.mjs --no-package
-
-      - name: Prepare Windows Code Signing Certificate
-        if: matrix.label == 'Windows'
-        shell: pwsh
-        env:
-          WINDOWS_CERTIFICATE: ${{ secrets.WINDOWS_CERTIFICATE }}
-          WINDOWS_CERTIFICATE_PASSWORD: ${{ secrets.WINDOWS_CERTIFICATE_PASSWORD }}
-          WINDOWS_CODESIGN_CERT_THUMBPRINT: ${{ secrets.WINDOWS_CODESIGN_CERT_THUMBPRINT }}
-        run: |
-          if ([string]::IsNullOrWhiteSpace($env:WINDOWS_CERTIFICATE)) {
-            Write-Warning "WINDOWS_CERTIFICATE secret is not set; Windows artifacts will be packaged unsigned."
-            exit 0
-          }
-          $cleanB64 = $env:WINDOWS_CERTIFICATE -replace '\s+', ''
-          $pfxPath = Join-Path $env:RUNNER_TEMP 'helix-origin-codesign.pfx'
-          [IO.File]::WriteAllBytes($pfxPath, [Convert]::FromBase64String($cleanB64))
-          if (-not [string]::IsNullOrWhiteSpace($env:WINDOWS_CODESIGN_CERT_THUMBPRINT)) {
-            $cert = New-Object System.Security.Cryptography.X509Certificates.X509Certificate2($pfxPath, $env:WINDOWS_CERTIFICATE_PASSWORD)
-            try {
-              $expected = ($env:WINDOWS_CODESIGN_CERT_THUMBPRINT -replace '\s+', '').ToUpperInvariant()
-              if ($cert.Thumbprint.ToUpperInvariant() -ne $expected) {
-                throw "Decoded PFX certificate thumbprint does not match WINDOWS_CODESIGN_CERT_THUMBPRINT."
-              }
-            } finally {
-              $cert.Dispose()
-            }
-          }
-          "HELIX_CODESIGN_PFX=$pfxPath" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
-          "HELIX_CODESIGN_PASSWORD=$($env:WINDOWS_CERTIFICATE_PASSWORD)" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
-          "HELIX_SIGNING_PREPARED=true" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
-          Write-Host "Windows code signing certificate prepared."
-
-      - name: Install osslsigncode (Windows signing)
-        if: matrix.label == 'Windows' && env.HELIX_SIGNING_PREPARED == 'true'
-        shell: pwsh
-        run: choco install osslsigncode -y --no-progress
-
-      - name: Install NSIS (Windows installer engine)
-        if: matrix.label == 'Windows'
-        shell: pwsh
-        run: choco install nsis -y --no-progress
-
-      - name: Build & Package
-        shell: pwsh
-        env:
-          GH_TOKEN: ${{ secrets.PAT_TOKEN || secrets.GITHUB_TOKEN }}
-          SIGN_ARG: ${{ matrix.label == 'Windows' && env.HELIX_SIGNING_PREPARED == 'true' && '--sign' || '' }}
-        run: |
-          $cmd = "${{ matrix.cmd }}"
-          if ($env:SIGN_ARG) { $cmd = "$cmd $env:SIGN_ARG" }
-          Write-Host $cmd
-          Invoke-Expression $cmd
-
-      - name: Verify Windows Code Signatures
-        if: matrix.label == 'Windows' && env.HELIX_SIGNING_PREPARED == 'true'
-        shell: pwsh
-        env:
-          WINDOWS_CODESIGN_CERT_THUMBPRINT: ${{ secrets.WINDOWS_CODESIGN_CERT_THUMBPRINT }}
-        run: |
-          $files = Get-ChildItem -Path "build\installer\release" -Filter "*.exe" -ErrorAction SilentlyContinue
-          if (-not $files) {
-            throw "No Windows .exe artifacts found in build/installer/release/ to verify."
-          }
-          $expected = ($env:WINDOWS_CODESIGN_CERT_THUMBPRINT -replace '\s+', '').ToUpperInvariant()
-          foreach ($f in $files) {
-            $sig = Get-AuthenticodeSignature -LiteralPath $f.FullName
-            if ($null -eq $sig.SignerCertificate) {
-              throw "Expected signed executable but no signature found on $($f.Name) (status=$($sig.Status))."
-            }
-            if ($expected -and ($sig.SignerCertificate.Thumbprint.ToUpperInvariant() -ne $expected)) {
-              throw "Signature thumbprint mismatch on $($f.Name)."
-            }
-            Write-Host "Verified Authenticode signature on $($f.Name) (status=$($sig.Status))."
-          }
-
-      - name: Cleanup Windows Code Signing Certificate
-        if: always() && matrix.label == 'Windows'
-        shell: pwsh
-        run: |
-          $pfxPath = Join-Path $env:RUNNER_TEMP 'helix-origin-codesign.pfx'
-          if (Test-Path -LiteralPath $pfxPath) {
-            Remove-Item -LiteralPath $pfxPath -Force
-          }
-
-      - name: Upload Release Artifacts
-        uses: actions/upload-artifact@v7
-        with:
-          name: lz-launcher-${{ matrix.label }}
-          path: |
-            build/installer/release/*.exe
-            build/app/*.dmg
-            build/app/*.deb
-            build/app/*.tar.gz
-            build/app/*.AppImage
-          if-no-files-found: ignore
-
   publish:
     name: Publish GitHub Release
-    needs: [probe, package]
-    if: always() && (needs.probe.outputs.found == 'true' || needs.package.result == 'success')
     runs-on: ubuntu-latest
     steps:
       - name: Checkout (for CHANGELOG release-notes rendering)
         uses: actions/checkout@v7
-
-      - name: Download all OS artifacts
-        if: needs.probe.outputs.found != 'true'
-        uses: actions/download-artifact@v8
         with:
-          path: artifacts
-          merge-multiple: true
-
-      - name: Download CI packaging artifacts for this commit
-        if: needs.probe.outputs.found == 'true'
-        env:
-          GH_TOKEN: ${{ secrets.PAT_TOKEN || github.token }}
-        run: gh run download "${{ needs.probe.outputs.run_id }}" -R "${{ github.repository }}" -D artifacts
-
-      - name: Generate SHA256SUMS.txt
-        run: |
-          cd artifacts
-          find . -type f -exec sha256sum {} + > SHA256SUMS.txt
-          cat SHA256SUMS.txt
-
+          token: ${{ secrets.PAT_TOKEN || secrets.GITHUB_TOKEN }}
       # Release notes are rendered automatically from the matching
       # CHANGELOG.md section into the org release-notes template
       # (emoji headings, at-a-glance table, highlights, upgrade table,
@@ -378,14 +103,14 @@ jobs:
             echo ""
             echo "| Audience | Action | Why |"
             echo "|---|---|---|"
-            echo "| All users | Install $TAG | See What changed below; each platform packaging runner appends its own asset details at the bottom of these notes |"
+            echo "| All users | Install $TAG | See What changed below; each platform packaging runner fills its own slot at the bottom of these notes |"
             echo ""
             echo "## ✅ Verification"
             echo ""
             echo "| Check | Result | Evidence |"
             echo "|---|---|---|"
-            echo "| Typecheck | passed | \`node scripts/check/typecheck.mjs\` (CI) |"
-            echo "| Build + packaging (Windows) | passed | \`node scripts/build/all.mjs --target=win\` (CI) |"
+            echo "| Release notes | passed | Rendered from the CHANGELOG.md $VERSION section by this workflow |"
+            echo "| Platform assets | see slots below | Attached by the standalone packaging runners (windows/linux/macos), each verifying its own build |"
             echo "| Secret hygiene | passed | No secrets/local paths in tracked notes |"
             echo ""
             echo "## 🔗 Links"
@@ -397,107 +122,37 @@ jobs:
             echo ""
             echo "Thanks to everyone who contributed."
             echo ""
+            echo "<!-- slot:windows -->"
+            echo "## 🪟 Windows builds"
+            echo ""
+            echo "_Pending the daily Windows packaging runner._"
+            echo ""
+            echo "<!-- /slot:windows -->"
+            echo ""
+            echo "<!-- slot:linux -->"
+            echo "## 🐧 Linux builds"
+            echo ""
+            echo "_Pending the daily Linux packaging runner._"
+            echo ""
+            echo "<!-- /slot:linux -->"
+            echo ""
             echo "<!-- slot:macos -->"
             echo "## 🍎 macOS builds"
             echo ""
-            echo "_Pending the daily macOS packaging runner — it checks this release daily, builds missing DMGs in its scheduled slot, and fills this section._"
+            echo "_Pending the daily macOS packaging runner._"
             echo ""
             echo "<!-- /slot:macos -->"
-            echo ""
-            echo "<!-- slot:missing-platforms -->"
-            echo "<!-- /slot:missing-platforms -->"
           } > .release-notes.md
-          cat .release-notes.md
-
-      - name: Note missing platform builds (runner capacity skips)
-        run: |
-          MISSING=0
-          {
-            echo ""
-            echo "## ⚠️ Some platform builds not included in this release"
-            echo ""
-            echo "The following platform runner(s) never came online during this release (capacity), so their artifacts are not attached. Build locally from source until a runner succeeds for a release — artifacts can be attached afterwards. Platforms that did build are unaffected:"
-            echo ""
-            find artifacts -name '*.exe' -print -quit | grep -q . || { echo "- Windows (.exe installer): \`node scripts/build/all.mjs --target=win\`"; MISSING=1; }
-            find artifacts \( -name '*.deb' -o -name '*.AppImage' -o -name '*.tar.gz' \) -print -quit | grep -q . || { echo "- Linux (.deb/.AppImage/.tar.gz): \`node scripts/build/all.mjs --target=linux\`"; MISSING=1; }
-            echo ""
-          } > .missing-platforms.md
-          # Marker slot protocol: fill the pre-appended missing-platforms
-          # block, or remove it entirely when nothing is missing. A
-          # malformed/missing slot aborts BEFORE publishing (never mangle).
-          MISSING="$MISSING" python3 - <<'PYEOF'
-          import os, pathlib, sys
-          lines = pathlib.Path('.release-notes.md').read_text(encoding='utf-8').splitlines()
-          starts = [i for i,l in enumerate(lines) if l.strip() == '<!-- slot:missing-platforms -->']
-          ends = [i for i,l in enumerate(lines) if l.strip() == '<!-- /slot:missing-platforms -->']
-          if len(starts) != 1 or len(ends) != 1 or ends[0] < starts[0]:
-              print('::error::missing-platforms slot markers malformed — aborting before publish')
-              sys.exit(1)
-          repl = []
-          if os.environ.get('MISSING') == '1':
-              repl = pathlib.Path('.missing-platforms.md').read_text(encoding='utf-8').strip().splitlines()
-          out = lines[:starts[0]] + repl + lines[ends[0]+1:]
-          pathlib.Path('.release-notes.md').write_text('\n'.join(out).rstrip() + '\n', encoding='utf-8')
-          print('missing-platforms slot filled' if repl else 'missing-platforms slot removed (nothing missing)')
-          PYEOF
-
-      # Exemption rule (all runners): a leg whose runner never came
-      # online (zero steps) skips publishing without that platform;
-      # a leg that ran and failed is a genuine failure and trips here.
-      - name: Fail publish on genuine platform failures (runner-skip only exempt)
-        env:
-          GH_TOKEN: ${{ secrets.PAT_TOKEN || github.token }}
-          PROBE_FOUND: ${{ needs.probe.outputs.found }}
-          PROBE_RUN_ID: ${{ needs.probe.outputs.run_id }}
-        run: |
-          set -uo pipefail
-          if [ "$PROBE_FOUND" = "true" ]; then SRC_RUN="$PROBE_RUN_ID"; else SRC_RUN="${{ github.run_id }}"; fi
-          JOBS_JSON=$(gh api "repos/${{ github.repository }}/actions/runs/$SRC_RUN/jobs?per_page=100" 2>/dev/null || echo "")
-          FAIL=0; GENUINE=""
-          check_platform() {
-            label="$1"; pat="$2"; present="$3"
-            if [ "$present" = "yes" ]; then echo "$label present — ok."; return; fi
-            INFO=$(echo "$JOBS_JSON" | jq -r --arg pat "$pat" '[.jobs[] | select(.name | ascii_downcase | test($pat))][0] | "\(.conclusion // "none") \([.steps // [] | length])"' 2>/dev/null || echo "")
-            CONCL=$(echo "$INFO" | awk '{print $1}'); STEPS=$(echo "$INFO" | awk '{print $2}')
-            echo "$label missing; source leg conclusion=$CONCL steps=$STEPS"
-            if [ "${STEPS:-0}" -eq 0 ]; then
-              echo "$label runner never acquired — capacity skip; publishing without it (manual-build note appended)."
-            else
-              echo "::error::$label leg ran $STEPS steps and failed — genuine failure, blocking publish."
-              FAIL=1; GENUINE="${GENUINE} $label;"
-            fi
-          }
-          WIN_PRESENT=$(find artifacts -name '*.exe' -print -quit | grep -q . && echo yes || echo no)
-          LINUX_PRESENT=$(find artifacts \( -name '*.deb' -o -name '*.AppImage' -o -name '*.tar.gz' \) -print -quit | grep -q . && echo yes || echo no)
-          check_platform "Windows" "windows" "$WIN_PRESENT"
-          check_platform "Linux" "ubuntu|linux" "$LINUX_PRESENT"
-          if [ "$FAIL" -eq 1 ]; then
-            {
-              echo "Release packaging failed for $TAG (run: https://github.com/${{ github.repository }}/actions/runs/${{ github.run_id }})."
-              echo ""
-              echo "A platform leg ran and failed; no prior CI artifacts substituted. The published release is left intact (not deleted) — by the time a rescheduled runner runs, the release is already live. Please fix the failure so the next release, or a re-run of this tag to attach late assets, can succeed."
-              echo ""
-              echo "Genuine failures:${GENUINE:- see gate log above}"
-            } > .release-failure.md
-            gh issue create --repo "${{ github.repository }}" --title "[release] Release failed for $TAG" --body-file .release-failure.md || echo "::warning::tracking issue creation failed"
-          fi
-          exit $FAIL
-
-      - name: Publish GitHub Release
+      - name: Publish GitHub Release (notes only — assets by packaging runners)
         env:
           GH_TOKEN: ${{ secrets.PAT_TOKEN || github.token }}
         run: |
           TAG="${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.ref_name }}"
-          mapfile -d '' files < <(find artifacts -type f ! -name 'SHA256SUMS.txt' -print0 | sort -z)
           if gh release view "$TAG" --repo "${{ github.repository }}" >/dev/null 2>&1; then
-            echo "Release $TAG already exists — uploading late artifacts + updating notes."
-            gh release upload "$TAG" "${files[@]}" artifacts/SHA256SUMS.txt \
-              --repo "${{ github.repository }}" --clobber
-            gh release edit "$TAG" --repo "${{ github.repository }}" \
-              --notes-file .release-notes.md --draft=false
+            echo "Release $TAG already exists — leaving notes and assets untouched."
+            echo "Re-running cannot mangle filled packaging slots; the standalone packaging runners own all assets."
           else
-            gh release create "$TAG" "${files[@]}" artifacts/SHA256SUMS.txt \
-              --repo "${{ github.repository }}" \
+            gh release create "$TAG" --repo "${{ github.repository }}" \
               --title "LZ Launcher $TAG" \
               --latest \
               --notes-file .release-notes.md
