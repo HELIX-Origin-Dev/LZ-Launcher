@@ -3,6 +3,7 @@ import fsp from 'fs/promises';
 import path from 'path';
 import type {
   AzGameEntry,
+  BlogPostDetail,
   BlogPostItem,
   CatalogQuery,
   CatalogResult,
@@ -24,6 +25,7 @@ import {
   mergeMirrorLists,
   parseAzGamesHtml,
   parseBlogHtml,
+  parseBlogPostHtml,
   parseCatalogHtml,
   parseCatalogTagsHtml,
   parseDevelopersHtml,
@@ -497,6 +499,72 @@ export async function getListGames(listRef: string): Promise<GameSummary[]> {
   const games = parseProfileCollectionHtml(html);
   if (games.length > 0) cacheSet(cacheKey, games, 5 * 60 * 1000, 60 * 60 * 1000);
   return games;
+}
+
+/**
+ * Games by one developer for the in-app Community → Developers view.
+ * Accepts a developer slug, a site path (`/developer/<slug>/`), or a
+ * full developer URL. Developer pages render the same game-card grid
+ * as lists, so the collection parser serves them (catalog parser as
+ * fallback). Cached per auth scope, like getListGames.
+ */
+export async function getDeveloperGames(devRef: string): Promise<GameSummary[]> {
+  const ref = (devRef || '').trim();
+  if (!ref) return [];
+
+  let path: string;
+  if (/^https?:\/\//i.test(ref) || ref.startsWith('//')) {
+    try {
+      path = new URL(ref.startsWith('//') ? `https:${ref}` : ref).pathname;
+    } catch {
+      return [];
+    }
+  } else if (ref.startsWith('/')) {
+    path = ref;
+  } else {
+    path = `/developer/${ref.split('/').map(encodeURIComponent).join('/')}`;
+  }
+  if (!path.endsWith('/')) path += '/';
+
+  const cacheKey = `developer-games:${path}:${authCacheScope()}`;
+  const hit = await cacheGet<GameSummary[]>(cacheKey);
+  if (hit) return hit;
+
+  const html = await fetchHtml(`${LEWDZONE_BASE_URL}${path}`);
+  let games = parseProfileCollectionHtml(html);
+  if (games.length === 0) games = parseCatalogHtml(html, 1).games;
+  if (games.length > 0) cacheSet(cacheKey, games, 5 * 60 * 1000, 60 * 60 * 1000);
+  return games;
+}
+
+/** Full blog article for the in-app reader (parser-sanitized HTML). */
+export async function getBlogPost(postRef: string): Promise<BlogPostDetail | null> {
+  const ref = (postRef || '').trim();
+  if (!ref) return null;
+
+  let path: string;
+  if (/^https?:\/\//i.test(ref) || ref.startsWith('//')) {
+    try {
+      path = new URL(ref.startsWith('//') ? `https:${ref}` : ref).pathname;
+    } catch {
+      return null;
+    }
+  } else if (ref.startsWith('/')) {
+    path = ref;
+  } else {
+    path = `/${ref.split('/').map(encodeURIComponent).join('/')}`;
+  }
+  if (!path.endsWith('/')) path += '/';
+  const slug = path.split('/').filter(Boolean).pop() || '';
+
+  const cacheKey = `blog-post:${path}`;
+  const hit = await cacheGet<BlogPostDetail>(cacheKey);
+  if (hit) return hit;
+
+  const html = await fetchHtml(`${LEWDZONE_BASE_URL}${path}`);
+  const post = parseBlogPostHtml(html, slug, `${LEWDZONE_BASE_URL}${path}`);
+  if (post.html) cacheSet(cacheKey, post, 30 * 60 * 1000, 24 * 60 * 60 * 1000);
+  return post;
 }
 
 export async function searchQuick(query: string): Promise<QuickSearchItem[]> {

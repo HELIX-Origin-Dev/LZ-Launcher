@@ -12,6 +12,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - **Installer sidebar overlay:** corrected copy that still carried another app's tagline/features ("DESKTOP VIDEO PLAYER / True Hard Filters / Built-In AdShield / Offline Video Library") — now LZ Launcher's own ("DESKTOP GAME LAUNCHER", Multi-Host Download Manager, Save-Preserving Updates, Offline Game Library).
 - **Modern-XP visual alignment (org standard):** installer gains the bevel separator between sidebar and content, 44px topbar row, and standard 38×28px captions; app primary/secondary buttons adopt the installer's gradient + deep-border + inset-bevel treatment (new `$color-accent-deep` token).
 - **Release asset filenames are version-free:** Linux tarball/AppImage/deb (and macOS DMG) no longer embed the version in their filenames — like the Setup exe, the version lives in the tag and release title (internal package metadata still carries it).
+- **Community opens in-app:** Developers now open a games view (shared ListGamesView with enrichment/preview, fed by a new `getDeveloperGames` store call) instead of the browser; blog posts open an in-app reader (parser-sanitized article HTML with absolutized media); leaderboard users open an in-app detail panel (external profile remains one button inside it). Lists/A–Z already opened in-app and are unchanged. List/catalog pagination is now fixed-position (pinned pager in the fixed-height column; sticky bottom bar on Catalog) so arrows never jump on short last pages.
 
 ## [0.8.0] - 2026-12-16
 

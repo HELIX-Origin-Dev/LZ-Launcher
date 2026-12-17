@@ -2,6 +2,7 @@ import * as cheerio from 'cheerio';
 import type { AnyNode, Element, Text } from 'domhandler';
 import type {
   AzGameEntry,
+  BlogPostDetail,
   BlogPostItem,
   CatalogQuery,
   CatalogResult,
@@ -748,6 +749,51 @@ export function parseBlogHtml(html: string): BlogPostItem[] {
   });
 
   return posts;
+}
+
+/**
+ * Full blog article for the in-app reader: title/date from the
+ * article header, body = the <article> content with ads/nav/share
+ * chrome removed, relative URLs absolutized, then run through the
+ * same sanitizer as game changelogs (scripts/handlers stripped).
+ */
+export function parseBlogPostHtml(html: string, slug: string, url: string): BlogPostDetail {
+  const $ = cheerio.load(html);
+  const $article = $('article').first();
+  const title =
+    cleanText($article.find('h1').first().text()) ||
+    cleanText($('h1').first().text()) ||
+    cleanText($('meta[property="og:title"]').attr('content') || '');
+
+  // Date: <time> if present, else a leading bare-date paragraph.
+  let date = cleanText($article.find('time').first().text()) || undefined;
+  const $clone = $article.clone();
+  if (!date) {
+    const $firstP = $clone.find('p').first();
+    const firstText = cleanText($firstP.text());
+    if (/^[A-Z][a-z]+ \d{1,2}, \d{4}$/.test(firstText)) {
+      date = firstText;
+      $firstP.remove();
+    }
+  }
+  $clone.find('h1').first().remove();
+  $clone.find('script, style, ins, iframe, object, embed, form, nav, aside, button').remove();
+  $clone.find('a[href]').each((_, a) => {
+    const href = $(a).attr('href');
+    if (href) $(a).attr('href', resolveLewdZoneUrl(href));
+  });
+  $clone.find('img[src]').each((_, img) => {
+    const src = $(img).attr('src');
+    if (src) $(img).attr('src', resolveLewdZoneUrl(src));
+  });
+
+  return {
+    slug,
+    title,
+    url,
+    date,
+    html: sanitizeChangelogHtml($clone) || '',
+  };
 }
 
 export function parseAzGamesHtml(html: string): AzGameEntry[] {

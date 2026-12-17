@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
+  ArrowLeft,
   ArrowUpRight,
+  ExternalLink,
   Gamepad2,
   List,
   Newspaper,
@@ -11,13 +13,15 @@ import {
 } from 'lucide-react';
 import type {
   AzGameEntry,
+  BlogPostDetail,
   BlogPostItem,
   CommunityTab,
   DeveloperItem,
   LeaderboardData,
+  LeaderboardUser,
   ProfileListItem,
 } from '../../shared/types';
-import { ListGamesView } from '../components/ListGamesView';
+import { ListGamesView, profileListViewProps } from '../components/ListGamesView';
 import { Badge } from '../components/ui/Badge';
 import { Button } from '../components/ui/Button';
 import { EmptyState } from '../components/ui/EmptyState';
@@ -42,8 +46,12 @@ interface CommunityPageProps {
 export function CommunityPage({ openGame, blur, notify }: CommunityPageProps) {
   const [tab, setTab] = useState<CommunityTab>('developers');
   const [developers, setDevelopers] = useState<DeveloperItem[]>([]);
+  const [selectedDeveloper, setSelectedDeveloper] = useState<DeveloperItem | null>(null);
   const [lists, setLists] = useState<ProfileListItem[]>([]);
   const [selectedList, setSelectedList] = useState<ProfileListItem | null>(null);
+  const [selectedPost, setSelectedPost] = useState<BlogPostItem | null>(null);
+  const [postDetail, setPostDetail] = useState<BlogPostDetail | null>(null);
+  const [selectedUser, setSelectedUser] = useState<LeaderboardUser | null>(null);
   const [posts, setPosts] = useState<BlogPostItem[]>([]);
   const [az, setAz] = useState<AzGameEntry[]>([]);
   const [board, setBoard] = useState<LeaderboardData>({ topUsers: [], rules: [] });
@@ -106,6 +114,9 @@ export function CommunityPage({ openGame, blur, notify }: CommunityPageProps) {
               onClick={() => {
                 setTab(t.id);
                 setSelectedList(null);
+                setSelectedDeveloper(null);
+                setSelectedPost(null);
+                setSelectedUser(null);
               }}
             >
               <Icon size={14} /> {t.label}
@@ -121,7 +132,22 @@ export function CommunityPage({ openGame, blur, notify }: CommunityPageProps) {
           description="Fetching the latest content from LewdZone."
         />
       ) : tab === 'developers' ? (
-        developers.length === 0 ? (
+        selectedDeveloper ? (
+          <ListGamesView
+            title={selectedDeveloper.name}
+            externalUrl={selectedDeveloper.url}
+            metaItems={[selectedDeveloper.plays ? `${selectedDeveloper.plays} plays` : ''].filter(Boolean)}
+            loadGames={async () =>
+              (await window.desktop?.store.getDeveloperGames(selectedDeveloper.url || selectedDeveloper.slug)) ||
+              []
+            }
+            loadKey={`dev:${selectedDeveloper.slug}`}
+            backLabel="Back to Developers"
+            onBack={() => setSelectedDeveloper(null)}
+            openGame={openGame}
+            blur={blur}
+          />
+        ) : developers.length === 0 ? (
           <EmptyState icon={<Users size={22} />} title="No developers found" description="Try refreshing." />
         ) : (
           <div className={styles.devGrid}>
@@ -129,8 +155,8 @@ export function CommunityPage({ openGame, blur, notify }: CommunityPageProps) {
               <button
                 key={dev.slug}
                 className={styles.devCard}
-                onClick={() => openExternal(dev.url)}
-                title={`Open ${dev.name} on LewdZone`}
+                onClick={() => setSelectedDeveloper(dev)}
+                title={`View games by ${dev.name}`}
               >
                 {dev.covers.length > 0 ? (
                   <span className={styles.devCovers}>
@@ -151,7 +177,6 @@ export function CommunityPage({ openGame, blur, notify }: CommunityPageProps) {
                 )}
                 <span className={styles.devNameRow}>
                   <span className={styles.devName}>{dev.name}</span>
-                  <ArrowUpRight size={14} className={styles.devOpenIcon} />
                 </span>
                 <span className={styles.devMeta}>
                   {dev.gameCount !== undefined
@@ -165,7 +190,12 @@ export function CommunityPage({ openGame, blur, notify }: CommunityPageProps) {
         )
       ) : tab === 'lists' ? (
         selectedList ? (
-          <ListGamesView item={selectedList} onBack={() => setSelectedList(null)} openGame={openGame} blur={blur} />
+          <ListGamesView
+            {...profileListViewProps(selectedList)}
+            onBack={() => setSelectedList(null)}
+            openGame={openGame}
+            blur={blur}
+          />
         ) : lists.length === 0 ? (
           <EmptyState icon={<List size={22} />} title="No lists found" description="Try refreshing." />
         ) : (
@@ -211,12 +241,46 @@ export function CommunityPage({ openGame, blur, notify }: CommunityPageProps) {
           </div>
         )
       ) : tab === 'blog' ? (
-        posts.length === 0 ? (
+        selectedPost ? (
+          <div>
+            <div className={styles.postTopBar}>
+              <Button variant="ghost" size="sm" onClick={() => { setSelectedPost(null); setPostDetail(null); }}>
+                <ArrowLeft size={13} /> Back to Blog
+              </Button>
+              <Button variant="ghost" size="sm" onClick={() => openExternal(selectedPost.url)}>
+                <ExternalLink size={13} /> Open on LewdZone
+              </Button>
+            </div>
+            <article className={styles.postArticleView}>
+              <h2>{postDetail?.title || selectedPost.title}</h2>
+              {(postDetail?.date || selectedPost.date) && (
+                <p className={styles.postDate}>{postDetail?.date || selectedPost.date}</p>
+              )}
+              {postDetail ? (
+                // Parser-sanitized upstream (scripts/handlers stripped, URLs absolutized).
+                <div dangerouslySetInnerHTML={{ __html: postDetail.html }} />
+              ) : (
+                <p className={styles.muted}>Loading article…</p>
+              )}
+            </article>
+          </div>
+        ) : posts.length === 0 ? (
           <EmptyState icon={<Newspaper size={22} />} title="No posts found" description="Try refreshing." />
         ) : (
           <div className={styles.postList}>
             {posts.map((post) => (
-              <button key={post.slug} className={styles.postCard} onClick={() => openExternal(post.url)}>
+              <button
+                key={post.slug}
+                className={styles.postCard}
+                onClick={() => {
+                  setSelectedPost(post);
+                  setPostDetail(null);
+                  void window.desktop?.store
+                    .getBlogPost(post.url || post.slug)
+                    .then((detail) => setPostDetail(detail))
+                    .catch(() => notify('Could not load that article.'));
+                }}
+              >
                 <span className={styles.postBody}>
                   {post.date && <span className={styles.postDate}>{post.date}</span>}
                   <strong>{post.title}</strong>
@@ -259,11 +323,28 @@ export function CommunityPage({ openGame, blur, notify }: CommunityPageProps) {
         <div className={styles.boardLayout}>
           <section className={styles.panel}>
             <h2>Top Users</h2>
+            {selectedUser && (
+              <div className={styles.userDetail}>
+                <div className={styles.userDetailMain}>
+                  <span className={styles.userName}>{selectedUser.username}</span>
+                  {selectedUser.tier && <Badge tone="accent">{selectedUser.tier}</Badge>}
+                  {selectedUser.note && <span className={styles.userNote}>{selectedUser.note}</span>}
+                </div>
+                <Button variant="ghost" size="sm" onClick={() => openExternal(selectedUser.url)}>
+                  <ExternalLink size={13} /> View on LewdZone
+                </Button>
+              </div>
+            )}
             {board.topUsers.length === 0 ? (
               <p className={styles.muted}>No ranked members returned. Try refreshing.</p>
             ) : (
               board.topUsers.map((user, i) => (
-                <button key={user.url} className={styles.userRow} onClick={() => openExternal(user.url)}>
+                <button
+                  key={user.url}
+                  className={styles.userRow}
+                  onClick={() => setSelectedUser((prev) => (prev?.url === user.url ? null : user))}
+                  aria-expanded={selectedUser?.url === user.url}
+                >
                   <span className={styles.userRank}>#{i + 1}</span>
                   <span className={styles.userName}>{user.username}</span>
                   {user.tier && <Badge tone="accent">{user.tier}</Badge>}

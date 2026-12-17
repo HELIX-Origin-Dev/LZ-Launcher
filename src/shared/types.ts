@@ -307,6 +307,15 @@ export interface BlogPostItem {
   excerpt?: string;
 }
 
+/** Full in-app blog article (parser-sanitized HTML, safe to render). */
+export interface BlogPostDetail {
+  slug: string;
+  title: string;
+  url: string;
+  date?: string;
+  html: string;
+}
+
 export interface AzGameEntry {
   slug: string;
   title: string;

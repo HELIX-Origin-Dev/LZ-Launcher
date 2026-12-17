@@ -20,7 +20,18 @@ import { EmptyState } from './ui/EmptyState';
 import styles from './ListGamesView.module.scss';
 
 interface ListGamesViewProps {
-  item: ProfileListItem;
+  title: string;
+  description?: string;
+  /** Static meta segments (author, saves, visibility…) under the title. */
+  metaItems?: string[];
+  /** View count chip with eye icon, when the source provides one. */
+  views?: number;
+  externalUrl?: string;
+  /** Games loader (list games / developer games — same row shape). */
+  loadGames: () => Promise<GameSummary[]>;
+  /** Identity key: changing it resets page/sort/selection. */
+  loadKey: string;
+  backLabel: string;
   onBack: () => void;
   openGame: (slug: string) => void;
   blur?: boolean;
@@ -62,7 +73,19 @@ function gameMetaLine(game: GameSummary): string {
  * ranked game rows, and a selected-game preview pane. Rows select the
  * preview; the preview button opens the in-app Game Detail.
  */
-export function ListGamesView({ item, onBack, openGame, blur }: ListGamesViewProps) {
+export function ListGamesView({
+  title,
+  description,
+  metaItems,
+  views,
+  externalUrl,
+  loadGames,
+  loadKey,
+  backLabel,
+  onBack,
+  openGame,
+  blur,
+}: ListGamesViewProps) {
   const [games, setGames] = useState<GameSummary[]>([]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState('');
@@ -70,22 +93,21 @@ export function ListGamesView({ item, onBack, openGame, blur }: ListGamesViewPro
   const [page, setPage] = useState(1);
   const [selectedSlug, setSelectedSlug] = useState('');
 
-  const itemKey = `${item.id || ''}|${item.url || ''}`;
-  const prevItemKeyRef = useRef(itemKey);
+  const prevItemKeyRef = useRef(loadKey);
 
   useEffect(() => {
     let cancelled = false;
     setLoading(true);
     setLoadError('');
-    if (prevItemKeyRef.current !== itemKey) {
-      prevItemKeyRef.current = itemKey;
+    if (prevItemKeyRef.current !== loadKey) {
+      prevItemKeyRef.current = loadKey;
       setPage(1);
       setSortMode('rank');
       setSelectedSlug('');
     }
     (async () => {
       try {
-        const res = await window.desktop?.store.getListGames(item.url || item.id);
+        const res = await loadGames();
         if (cancelled || !res) return;
         setGames(res);
 
@@ -142,7 +164,7 @@ export function ListGamesView({ item, onBack, openGame, blur }: ListGamesViewPro
         }
       } catch (err: unknown) {
         if (!cancelled) {
-          setLoadError(err instanceof Error ? err.message : 'Failed to load this list.');
+          setLoadError(err instanceof Error ? err.message : 'Failed to load games.');
         }
       } finally {
         if (!cancelled) setLoading(false);
@@ -151,7 +173,8 @@ export function ListGamesView({ item, onBack, openGame, blur }: ListGamesViewPro
     return () => {
       cancelled = true;
     };
-  }, [item.id, item.url, itemKey]);
+    // loadGames is a fresh closure per render at call sites; loadKey scopes reloads.
+  }, [loadKey]);
 
   const sortedGames = useMemo(() => {
     const copy = [...games];
@@ -184,33 +207,19 @@ export function ListGamesView({ item, onBack, openGame, blur }: ListGamesViewPro
     : [];
   const previewMain = selected ? selected.coverUrl || selected.previewImages?.[0] || '' : '';
 
-  const gamesLabel =
-    games.length > 0
-      ? `${games.length} game${games.length === 1 ? '' : 's'}`
-      : item.gameCount !== undefined
-        ? `${item.gameCount} game${item.gameCount === 1 ? '' : 's'}`
-        : '';
-  const metaText = [
-    item.author ? `by ${item.author}` : '',
-    gamesLabel,
-    item.viewCount !== undefined ? `${item.viewCount.toLocaleString()} views` : '',
-    item.saveCount !== undefined ? `${item.saveCount} save${item.saveCount === 1 ? '' : 's'}` : '',
-    item.visibility || '',
-  ]
-    .filter(Boolean)
-    .join(' · ');
+  const gamesLabel = games.length > 0 ? `${games.length} game${games.length === 1 ? '' : 's'}` : '';
 
   return (
     <div className={styles.page}>
       <div className={styles.topBar}>
         <Button variant="ghost" size="sm" onClick={onBack}>
-          <ArrowLeft size={13} /> Back to Lists
+          <ArrowLeft size={13} /> {backLabel}
         </Button>
-        {item.url && (
+        {externalUrl && (
           <Button
             variant="ghost"
             size="sm"
-            onClick={() => void window.desktop?.app.openExternal(item.url)}
+            onClick={() => void window.desktop?.app.openExternal(externalUrl)}
           >
             <ExternalLink size={13} /> Open on LewdZone
           </Button>
@@ -218,43 +227,40 @@ export function ListGamesView({ item, onBack, openGame, blur }: ListGamesViewPro
       </div>
 
       <div className={styles.header}>
-        <h2>{item.title}</h2>
-        {metaText && (
+        <h2>{title}</h2>
+        {(gamesLabel || views !== undefined || (metaItems && metaItems.length > 0)) && (
           <div className={styles.meta}>
-            {item.author && <span>by {item.author}</span>}
             {gamesLabel && <span>{gamesLabel}</span>}
-            {item.viewCount !== undefined && (
+            {views !== undefined && (
               <span className={styles.metaItem}>
-                <Eye size={12} /> {item.viewCount.toLocaleString()}
+                <Eye size={12} /> {views.toLocaleString()}
               </span>
             )}
-            {item.saveCount !== undefined && (
-              <span>{`${item.saveCount} save${item.saveCount === 1 ? '' : 's'}`}</span>
-            )}
-            {item.visibility && <span>{item.visibility}</span>}
-            {item.isAutomatic && <span>Auto-updated</span>}
+            {(metaItems || []).map((m) => (
+              <span key={m}>{m}</span>
+            ))}
           </div>
         )}
-        {item.description && <p className={styles.description}>{item.description}</p>}
+        {description && <p className={styles.description}>{description}</p>}
       </div>
 
       {loading ? (
         <EmptyState
           icon={<RefreshCw size={20} />}
-          title="Loading list..."
-          description="Fetching the games in this list."
+          title="Loading games..."
+          description="Fetching the games."
         />
       ) : loadError ? (
         <EmptyState
           icon={<List size={22} />}
-          title="Couldn't load this list"
+          title="Couldn't load games"
           description={loadError}
         />
       ) : games.length === 0 ? (
         <EmptyState
           icon={<List size={22} />}
-          title="No games in this list"
-          description="Games in this list will appear here."
+          title="No games found"
+          description="Games will appear here."
         />
       ) : (
         <div className={styles.layout}>
@@ -410,4 +416,23 @@ export function ListGamesView({ item, onBack, openGame, blur }: ListGamesViewPro
       )}
     </div>
   );
+}
+
+/** Adapter: a LewdZone list item → ListGamesView props. */
+export function profileListViewProps(item: ProfileListItem): Omit<ListGamesViewProps, 'onBack' | 'openGame' | 'blur'> {
+  return {
+    title: item.title,
+    description: item.description,
+    externalUrl: item.url,
+    views: item.viewCount,
+    metaItems: [
+      item.author ? `by ${item.author}` : '',
+      item.saveCount !== undefined ? `${item.saveCount} save${item.saveCount === 1 ? '' : 's'}` : '',
+      item.visibility || '',
+      item.isAutomatic ? 'Auto-updated' : '',
+    ].filter(Boolean),
+    loadGames: async () => (await window.desktop?.store.getListGames(item.url || item.id)) || [],
+    loadKey: `${item.id || ''}|${item.url || ''}`,
+    backLabel: 'Back to Lists',
+  };
 }

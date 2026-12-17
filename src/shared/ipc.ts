@@ -96,6 +96,8 @@ export const IpcChannel = {
     getLeaderboard: 'store:getLeaderboard',
     getCommunityLists: 'store:getCommunityLists',
     getListGames: 'store:getListGames',
+    getDeveloperGames: 'store:getDeveloperGames',
+    getBlogPost: 'store:getBlogPost',
     clearCache: 'store:clearCache',
     getCacheStats: 'store:getCacheStats',
   },
@@ -259,6 +261,8 @@ export interface DesktopBridge {
     getLeaderboard: (forceRefresh?: boolean) => Promise<LeaderboardData>;
     getCommunityLists: (forceRefresh?: boolean) => Promise<ProfileListItem[]>;
     getListGames: (listRef: string) => Promise<import('./types').GameSummary[]>;
+    getDeveloperGames: (devRef: string) => Promise<import('./types').GameSummary[]>;
+    getBlogPost: (postRef: string) => Promise<import('./types').BlogPostDetail | null>;
     clearCache: () => Promise<void>;
     getCacheStats: () => Promise<CacheStats>;
   };

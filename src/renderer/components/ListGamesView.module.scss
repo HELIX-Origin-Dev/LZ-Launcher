@@ -110,6 +110,10 @@
   display: flex;
   flex-direction: column;
   gap: 8px;
+  // Grow to fill the fixed-height column so the pager stays pinned
+  // to the bottom on short last pages (arrows never reposition).
+  flex: 1;
+  min-height: 0;
 }
 
 // Fixed row height (96px thumb + 2x10px padding). No flex stretching:

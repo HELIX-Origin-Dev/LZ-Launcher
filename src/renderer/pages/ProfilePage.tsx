@@ -22,7 +22,7 @@ import type {
 import { formatPlaytime, getPlatformLabel } from '../../shared/format';
 import { isSlugTitle, normalizeGameSummary } from '../../shared/gameSummary';
 import { GameCard } from '../components/GameCard';
-import { ListGamesView } from '../components/ListGamesView';
+import { ListGamesView, profileListViewProps } from '../components/ListGamesView';
 import { Button } from '../components/ui/Button';
 import { Badge } from '../components/ui/Badge';
 import { EmptyState } from '../components/ui/EmptyState';
@@ -403,7 +403,11 @@ export function ProfilePage({ authState, library, navigate, openGame }: ProfileP
             )
           ) : tab === 'lists' ? (
             selectedList ? (
-              <ListGamesView item={selectedList} onBack={() => setSelectedList(null)} openGame={openGame} />
+              <ListGamesView
+                {...profileListViewProps(selectedList)}
+                onBack={() => setSelectedList(null)}
+                openGame={openGame}
+              />
             ) : profileLists.length === 0 ? (
               <EmptyState
                 icon={<List size={22} />}

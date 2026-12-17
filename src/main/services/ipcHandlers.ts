@@ -39,6 +39,8 @@ import {
   getHomeData,
   getLeaderboard,
   getListGames,
+  getDeveloperGames,
+  getBlogPost,
   getStoreCacheStats,
   getVersionNotes,
   hydrateStoreCache,
@@ -264,6 +266,10 @@ export function registerIpcHandlers(deps: IpcHandlerDeps): void {
     getCommunityLists(Boolean(forceRefresh))
   );
   ipcMain.handle(IpcChannel.store.getListGames, (_e, listRef?: string) => getListGames(String(listRef || '')));
+  ipcMain.handle(IpcChannel.store.getDeveloperGames, (_e, devRef?: string) =>
+    getDeveloperGames(String(devRef || ''))
+  );
+  ipcMain.handle(IpcChannel.store.getBlogPost, (_e, postRef?: string) => getBlogPost(String(postRef || '')));
   ipcMain.handle(IpcChannel.store.clearCache, () => clearStoreCache());
   ipcMain.handle(IpcChannel.store.getCacheStats, async () => {
     await hydrateStoreCache().catch(() => undefined);
