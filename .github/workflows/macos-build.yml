@@ -11,6 +11,10 @@
 #   independent matrix legs (fail-fast: false), attaches whatever built
 #   to the already-published release, recomputes SHA256SUMS.txt, and
 #   rewrites the macOS section of the release notes.
+# - ATTACH-ONLY: builds always attach to the release that triggered this
+#   workflow (inputs.tag). This workflow NEVER creates a release — there
+#   is no 'gh release create' path; if the target release does not exist
+#   it fails loudly instead of publishing a mac-only release.
 # - Runner-failed-start rule (all runners): a leg that never started
 #   (zero/cancelled-without-running steps = capacity) is noted in the
 #   release notes as a manual build for that arch — no issue. A leg that
@@ -134,9 +138,11 @@ jobs:
             || echo "::warning::no macOS artifacts downloaded (both legs may have capacity-cancelled before running)"
           find mac-artifacts -type f | sort || true
           if ! gh release view "$TAG" -R "${{ github.repository }}" >/dev/null 2>&1; then
-            echo "::error::release $TAG is not published yet — this workflow must run AFTER release.yml has published it."
+            echo "::error::release $TAG is not published yet — this workflow must run AFTER release.yml has published it. Attach-only: refusing to create a macOS-only release."
             exit 1
           fi
+          # Attach-only guarantee: from here on this workflow only uploads
+          # assets to (and edits notes of) the existing $TAG release.
           echo "release $TAG exists — proceeding to attach."
 
       - name: Attach DMGs, recompute SHA256SUMS, rewrite macOS notes section
