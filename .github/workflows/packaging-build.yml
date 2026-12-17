@@ -341,9 +341,9 @@ jobs:
           end_marker = f'<!-- /slot:{slot} -->'
           lines = open('current-notes.md', encoding='utf-8').read().splitlines()
           if attached:
-              gen = [f'- `{f}` — attached to this release' for f in attached]
+              gen = [f"**{arch}**: " + ', '.join(f'`{f}`' for f in attached)]
           else:
-              gen = [f'- {arch} artifacts not attached in this run (runner capacity or failure — see workflow run: {run_url}). Build from source: `{manual}`']
+              gen = [f'**{arch}**: not attached in this run (runner capacity or failure — see workflow run: {run_url}). Build from source: `{manual}`']
           def fail(msg):
               print(f'::error::{msg} — aborting this arch fill without editing notes')
               sys.exit(1)
@@ -357,6 +357,8 @@ jobs:
               if lines[j].startswith('## '):
                   end = j; break
           def own_arch(line):
+              if line.startswith(f'**{arch}**:'): return True
+              # Previous fill format ("- `file` — attached…") migrates too.
               m = re.match(r'^- `([^`]+)`', line)
               if not m: return False
               fn = m.group(1)
