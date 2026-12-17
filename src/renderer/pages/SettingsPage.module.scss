@@ -5,9 +5,28 @@
   flex-direction: column;
   gap: t.$space-5;
   padding: t.$space-6;
-  max-width: 920px;
+  max-width: t.$content-max-width;
   margin: 0 auto;
   width: 100%;
+}
+
+// Mixed-size card grid: wide cards span both columns, companions
+// pair up — no more single narrow centered column.
+.cardsGrid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: t.$space-5;
+  align-items: start;
+}
+
+.cardWide {
+  grid-column: 1 / -1;
+}
+
+@media (max-width: 70rem) {
+  .cardsGrid {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 
 .header {

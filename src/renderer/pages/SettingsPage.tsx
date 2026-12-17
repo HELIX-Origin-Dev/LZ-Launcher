@@ -194,7 +194,8 @@ export function SettingsPage({ settings, authState, onSettingsPatch, navigate }:
         </div>
       )}
 
-      <section className={styles.card}>
+      <div className={styles.cardsGrid}>
+      <section className={`${styles.card} ${styles.cardWide}`}>
         <h2>
           <FolderCog size={16} /> Storage & Extraction
         </h2>
@@ -608,7 +609,7 @@ export function SettingsPage({ settings, authState, onSettingsPatch, navigate }:
         )}
       </section>
 
-      <section className={styles.card}>
+      <section className={`${styles.card} ${styles.cardWide}`}>
         <h2>
           <Sliders size={16} /> Global Excluded Tags & Cache
         </h2>
@@ -664,7 +665,7 @@ export function SettingsPage({ settings, authState, onSettingsPatch, navigate }:
         </div>
       </section>
 
-      <section className={styles.card}>
+      <section className={`${styles.card} ${styles.cardWide}`}>
         <h2>
           <MessageSquare size={16} /> Community & Disclaimer
         </h2>
@@ -712,6 +713,7 @@ export function SettingsPage({ settings, authState, onSettingsPatch, navigate }:
           </div>
         </div>
       </section>
+      </div>
     </div>
   );
 }
