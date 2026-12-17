@@ -232,9 +232,8 @@ jobs:
           echo "tag=$TAG" >> "$GITHUB_OUTPUT"
 
   build-windows:
-    name: Build Windows (${{ matrix.label }})
+    name: Build Windows
     needs: [check]
-    if: needs.check.outputs.need_windows == 'true'
     runs-on: ${{ matrix.os }}
     timeout-minutes: 120
     strategy:
@@ -379,9 +378,8 @@ jobs:
 
 
   build-linux:
-    name: Build Linux (${{ matrix.label }})
+    name: Build Linux
     needs: [check]
-    if: needs.check.outputs.need_linux == 'true'
     runs-on: ${{ matrix.os }}
     timeout-minutes: 120
     strategy:
@@ -462,9 +460,8 @@ jobs:
 
 
   build-macos:
-    name: Build macOS (${{ matrix.label }})
+    name: Build macOS
     needs: [check]
-    if: needs.check.outputs.need_macos == 'true'
     runs-on: ${{ matrix.os }}
     timeout-minutes: 120
     strategy:
@@ -1132,7 +1129,7 @@ jobs:
           FAILED_LINES=()
           check_arch() {
             plat="$1"; arch="$2"; title="$3"
-            GENUINE=$(echo "$JOBS_JSON" | jq -r --arg p "$plat" --arg a "$arch" '[.jobs[] | select(.name | startswith("Build " + $p + " (" + $a + ")")) | select([.steps[]? | select(.conclusion == "failure")] | length > 0) | .name] | join(", ")' 2>/dev/null || echo "")
+            GENUINE=$(echo "$JOBS_JSON" | jq -r --arg p "$plat" --arg a "$arch" '[.jobs[] | select(.name | startswith("Build " + $p)) | select(.name | test("(^|[, (])" + $a + "([,)]|$)")) | select([.steps[]? | select(.conclusion == "failure")] | length > 0) | .name] | join(", ")' 2>/dev/null || echo "")
             if [ -n "$GENUINE" ]; then
               FAILED_LINES+=("- **$title:** $GENUINE")
               FAIL=1
