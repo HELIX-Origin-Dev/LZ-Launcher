@@ -1,18 +1,22 @@
-# Canonical standalone packaging workflow (Electron apps only).
-# Copy to .github/workflows/packaging-build.yml, replace LZ Launcher,
+# Release Scan — daily backup scanner (Electron apps only).
+# Copy to .github/workflows/release-scan.yml, replace LZ Launcher,
 # and set smart-queue gates (priority LZ > NH > R34V > next app built).
+# Schedule-only (no manual trigger): once daily it checks the latest
+# release, builds only missing assets, attaches them, and fills slots.
+# Primary packaging happens in release.yml right after publish.
 #
 # ONE packaging workflow per app for ALL three platforms (matrix), with
 # the isolation logic built in so platforms cannot interfere:
-# - Daily schedule (05:17 UTC) + manual workflow_dispatch (optional tag;
-#   empty = latest release). The release workflow itself is notes-only.
+# - Daily schedule (05:17 UTC) only (schedule-only backup; no manual
+#   trigger — manual republish goes through release.yml). Checks the
+#   latest published release.
 # - CHECK (ubuntu): resolves the target release and emits a matrix with
 #   ONLY the legs whose assets are missing (per arch/platform). When
 #   nothing is missing the whole run skips its builds.
-# - SMART QUEUE: macOS legs wait in ubuntu gate jobs until same-pool
-#   legs of higher-priority apps finish (priority LZ > NH > R34V > next
-#   app built; WAIT_REPOS baked per app). Windows/Linux gates: none
-#   (healthy pools, legs start immediately).
+# - SMART QUEUE: per-pool ubuntu gate jobs (windows/linux/macos x
+#   x64/arm64) wait only while higher-priority same-pool legs are
+#   actually queued/running (priority LZ > NH > R34V > next app built;
+#   WAIT_REPOS baked per app). Dormant when pools are healthy.
 # - BUILD: one matrix job, fail-fast false — a capacity-cancelled or
 #   failed leg never cancels other platforms/arches.
 # - ATTACH (per-platform ubuntu jobs, serialized windows -> linux ->
@@ -25,19 +29,12 @@
 #   ONE issue per run listing only genuinely failed legs. ATTACH-ONLY:
 #   never creates a release.
 
-name: Packaging Build
-run-name: "Packaging Build · ${{ github.event_name }} · ${{ github.ref_name }}"
+name: Release Scan
+run-name: "Release Scan · ${{ github.event_name }} · ${{ github.ref_name }}"
 
 on:
   schedule:
     - cron: '17 5 * * *'
-  workflow_dispatch:
-    inputs:
-      tag:
-        description: 'Release tag to check/attach (empty = latest published release)'
-        required: false
-        default: ''
-        type: string
 
 permissions:
   contents: write
@@ -45,7 +42,7 @@ permissions:
   issues: write
 
 concurrency:
-  group: packaging-build-daily
+  group: release-scan-daily
   cancel-in-progress: false
 
 jobs:
@@ -67,12 +64,9 @@ jobs:
         id: check
         env:
           GH_TOKEN: ${{ secrets.PAT_TOKEN || github.token }}
-          TAG_IN: ${{ inputs.tag }}
         run: |
           set -uo pipefail
-          if [ -n "$TAG_IN" ]; then TAG="$TAG_IN"; else
-            TAG=$(gh release view -R "${{ github.repository }}" --json tagName --jq .tagName)
-          fi
+          TAG=$(gh release view -R "${{ github.repository }}" --json tagName --jq .tagName)
           echo "target release: $TAG"
           ASSETS=$(gh release view "$TAG" -R "${{ github.repository }}" --json assets --jq '.assets[].name')
           echo "$ASSETS"
@@ -130,10 +124,15 @@ jobs:
           # Knowledge sources (jobs API, per pool label): live load in
           # higher-priority repos, recent queue lag (started-created),
           # recent zero-step failures. Healthy pool -> proceed at once.
+          list_rids() {
+            for wf in release.yml release-scan.yml; do
+              gh run list -R "$1" --workflow "$wf" -L 3 --json databaseId,status --jq "$2" 2>/dev/null
+            done
+          }
           assess_pool() {
             for other in $WAIT_REPOS ${{ github.repository }} ""; do
               [ -n "$other" ] || continue
-              for rid in $(gh run list -R "$other" --workflow packaging-build.yml -L 3 --json databaseId,status --jq '.[] | .databaseId' 2>/dev/null); do
+              for rid in $(list_rids "$other" '.[] | .databaseId' 2>/dev/null); do
                 gh api "repos/$other/actions/runs/$rid/jobs?per_page=100" --jq '.jobs[] | select(.labels | index(env.POOL_LABEL)) | {name,status,conclusion,created_at,started_at,steps:(.steps|length)}' 2>/dev/null || true
               done
             done
@@ -149,8 +148,8 @@ jobs:
           while [ "$(date +%s)" -lt "$deadline" ]; do
             BUSY=""
             for other in $WAIT_REPOS; do
-              for rid in $(gh run list -R "$other" --workflow packaging-build.yml -L 3 --json databaseId,status --jq '.[] | select(.status != "completed") | .databaseId' 2>/dev/null); do
-                JOBS=$(gh api "repos/$other/actions/runs/$rid/jobs?per_page=100" --jq '.jobs[] | select(.name == ("Build " + env.PLAT + ":" + env.ARCH)) | .status' 2>/dev/null || true)
+              for rid in $(list_rids "$other" '.[] | select(.status != "completed") | .databaseId' 2>/dev/null); do
+                JOBS=$(gh api "repos/$other/actions/runs/$rid/jobs?per_page=100" --jq '.jobs[] | select(.labels | index(env.POOL_LABEL)) | select(.name | startswith("Build")) | .status' 2>/dev/null || true)
                 if echo "$JOBS" | grep -Eq '^(queued|in_progress|waiting)$'; then BUSY="$other run $rid ($PLAT:$ARCH/$JOBS)"; fi
               done
             done
@@ -181,10 +180,15 @@ jobs:
           # Knowledge sources (jobs API, per pool label): live load in
           # higher-priority repos, recent queue lag (started-created),
           # recent zero-step failures. Healthy pool -> proceed at once.
+          list_rids() {
+            for wf in release.yml release-scan.yml; do
+              gh run list -R "$1" --workflow "$wf" -L 3 --json databaseId,status --jq "$2" 2>/dev/null
+            done
+          }
           assess_pool() {
             for other in $WAIT_REPOS ${{ github.repository }} ""; do
               [ -n "$other" ] || continue
-              for rid in $(gh run list -R "$other" --workflow packaging-build.yml -L 3 --json databaseId,status --jq '.[] | .databaseId' 2>/dev/null); do
+              for rid in $(list_rids "$other" '.[] | .databaseId' 2>/dev/null); do
                 gh api "repos/$other/actions/runs/$rid/jobs?per_page=100" --jq '.jobs[] | select(.labels | index(env.POOL_LABEL)) | {name,status,conclusion,created_at,started_at,steps:(.steps|length)}' 2>/dev/null || true
               done
             done
@@ -200,8 +204,8 @@ jobs:
           while [ "$(date +%s)" -lt "$deadline" ]; do
             BUSY=""
             for other in $WAIT_REPOS; do
-              for rid in $(gh run list -R "$other" --workflow packaging-build.yml -L 3 --json databaseId,status --jq '.[] | select(.status != "completed") | .databaseId' 2>/dev/null); do
-                JOBS=$(gh api "repos/$other/actions/runs/$rid/jobs?per_page=100" --jq '.jobs[] | select(.name == ("Build " + env.PLAT + ":" + env.ARCH)) | .status' 2>/dev/null || true)
+              for rid in $(list_rids "$other" '.[] | select(.status != "completed") | .databaseId' 2>/dev/null); do
+                JOBS=$(gh api "repos/$other/actions/runs/$rid/jobs?per_page=100" --jq '.jobs[] | select(.labels | index(env.POOL_LABEL)) | select(.name | startswith("Build")) | .status' 2>/dev/null || true)
                 if echo "$JOBS" | grep -Eq '^(queued|in_progress|waiting)$'; then BUSY="$other run $rid ($PLAT:$ARCH/$JOBS)"; fi
               done
             done
@@ -232,10 +236,15 @@ jobs:
           # Knowledge sources (jobs API, per pool label): live load in
           # higher-priority repos, recent queue lag (started-created),
           # recent zero-step failures. Healthy pool -> proceed at once.
+          list_rids() {
+            for wf in release.yml release-scan.yml; do
+              gh run list -R "$1" --workflow "$wf" -L 3 --json databaseId,status --jq "$2" 2>/dev/null
+            done
+          }
           assess_pool() {
             for other in $WAIT_REPOS ${{ github.repository }} ""; do
               [ -n "$other" ] || continue
-              for rid in $(gh run list -R "$other" --workflow packaging-build.yml -L 3 --json databaseId,status --jq '.[] | .databaseId' 2>/dev/null); do
+              for rid in $(list_rids "$other" '.[] | .databaseId' 2>/dev/null); do
                 gh api "repos/$other/actions/runs/$rid/jobs?per_page=100" --jq '.jobs[] | select(.labels | index(env.POOL_LABEL)) | {name,status,conclusion,created_at,started_at,steps:(.steps|length)}' 2>/dev/null || true
               done
             done
@@ -251,8 +260,8 @@ jobs:
           while [ "$(date +%s)" -lt "$deadline" ]; do
             BUSY=""
             for other in $WAIT_REPOS; do
-              for rid in $(gh run list -R "$other" --workflow packaging-build.yml -L 3 --json databaseId,status --jq '.[] | select(.status != "completed") | .databaseId' 2>/dev/null); do
-                JOBS=$(gh api "repos/$other/actions/runs/$rid/jobs?per_page=100" --jq '.jobs[] | select(.name == ("Build " + env.PLAT + ":" + env.ARCH)) | .status' 2>/dev/null || true)
+              for rid in $(list_rids "$other" '.[] | select(.status != "completed") | .databaseId' 2>/dev/null); do
+                JOBS=$(gh api "repos/$other/actions/runs/$rid/jobs?per_page=100" --jq '.jobs[] | select(.labels | index(env.POOL_LABEL)) | select(.name | startswith("Build")) | .status' 2>/dev/null || true)
                 if echo "$JOBS" | grep -Eq '^(queued|in_progress|waiting)$'; then BUSY="$other run $rid ($PLAT:$ARCH/$JOBS)"; fi
               done
             done
@@ -283,10 +292,15 @@ jobs:
           # Knowledge sources (jobs API, per pool label): live load in
           # higher-priority repos, recent queue lag (started-created),
           # recent zero-step failures. Healthy pool -> proceed at once.
+          list_rids() {
+            for wf in release.yml release-scan.yml; do
+              gh run list -R "$1" --workflow "$wf" -L 3 --json databaseId,status --jq "$2" 2>/dev/null
+            done
+          }
           assess_pool() {
             for other in $WAIT_REPOS ${{ github.repository }} ""; do
               [ -n "$other" ] || continue
-              for rid in $(gh run list -R "$other" --workflow packaging-build.yml -L 3 --json databaseId,status --jq '.[] | .databaseId' 2>/dev/null); do
+              for rid in $(list_rids "$other" '.[] | .databaseId' 2>/dev/null); do
                 gh api "repos/$other/actions/runs/$rid/jobs?per_page=100" --jq '.jobs[] | select(.labels | index(env.POOL_LABEL)) | {name,status,conclusion,created_at,started_at,steps:(.steps|length)}' 2>/dev/null || true
               done
             done
@@ -302,8 +316,8 @@ jobs:
           while [ "$(date +%s)" -lt "$deadline" ]; do
             BUSY=""
             for other in $WAIT_REPOS; do
-              for rid in $(gh run list -R "$other" --workflow packaging-build.yml -L 3 --json databaseId,status --jq '.[] | select(.status != "completed") | .databaseId' 2>/dev/null); do
-                JOBS=$(gh api "repos/$other/actions/runs/$rid/jobs?per_page=100" --jq '.jobs[] | select(.name == ("Build " + env.PLAT + ":" + env.ARCH)) | .status' 2>/dev/null || true)
+              for rid in $(list_rids "$other" '.[] | select(.status != "completed") | .databaseId' 2>/dev/null); do
+                JOBS=$(gh api "repos/$other/actions/runs/$rid/jobs?per_page=100" --jq '.jobs[] | select(.labels | index(env.POOL_LABEL)) | select(.name | startswith("Build")) | .status' 2>/dev/null || true)
                 if echo "$JOBS" | grep -Eq '^(queued|in_progress|waiting)$'; then BUSY="$other run $rid ($PLAT:$ARCH/$JOBS)"; fi
               done
             done
@@ -334,10 +348,15 @@ jobs:
           # Knowledge sources (jobs API, per pool label): live load in
           # higher-priority repos, recent queue lag (started-created),
           # recent zero-step failures. Healthy pool -> proceed at once.
+          list_rids() {
+            for wf in release.yml release-scan.yml; do
+              gh run list -R "$1" --workflow "$wf" -L 3 --json databaseId,status --jq "$2" 2>/dev/null
+            done
+          }
           assess_pool() {
             for other in $WAIT_REPOS ${{ github.repository }} ""; do
               [ -n "$other" ] || continue
-              for rid in $(gh run list -R "$other" --workflow packaging-build.yml -L 3 --json databaseId,status --jq '.[] | .databaseId' 2>/dev/null); do
+              for rid in $(list_rids "$other" '.[] | .databaseId' 2>/dev/null); do
                 gh api "repos/$other/actions/runs/$rid/jobs?per_page=100" --jq '.jobs[] | select(.labels | index(env.POOL_LABEL)) | {name,status,conclusion,created_at,started_at,steps:(.steps|length)}' 2>/dev/null || true
               done
             done
@@ -353,8 +372,8 @@ jobs:
           while [ "$(date +%s)" -lt "$deadline" ]; do
             BUSY=""
             for other in $WAIT_REPOS; do
-              for rid in $(gh run list -R "$other" --workflow packaging-build.yml -L 3 --json databaseId,status --jq '.[] | select(.status != "completed") | .databaseId' 2>/dev/null); do
-                JOBS=$(gh api "repos/$other/actions/runs/$rid/jobs?per_page=100" --jq '.jobs[] | select(.name == ("Build " + env.PLAT + ":" + env.ARCH)) | .status' 2>/dev/null || true)
+              for rid in $(list_rids "$other" '.[] | select(.status != "completed") | .databaseId' 2>/dev/null); do
+                JOBS=$(gh api "repos/$other/actions/runs/$rid/jobs?per_page=100" --jq '.jobs[] | select(.labels | index(env.POOL_LABEL)) | select(.name | startswith("Build")) | .status' 2>/dev/null || true)
                 if echo "$JOBS" | grep -Eq '^(queued|in_progress|waiting)$'; then BUSY="$other run $rid ($PLAT:$ARCH/$JOBS)"; fi
               done
             done
@@ -385,10 +404,15 @@ jobs:
           # Knowledge sources (jobs API, per pool label): live load in
           # higher-priority repos, recent queue lag (started-created),
           # recent zero-step failures. Healthy pool -> proceed at once.
+          list_rids() {
+            for wf in release.yml release-scan.yml; do
+              gh run list -R "$1" --workflow "$wf" -L 3 --json databaseId,status --jq "$2" 2>/dev/null
+            done
+          }
           assess_pool() {
             for other in $WAIT_REPOS ${{ github.repository }} ""; do
               [ -n "$other" ] || continue
-              for rid in $(gh run list -R "$other" --workflow packaging-build.yml -L 3 --json databaseId,status --jq '.[] | .databaseId' 2>/dev/null); do
+              for rid in $(list_rids "$other" '.[] | .databaseId' 2>/dev/null); do
                 gh api "repos/$other/actions/runs/$rid/jobs?per_page=100" --jq '.jobs[] | select(.labels | index(env.POOL_LABEL)) | {name,status,conclusion,created_at,started_at,steps:(.steps|length)}' 2>/dev/null || true
               done
             done
@@ -404,8 +428,8 @@ jobs:
           while [ "$(date +%s)" -lt "$deadline" ]; do
             BUSY=""
             for other in $WAIT_REPOS; do
-              for rid in $(gh run list -R "$other" --workflow packaging-build.yml -L 3 --json databaseId,status --jq '.[] | select(.status != "completed") | .databaseId' 2>/dev/null); do
-                JOBS=$(gh api "repos/$other/actions/runs/$rid/jobs?per_page=100" --jq '.jobs[] | select(.name == ("Build " + env.PLAT + ":" + env.ARCH)) | .status' 2>/dev/null || true)
+              for rid in $(list_rids "$other" '.[] | select(.status != "completed") | .databaseId' 2>/dev/null); do
+                JOBS=$(gh api "repos/$other/actions/runs/$rid/jobs?per_page=100" --jq '.jobs[] | select(.labels | index(env.POOL_LABEL)) | select(.name | startswith("Build")) | .status' 2>/dev/null || true)
                 if echo "$JOBS" | grep -Eq '^(queued|in_progress|waiting)$'; then BUSY="$other run $rid ($PLAT:$ARCH/$JOBS)"; fi
               done
             done
@@ -824,6 +848,8 @@ jobs:
                   end = j; break
           def own_arch(line):
               if line.startswith(f'**{arch}**:'): return True
+              lm = re.match(r'^- (x64|arm64) artifacts\b', line)
+              if lm: return lm.group(1) == arch
               fm = re.match(r'^\*\*(\.[A-Za-z0-9.]+)\*\*: `([^`]+)`', line)
               if fm:
                   fn = fm.group(2)
@@ -973,6 +999,8 @@ jobs:
                   end = j; break
           def own_arch(line):
               if line.startswith(f'**{arch}**:'): return True
+              lm = re.match(r'^- (x64|arm64) artifacts\b', line)
+              if lm: return lm.group(1) == arch
               fm = re.match(r'^\*\*(\.[A-Za-z0-9.]+)\*\*: `([^`]+)`', line)
               if fm:
                   fn = fm.group(2)
@@ -1122,6 +1150,8 @@ jobs:
                   end = j; break
           def own_arch(line):
               if line.startswith(f'**{arch}**:'): return True
+              lm = re.match(r'^- (x64|arm64) artifacts\b', line)
+              if lm: return lm.group(1) == arch
               fm = re.match(r'^\*\*(\.[A-Za-z0-9.]+)\*\*: `([^`]+)`', line)
               if fm:
                   fn = fm.group(2)
@@ -1224,7 +1254,7 @@ jobs:
               {
                 echo "Packaging build failed for $TAG (run: https://github.com/${{ github.repository }}/actions/runs/${{ github.run_id }})."
                 echo ""
-                echo "Only the legs below actually failed; their notes slots say so (manual build), all other platforms/arches are unaffected. The published release is left intact (not deleted) — by the time a rescheduled runner runs, the release is already live. Please fix the failures so the next release, the next daily packaging run, or a manual packaging-build.yml dispatch for this tag can succeed."
+                echo "Only the legs below actually failed; their notes slots say so (manual build), all other platforms/arches are unaffected. The published release is left intact (not deleted) — by the time a rescheduled runner runs, the release is already live. Please fix the failures so the next release, the next daily release scan, or a manual release.yml dispatch for this tag can succeed."
                 echo ""
                 cat failed-lines.txt
               } > .release-failure.md

@@ -1,8 +1,8 @@
 # CI — thin trigger into the org test gate (helix-test-lab), profile
 # `electron`: install, global suite, typecheck, lint on Windows + Linux.
-# Packaging does NOT happen here: releases are created notes-only by
-# release.yml, and assets are built by the standalone per-platform
-# packaging workflow (packaging-build.yml). The test suite never
+# Packaging does NOT happen here: release.yml publishes first, then
+# its per-platform packaging jobs attach assets; release-scan.yml is
+# the schedule-only daily backup. The test suite never
 # packages (electron-package profile retired; quality lanes only).
 # Manual dispatch on a tag validates that tag's tree (no packaging).
 name: CI
@@ -22,7 +22,7 @@ on:
       - 'vite.config.mts'
       - 'eslint.config.mjs'
       - '.github/workflows/ci.yml'
-      - '.github/workflows/packaging-build.yml'
+      - '.github/workflows/release-scan.yml'
       - '.github/workflows/release.yml'
       - '.github/hub.json'
   pull_request:
@@ -37,7 +37,7 @@ on:
       - 'vite.config.mts'
       - 'eslint.config.mjs'
       - '.github/workflows/ci.yml'
-      - '.github/workflows/packaging-build.yml'
+      - '.github/workflows/release-scan.yml'
       - '.github/workflows/release.yml'
       - '.github/hub.json'
   workflow_dispatch:
