@@ -403,6 +403,9 @@ jobs:
             echo "_Pending the daily macOS packaging runner — it checks this release daily, builds missing DMGs in its scheduled slot, and fills this section._"
             echo ""
             echo "<!-- /slot:macos -->"
+            echo ""
+            echo "<!-- slot:missing-platforms -->"
+            echo "<!-- /slot:missing-platforms -->"
           } > .release-notes.md
           cat .release-notes.md
 
@@ -419,10 +422,24 @@ jobs:
             find artifacts \( -name '*.deb' -o -name '*.AppImage' -o -name '*.tar.gz' \) -print -quit | grep -q . || { echo "- Linux (.deb/.AppImage/.tar.gz): \`node scripts/build/all.mjs --target=linux\`"; MISSING=1; }
             echo ""
           } > .missing-platforms.md
-          if [ "$MISSING" -eq 1 ]; then
-            cat .missing-platforms.md >> .release-notes.md
-            echo "missing-platform note appended to release notes."
-          fi
+          # Marker slot protocol: fill the pre-appended missing-platforms
+          # block, or remove it entirely when nothing is missing. A
+          # malformed/missing slot aborts BEFORE publishing (never mangle).
+          MISSING="$MISSING" python3 - <<'PYEOF'
+          import os, pathlib, sys
+          lines = pathlib.Path('.release-notes.md').read_text(encoding='utf-8').splitlines()
+          starts = [i for i,l in enumerate(lines) if l.strip() == '<!-- slot:missing-platforms -->']
+          ends = [i for i,l in enumerate(lines) if l.strip() == '<!-- /slot:missing-platforms -->']
+          if len(starts) != 1 or len(ends) != 1 or ends[0] < starts[0]:
+              print('::error::missing-platforms slot markers malformed — aborting before publish')
+              sys.exit(1)
+          repl = []
+          if os.environ.get('MISSING') == '1':
+              repl = pathlib.Path('.missing-platforms.md').read_text(encoding='utf-8').strip().splitlines()
+          out = lines[:starts[0]] + repl + lines[ends[0]+1:]
+          pathlib.Path('.release-notes.md').write_text('\n'.join(out).rstrip() + '\n', encoding='utf-8')
+          print('missing-platforms slot filled' if repl else 'missing-platforms slot removed (nothing missing)')
+          PYEOF
 
       # Exemption rule (all runners): a leg whose runner never came
       # online (zero steps) skips publishing without that platform;
