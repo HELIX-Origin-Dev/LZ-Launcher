@@ -669,7 +669,7 @@ async function main() {
     );
   }
   if (parseFlag('sign')) {
-    log.warn(SCOPE, 'code signing is not wired yet (Phase 6 installer) — packaging unsigned');
+    log.step(SCOPE, 'app binary unsigned by design — installer signing runs in the installer step (--sign)');
   }
 
   log.step(SCOPE, `target: ${platform}/${HOST_ARCH} — ${targetLabel(platform)}`);
