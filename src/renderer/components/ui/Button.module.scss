@@ -36,22 +36,40 @@
   padding: t.$space-3 t.$space-5;
 }
 
+// Modern-XP button treatment (org visual standard — the installer
+// wizard's .btn is the reference): vertical gradient, deep border,
+// inset bevel + soft shadow, pressed state sinks 1px.
 .primary {
-  background: t.$color-accent;
+  background: linear-gradient(180deg, t.$color-accent-hover, t.$color-accent);
+  border-color: t.$color-accent-deep;
+  box-shadow: t.$shadow-inset-bevel, t.$shadow-sm;
   color: t.$color-on-accent;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.25);
 
   &:hover:not(:disabled) {
-    background: t.$color-accent-hover;
+    background: linear-gradient(180deg, t.$color-accent-hover, t.$color-accent-hover);
+  }
+
+  &:active:not(:disabled) {
+    box-shadow: t.$shadow-inset-pressed;
+    transform: translateY(1px);
   }
 }
 
 .secondary {
-  background: t.$color-surface-active;
-  border-color: t.$color-border;
+  background: linear-gradient(180deg, t.$color-surface-hover, t.$color-surface);
+  border-color: t.$color-border-strong;
+  box-shadow: t.$shadow-inset-bevel, t.$shadow-sm;
   color: t.$color-text;
 
   &:hover:not(:disabled) {
-    background: t.$color-surface-hover;
+    border-color: t.$color-accent;
+    background: linear-gradient(180deg, t.$color-surface-hover, t.$color-accent-soft);
+  }
+
+  &:active:not(:disabled) {
+    box-shadow: t.$shadow-inset-pressed;
+    transform: translateY(1px);
   }
 }
 
@@ -67,6 +85,7 @@
 
 .success {
   background: t.$color-success;
+  box-shadow: t.$shadow-inset-bevel, t.$shadow-sm;
   color: #052e16;
 
   &:hover:not(:disabled) {

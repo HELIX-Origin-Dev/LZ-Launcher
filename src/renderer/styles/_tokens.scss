@@ -29,6 +29,7 @@ $color-border-strong: var(--color-border-strong);
 // Brand accent
 $color-accent: var(--color-accent);
 $color-accent-hover: var(--color-accent-hover);
+$color-accent-deep: var(--color-accent-deep); // installer gradient base (modern-XP)
 $color-accent-soft: var(--color-accent-soft);
 $color-accent-text: var(--color-accent-text); // accent as readable text
 
@@ -56,6 +57,7 @@ $color-text-disabled: var(--color-text-disabled);
   --color-border-strong: rgba(148, 163, 184, 0.26);
   --color-accent: #f43f5e;
   --color-accent-hover: #fb7185;
+  --color-accent-deep: #be123c;
   --color-accent-soft: rgba(244, 63, 94, 0.14);
   --color-accent-text: #fda4af;
   --color-blue: #38bdf8;
@@ -94,6 +96,7 @@ $color-text-disabled: var(--color-text-disabled);
   --color-border-strong: rgba(71, 85, 105, 0.32);
   --color-accent: #e11d48;
   --color-accent-hover: #be123c;
+  --color-accent-deep: #9f1239;
   --color-accent-soft: rgba(225, 29, 72, 0.1);
   --color-accent-text: #be123c;
   --color-blue: #0284c7;
