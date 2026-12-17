@@ -198,8 +198,8 @@ function signMacAppAdHoc(appPath) {
   );
 }
 
-function buildMacDmg({ outDir, productName, appVersion }) {
-  const dmgPath = fromRoot('build', 'app', `LZ-Launcher-${appVersion}-macos-${HOST_ARCH}.dmg`);
+function buildMacDmg({ outDir, productName }) {
+  const dmgPath = fromRoot('build', 'app', `LZ-Launcher-macos-${HOST_ARCH}.dmg`);
   log.step(SCOPE, `dmg -> ${path.relative(ROOT_DIR, dmgPath)}`);
   if (DRY_RUN) return;
   if (process.platform !== 'darwin') {
@@ -231,8 +231,8 @@ function buildMacDmg({ outDir, productName, appVersion }) {
   }
 }
 
-function buildLinuxTarball({ outDir, appVersion }) {
-  const tarPath = fromRoot('build', 'app', `lz-launcher-${appVersion}-linux-${HOST_ARCH}.tar.gz`);
+function buildLinuxTarball({ outDir }) {
+  const tarPath = fromRoot('build', 'app', `lz-launcher-linux-${HOST_ARCH}.tar.gz`);
   log.step(SCOPE, `tarball -> ${path.relative(ROOT_DIR, tarPath)}`);
   if (DRY_RUN) return;
   removePath(tarPath);
@@ -243,7 +243,7 @@ function buildLinuxTarball({ outDir, appVersion }) {
 
 function buildLinuxDeb({ outDir, productName, appVersion }) {
   const arch = HOST_ARCH === 'arm64' ? 'arm64' : 'amd64';
-  const debPath = fromRoot('build', 'app', `lz-launcher_${appVersion}_${arch}.deb`);
+  const debPath = fromRoot('build', 'app', `lz-launcher_${arch}.deb`);
   log.step(SCOPE, `deb -> ${path.relative(ROOT_DIR, debPath)}`);
   if (DRY_RUN) return;
   if (process.platform !== 'linux') {
@@ -356,7 +356,7 @@ async function resolveAppimagetool() {
 }
 
 async function buildLinuxAppImage({ outDir, productName, appVersion }) {
-  const outPath = fromRoot('build', 'app', `lz-launcher-${appVersion}-x86_64.AppImage`);
+  const outPath = fromRoot('build', 'app', `lz-launcher-x86_64.AppImage`);
   log.step(SCOPE, `appimage -> ${path.relative(ROOT_DIR, outPath)}`);
   if (DRY_RUN) return;
   if (process.platform !== 'linux') {
@@ -772,9 +772,9 @@ async function main() {
   }
 
   if (platform === 'mac' && !DRY_RUN) signMacAppAdHoc(path.join(outDir, `${productName}.app`));
-  if (platform === 'mac') buildMacDmg({ outDir, productName, appVersion });
+  if (platform === 'mac') buildMacDmg({ outDir, productName });
   if (platform === 'linux') {
-    buildLinuxTarball({ outDir, appVersion });
+    buildLinuxTarball({ outDir });
     buildLinuxDeb({ outDir, productName, appVersion });
     await buildLinuxAppImage({ outDir, productName, appVersion });
   }

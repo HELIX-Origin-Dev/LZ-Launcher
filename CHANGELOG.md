@@ -11,6 +11,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - **Installer engine (NSIS plugins, org standard):** LockedList gate — an update or uninstall attempted while LZ Launcher is running now aborts before any file is touched, with the locking instance named in the install log (previously files could be half-overwritten). WinShell stamps Start Menu/Desktop shortcuts with the runtime AppUserModelId (`com.helixorigin.lzlauncher`, extracted from the main process at build time) so taskbar grouping, pinned icons, and notifications resolve to LZ Launcher.
 - **Installer sidebar overlay:** corrected copy that still carried another app's tagline/features ("DESKTOP VIDEO PLAYER / True Hard Filters / Built-In AdShield / Offline Video Library") — now LZ Launcher's own ("DESKTOP GAME LAUNCHER", Multi-Host Download Manager, Save-Preserving Updates, Offline Game Library).
 - **Modern-XP visual alignment (org standard):** installer gains the bevel separator between sidebar and content, 44px topbar row, and standard 38×28px captions; app primary/secondary buttons adopt the installer's gradient + deep-border + inset-bevel treatment (new `$color-accent-deep` token).
+- **Release asset filenames are version-free:** Linux tarball/AppImage/deb (and macOS DMG) no longer embed the version in their filenames — like the Setup exe, the version lives in the tag and release title (internal package metadata still carries it).
 
 ## [0.8.0] - 2026-12-16
 
