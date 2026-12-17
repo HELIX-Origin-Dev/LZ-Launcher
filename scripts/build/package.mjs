@@ -537,6 +537,51 @@ function findFileRecursive(dir, name) {
   return null;
 }
 
+// Bootstrap extractor for the Windows installer payloads: the
+// pinned 7z2606-extra.7z (official console bundle, SHA-256-pinned)
+// carries a 26.06 7za.exe per arch — required because the 21.07
+// 7zip-bin 7za cannot decode the arm64 installer's ARM64 BCJ2
+// method ("Unsupported Method"). The extra archive itself uses
+// plain LZMA2/BCJ2-x86, which the old 7za handles on both arches.
+const SEVENZIP_EXTRA_PIN = {
+  file: '7z2606-extra.7z',
+  url: 'https://github.com/ip7z/7zip/releases/download/26.06/7z2606-extra.7z',
+  sha256: '396c180f12d2247c24b0b1fcd482c6fc2a2700f61211ffede1061dd971f5e104',
+};
+
+async function resolveBootstrap7za(cacheDir) {
+  const archDir = HOST_ARCH === 'arm64' ? 'arm64' : 'x64';
+  const extracted = path.join(cacheDir, 'extra-extracted');
+  const archExe = path.join(extracted, archDir, '7za.exe');
+  const rootExe = path.join(extracted, '7za.exe');
+  if (exists(archExe)) return archExe;
+  if (exists(rootExe)) return rootExe;
+
+  const archivePath = path.join(cacheDir, SEVENZIP_EXTRA_PIN.file);
+  let verified = exists(archivePath) && sha256File(archivePath) === SEVENZIP_EXTRA_PIN.sha256;
+  if (!verified) {
+    if (exists(archivePath)) fs.rmSync(archivePath);
+    const res = await fetch(SEVENZIP_EXTRA_PIN.url, { headers: { 'User-Agent': 'HELIX-Origin-packager' } });
+    if (!res.ok) throw new Error(`bootstrap 7-Zip extra download failed: HTTP ${res.status} ${SEVENZIP_EXTRA_PIN.url}`);
+    fs.writeFileSync(archivePath, Buffer.from(await res.arrayBuffer()));
+    const actual = sha256File(archivePath);
+    if (actual !== SEVENZIP_EXTRA_PIN.sha256) {
+      throw new Error(`bootstrap 7-Zip extra SHA-256 mismatch: got ${actual}, pin ${SEVENZIP_EXTRA_PIN.sha256}`);
+    }
+    verified = true;
+  }
+  if (!verified) throw new Error('bootstrap 7-Zip extra verification failed');
+
+  removePath(path.relative(ROOT_DIR, extracted));
+  fs.mkdirSync(extracted, { recursive: true });
+  const sevenZa = fromRoot('node_modules', '7zip-bin', 'win', 'x64', '7za.exe');
+  const bootstrap = exists(sevenZa) ? sevenZa : '7z';
+  execFileSync(bootstrap, ['x', '-y', `-o${extracted}`, archivePath], { stdio: 'inherit' });
+  if (exists(archExe)) return archExe;
+  if (exists(rootExe)) return rootExe;
+  throw new Error('bootstrap 7za.exe not found after extracting the extra bundle');
+}
+
 async function stageBundledSevenZip(binDir, platform) {
   const pin = SEVENZIP_PIN[platform]?.[HOST_ARCH];
   if (!pin) {
@@ -568,10 +613,11 @@ async function stageBundledSevenZip(binDir, platform) {
     removePath(path.relative(ROOT_DIR, extractDir));
     fs.mkdirSync(extractDir, { recursive: true });
     if (platform === 'win') {
-      // Unpack the official installer with the dev-only 7za from
-      // 7zip-bin (build-time only; never shipped or spawned by the app).
-      const sevenZa = fromRoot('node_modules', '7zip-bin', 'win', 'x64', '7za.exe');
-      const tool = exists(sevenZa) ? sevenZa : '7z';
+      // Unpack the official installer with a 26.06 7za from the
+      // pinned extra bundle (build-time only; never shipped or
+      // spawned by the app). The dev-only 7zip-bin 7za (21.07)
+      // cannot decode the arm64 installer's ARM64 BCJ2 method.
+      const tool = await resolveBootstrap7za(cacheDir);
       execFileSync(tool, ['x', '-y', `-o${extractDir}`, archivePath], { stdio: 'inherit' });
     } else {
       execFileSync('tar', ['-xJf', archivePath, '-C', extractDir], { stdio: 'inherit' });
