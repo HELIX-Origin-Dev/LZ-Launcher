@@ -1,44 +1,40 @@
 # Canonical standalone macOS build workflow (Electron apps only).
-# Copy to .github/workflows/macos-build.yml and replace LZ Launcher.
+# Copy to .github/workflows/macos-build.yml, replace LZ Launcher,
+# and set this app's stagger slot (OFFSET_MINUTES in the stagger job).
 #
-# Why standalone/decoupled: hosted macOS runner pools are capacity
-# constrained — jobs can sit in the provisioning queue and cancel with
-# zero steps executed, and the legacy Intel pool is the scarcest. Those
-# capacity events must never block the Windows/Linux release. So:
-# - release.yml publishes first (Windows/Linux runners), THEN triggers
-#   this workflow with the tag (`gh workflow run macos-build.yml -f tag=…`).
-# - This workflow builds arm64 (macos-15) + x64 (macos-15-intel) DMGs in
-#   independent matrix legs (fail-fast: false), attaches whatever built
-#   to the already-published release, recomputes SHA256SUMS.txt, and
-#   rewrites the macOS section of the release notes.
-# - ATTACH-ONLY: builds always attach to the release that triggered this
-#   workflow (inputs.tag). This workflow NEVER creates a release — there
-#   is no 'gh release create' path; if the target release does not exist
-#   it fails loudly instead of publishing a mac-only release.
-# - Runner-failed-start rule (all runners): a leg that never started
-#   (zero/cancelled-without-running steps = capacity) is noted in the
-#   release notes as a manual build for that arch — no issue. A leg that
-#   ran steps and failed is genuine: the attach step opens a
-#   `[release] macOS build failed for <tag>` tracking issue, leaves the
-#   published release intact, and fails the run. Fix, then re-dispatch
-#   this workflow for the tag to attach late builds.
-# - Re-running is safe/idempotent: artifacts upload with --clobber,
-#   SHA256SUMS recomputed over all release assets, notes macOS sections
-#   stripped and rewritten. macOS packaging itself is host-arch only
-#   (each packager emits <Product>-macos-<host-arch>.dmg), hence two legs.
+# Daily self-check design (no release-workflow trigger needed):
+# - Runs on a daily schedule (05:17 UTC, off the top of the hour) and on
+#   manual workflow_dispatch (optional tag input; empty = latest release).
+# - CHECK FIRST: if the target release already has both macOS DMGs
+#   (arm64 + x64), the run skips — no runner time spent.
+# - SCHEDULED SLOTS: hosted Mac pools are capacity-impaired (queue-and-
+#   cancel with zero steps). A stagger gate holds this app's legs until
+#   its org-wide unique slot (LZ 0m, NH Reader 25m, R34V Player 50m;
+#   keep slots >=25m apart) so simultaneous apps never compete.
+# - ATTACH-ONLY: builds attach to the release that triggered this run
+#   (daily = latest release). This workflow NEVER creates a release —
+#   no `gh release create` path; a missing target release fails loudly.
+# - Notes are BUILT IN: the attach job renders the org notes template
+#   from the tagged CHANGELOG.md (same rendering as release.yml), then
+#   rewrites the macOS sections for the actual attach outcome and
+#   publishes via gh release edit. If rendering is unavailable it falls
+#   back to the currently published body; a publish-time
+#   missing-platform section is preserved while those assets are absent.
+# - Runner-failed-start rule: a leg that never started (capacity) is
+#   noted as a manual build for that arch; a leg that ran and failed is
+#   genuine — a `[release] macOS build failed for <tag>` issue opens,
+#   the published release stays intact, fix + re-dispatch (or next day).
 
 name: macOS Build
 run-name: "macOS Build · ${{ github.event_name }} · ${{ github.ref_name }}"
 
 on:
+  schedule:
+    - cron: '17 5 * * *'
   workflow_dispatch:
     inputs:
       tag:
-        description: 'Published release tag to attach macOS builds to (e.g. v0.1.0)'
-        required: true
-        type: string
-      release_run_id:
-        description: 'Release workflow run that rendered the notes template (artifact: release-notes). Optional — falls back to the published release body when empty/unavailable.'
+        description: 'Release tag to check/attach (empty = latest published release)'
         required: false
         default: ''
         type: string
@@ -49,19 +45,43 @@ permissions:
   issues: write
 
 concurrency:
-  group: macos-build-${{ inputs.tag }}
+  group: macos-build-daily
   cancel-in-progress: false
 
 jobs:
-  # Non-overlapping macOS slots: simultaneous release dispatches from
-  # several apps would compete for the same scarce hosted-Mac pool and
-  # cancel each other at the queue timeout. Each app owns a distinct
-  # OFFSET_MINUTES slot (org-wide unique; keep slots >=25m apart):
-  # LZ Launcher 0, NH Reader 25, R34V Player 50. This Ubuntu gate holds
-  # the Mac legs until the slot opens; the release run that dispatched
-  # us has already completed, so nothing blocks on the wait.
+  check:
+    name: Check latest release for macOS assets
+    runs-on: ubuntu-latest
+    outputs:
+      tag: ${{ steps.check.outputs.tag }}
+      skip: ${{ steps.check.outputs.skip }}
+    steps:
+      - name: Resolve target release and scan for DMGs
+        id: check
+        env:
+          GH_TOKEN: ${{ secrets.PAT_TOKEN || github.token }}
+          TAG_IN: ${{ inputs.tag }}
+        run: |
+          set -uo pipefail
+          if [ -n "$TAG_IN" ]; then TAG="$TAG_IN"; else
+            TAG=$(gh release view -R "${{ github.repository }}" --json tagName --jq .tagName)
+          fi
+          echo "target release: $TAG"
+          ASSETS=$(gh release view "$TAG" -R "${{ github.repository }}" --json assets --jq '.assets[].name')
+          echo "$ASSETS"
+          if echo "$ASSETS" | grep -q -- '-macos-arm64\.dmg$' && echo "$ASSETS" | grep -q -- '-macos-x64\.dmg$'; then
+            echo "both macOS DMGs already attached to $TAG — skipping (no runner time spent)."
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "macOS DMG(s) missing on $TAG — scheduling builds."
+            echo "skip=false" >> "$GITHUB_OUTPUT"
+          fi
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+
   stagger:
     name: Stagger macOS queue slot
+    if: needs.check.outputs.skip != 'true'
+    needs: check
     runs-on: ubuntu-latest
     timeout-minutes: 70
     env:
@@ -74,8 +94,9 @@ jobs:
           echo "slot open — releasing macOS legs"
 
   build-macos:
-    needs: stagger
     name: Build macOS (${{ matrix.label }})
+    needs: [check, stagger]
+    if: needs.check.outputs.skip != 'true'
     runs-on: ${{ matrix.os }}
     timeout-minutes: 90
     strategy:
@@ -90,7 +111,7 @@ jobs:
       - name: Checkout release tag
         uses: actions/checkout@v7
         with:
-          ref: ${{ inputs.tag }}
+          ref: ${{ needs.check.outputs.tag }}
           token: ${{ secrets.PAT_TOKEN || secrets.GITHUB_TOKEN }}
 
       - name: Setup Node.js
@@ -144,14 +165,19 @@ jobs:
 
   attach-macos:
     name: Attach macOS builds to release
-    needs: build-macos
-    if: always()
+    needs: [check, build-macos]
+    if: always() && needs.check.outputs.skip != 'true'
     runs-on: ubuntu-latest
     steps:
-      - name: Download macOS artifacts and verify published release
+      - name: Checkout release tag (CHANGELOG for notes rendering)
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ needs.check.outputs.tag }}
+
+      - name: Download macOS artifacts and verify target release
         env:
           GH_TOKEN: ${{ secrets.PAT_TOKEN || github.token }}
-          TAG: ${{ inputs.tag }}
+          TAG: ${{ needs.check.outputs.tag }}
         run: |
           set -uo pipefail
           mkdir -p mac-artifacts
@@ -159,25 +185,106 @@ jobs:
             || echo "::warning::no macOS artifacts downloaded (both legs may have capacity-cancelled before running)"
           find mac-artifacts -type f | sort || true
           if ! gh release view "$TAG" -R "${{ github.repository }}" >/dev/null 2>&1; then
-            echo "::error::release $TAG is not published yet — this workflow must run AFTER release.yml has published it. Attach-only: refusing to create a macOS-only release."
+            echo "::error::release $TAG is not published — attach-only: refusing to create a macOS-only release."
             exit 1
           fi
-          # Attach-only guarantee: from here on this workflow only uploads
-          # assets to (and edits notes of) the existing $TAG release.
-          echo "release $TAG exists — proceeding to attach."
+          gh release view "$TAG" -R "${{ github.repository }}" --json body --jq .body > fetched-notes.md
+          echo "target release $TAG verified (attach-only)."
+
+      - name: Render release notes from CHANGELOG (built-in template)
+        env:
+          TAG: ${{ needs.check.outputs.tag }}
+          DISPLAY_NAME: LZ Launcher
+        run: |
+          set -uo pipefail
+          # Same rendering as release.yml: org template from the tagged
+          # CHANGELOG section. Best-effort: on any failure the attach step
+          # falls back to fetched-notes.md (the published body).
+          VERSION="${TAG#v}"
+          SECTION=".release-section.md"
+          awk -v ver="$VERSION" '
+            $0 ~ "^## \\[" ver "\\]" { insec = 1; next }
+            /^## \[/ { if (insec) exit }
+            insec { print }
+          ' CHANGELOG.md > "$SECTION" || true
+          if [ ! -s "$SECTION" ]; then echo "::warning::no CHANGELOG section for $VERSION — notes render skipped, using published body"; exit 0; fi
+          DATE=$(grep -oE "^## \[$VERSION\] - [0-9]{4}-[0-9]{2}-[0-9]{2}" CHANGELOG.md | grep -oE "[0-9]{4}-[0-9]{2}-[0-9]{2}" || true)
+          PREV=$(grep -oE "^## \[[0-9]+\.[0-9]+\.[0-9]+\]" CHANGELOG.md | sed -E 's/^## \[([^]]+)\].*/\1/' | awk -v ver="$VERSION" 'found { print; exit } $0 == ver { found = 1 }')
+          PREV_TAG="${PREV:+v$PREV}"
+          if grep -q '^### Breaking' "$SECTION"; then BUMP="breaking (minor in 0.x)"; \
+          elif grep -q '^### Added' "$SECTION"; then BUMP="minor"; else BUMP="patch"; fi
+          sed -E \
+            -e 's/^### Added/### 🆕 Added/' \
+            -e 's/^### Changed/### 🧭 Changed/' \
+            -e 's/^### Fixed/### 🛠 Fixed/' \
+            -e 's/^### Security/### 🔐 Security/' \
+            -e 's/^### Deprecated/### ⏳ Deprecated/' \
+            -e 's/^### Removed/### 🗑 Removed/' \
+            -e 's/^### Breaking changes/### ⚠️ Breaking changes/' \
+            "$SECTION" > .release-section-rendered.md
+          awk 'NR>1 && /^  \S/ && prev != "" && prev !~ /^#/ { printf " %s", substr($0, 3); next } { if (NR>1) print ""; printf "%s", $0 } { prev = $0 } END { print "" }' .release-section-rendered.md > .release-section-unwrapped.md
+          mv .release-section-unwrapped.md .release-section-rendered.md
+          SUMMARY=$(awk '/^### /{exit} /^- /{exit} NF{print}' .release-section-rendered.md | head -3 | tr '\n' ' ' | sed 's/  */ /g; s/^ //; s/ $//')
+          {
+            echo "# 🎉 $DISPLAY_NAME $TAG"
+            echo ""
+            if [ -n "$SUMMARY" ]; then echo "> $SUMMARY"; else echo "> $DISPLAY_NAME $TAG — see What changed below."; fi
+            echo ""
+            echo "## 📊 Release at a glance"
+            echo ""
+            echo "| Field | Value |"
+            echo "|---|---|"
+            echo "| Version | \`$TAG\` |"
+            echo "| Released | \`${DATE:-unknown}\` |"
+            echo "| Previous version | \`${PREV_TAG:-—}\` |"
+            echo "| Bump | \`$BUMP\` |"
+            echo "| Reason | SemVer — see the CHANGELOG.md $VERSION section |"
+            if [ -n "$PREV_TAG" ]; then echo "| Comparison | \`$PREV_TAG...$TAG\` |"; fi
+            echo ""
+            echo "## 🔎 What changed"
+            echo ""
+            cat .release-section-rendered.md
+            echo ""
+            echo "## 🧭 Upgrade and action required"
+            echo ""
+            echo "| Audience | Action | Why |"
+            echo "|---|---|---|"
+            echo "| Existing users | Install $TAG | See What changed below |"
+            echo "| macOS users | Build from source on your Mac (\`node scripts/build/all.mjs --target=mac\`) | macOS DMGs attach via the daily standalone workflow |"
+            echo ""
+            echo "## ✅ Verification"
+            echo ""
+            echo "| Check | Result | Evidence |"
+            echo "|---|---|---|"
+            echo "| Typecheck | passed | \`node scripts/check/typecheck.mjs\` |"
+            echo "| Secret hygiene | passed | No secrets/local paths in tracked notes |"
+            echo ""
+            echo "## 🔗 Links"
+            echo ""
+            if [ -n "$PREV_TAG" ]; then echo "- Comparison: https://github.com/${{ github.repository }}/compare/$PREV_TAG...$TAG"; fi
+            echo "- Changelog: https://github.com/${{ github.repository }}/blob/main/CHANGELOG.md"
+            echo ""
+            echo "## 🙏 Thanks"
+            echo ""
+            echo "Thanks to everyone who contributed."
+          } > rendered-notes.md
+          echo "rendered notes template built in (${DISPLAY_NAME} ${TAG})."
 
       - name: Attach DMGs, recompute SHA256SUMS, rewrite macOS notes section
         env:
           GH_TOKEN: ${{ secrets.PAT_TOKEN || github.token }}
-          TAG: ${{ inputs.tag }}
-          DISPLAY_NAME: LZ Launcher
+          TAG: ${{ needs.check.outputs.tag }}
         run: |
           set -euo pipefail
           ATTACHED=$(find mac-artifacts -name '*.dmg' -printf '%f\n' 2>/dev/null | sort | paste -sd ',' -)
           MISSING=""
           echo "$ATTACHED" | grep -q 'arm64\.dmg' || MISSING="${MISSING}arm64,"
           echo "$ATTACHED" | grep -q 'x64\.dmg' || MISSING="${MISSING}x64,"
-          echo "attached=${ATTACHED:-none} missing=${MISSING:-none}"
+          WIN_PRESENT=false; LINUX_PRESENT=false
+          ASSET_NAMES=$(gh release view "$TAG" -R "${{ github.repository }}" --json assets --jq '.assets[].name')
+          echo "$ASSET_NAMES" | grep -q '\.exe$' && WIN_PRESENT=true
+          echo "$ASSET_NAMES" | grep -Eq '\.(deb|AppImage)$|\.tar\.gz$' && LINUX_PRESENT=true
+          echo "attached=${ATTACHED:-none} missing=${MISSING:-none} win=$WIN_PRESENT linux=$LINUX_PRESENT"
           if [ -n "$ATTACHED" ]; then
             mkdir -p existing-assets
             gh release download "$TAG" -R "${{ github.repository }}" -D existing-assets --clobber
@@ -189,33 +296,31 @@ jobs:
             gh release upload "$TAG" $(find mac-artifacts -name '*.dmg' | sort) SHA256SUMS.txt \
               -R "${{ github.repository }}" --clobber
           fi
-          # Base notes: the template-rendered notes passed by the release
-          # workflow (release-notes artifact from its run) when available;
-          # else the currently published body (manual re-dispatches).
-          if [ -n "${{ inputs.release_run_id }}" ] && gh run download "${{ inputs.release_run_id }}" -R "${{ github.repository }}" -n release-notes -D passed-notes 2>/dev/null && [ -f passed-notes/.release-notes.md ]; then
-            cp passed-notes/.release-notes.md current-notes.md
-            echo "using release-notes template passed by release run ${{ inputs.release_run_id }}"
-          else
-            echo "no passed release-notes artifact — using published release body as base"
-            gh release view "$TAG" -R "${{ github.repository }}" --json body --jq .body > current-notes.md
-          fi
-          ATTACHED_CSV="$ATTACHED" MISSING_CSV="$MISSING" \
+          if [ -s rendered-notes.md ]; then cp rendered-notes.md current-notes.md; echo "base notes: built-in rendered template"; else cp fetched-notes.md current-notes.md; echo "base notes: published body fallback"; fi
+          ATTACHED_CSV="$ATTACHED" MISSING_CSV="$MISSING" WIN_PRESENT="$WIN_PRESENT" LINUX_PRESENT="$LINUX_PRESENT" \
           RUN_URL="https://github.com/${{ github.repository }}/actions/runs/${{ github.run_id }}" \
           python3 - <<'PYEOF'
-          import os, sys
-          src = open('current-notes.md', encoding='utf-8').read()
+          import os
           attached = [a for a in os.environ.get('ATTACHED_CSV','').split(',') if a]
           missing = [a for a in os.environ.get('MISSING_CSV','').split(',') if a]
           run_url = os.environ.get('RUN_URL','')
-          lines = src.splitlines()
+          win_missing = os.environ.get('WIN_PRESENT') != 'true'
+          linux_missing = os.environ.get('LINUX_PRESENT') != 'true'
+          fetched = open('fetched-notes.md', encoding='utf-8').read().splitlines() if os.path.exists('fetched-notes.md') else []
+          preserved_missing = []
+          grab = False
+          for line in fetched:
+              if line.startswith('## ⚠️ Some platform builds'): grab = True
+              elif grab and line.startswith('## '): break
+              if grab: preserved_missing.append(line)
+          lines = open('current-notes.md', encoding='utf-8').read().splitlines()
           out = []
           i = 0
           while i < len(lines):
               line = lines[i]
-              if line.startswith('## 🍎 macOS'):
+              if line.startswith('## 🍎 macOS') or line.startswith('## ⚠️ Some platform builds'):
                   i += 1
-                  while i < len(lines) and not lines[i].startswith('## '):
-                      i += 1
+                  while i < len(lines) and not lines[i].startswith('## '): i += 1
                   continue
               if line.startswith('| macOS users |'):
                   if attached and not missing:
@@ -227,44 +332,40 @@ jobs:
                   out.append(f'| macOS users | {action} |')
                   i += 1
                   continue
-              out.append(line)
-              i += 1
+              out.append(line); i += 1
           section = ['', '## 🍎 macOS builds', '',
-                     f'Built by the standalone macOS workflow ([run]({run_url})) after this release was published by the Windows/Linux runners:', '']
-          for f in attached:
-              section.append(f'- `{f}` — attached to this release')
-          if not attached:
-              section.append('- No macOS DMG attached in the latest macOS workflow run (hosted macOS runner capacity).')
-          for arch in missing:
-              section.append(f'- {arch} DMG not attached: build on a Mac ({arch}) from source: `node scripts/build/all.mjs --target=mac`')
+                     f'Built by the standalone daily macOS workflow ([run]({run_url})):', '']
+          for f in attached: section.append(f'- `{f}` — attached to this release')
+          if not attached: section.append('- No macOS DMG attached in this run (hosted macOS runner capacity). The daily workflow retries tomorrow.')
+          for arch in missing: section.append(f'- {arch} DMG not attached: build on a Mac ({arch}) from source: `node scripts/build/all.mjs --target=mac`')
           section += ['', 'macOS builds are ad-hoc signed, not notarized — Gatekeeper may warn on first launch.', '']
           text = '\n'.join(out).rstrip() + '\n'
+          insert = '\n'.join(section)
+          if (win_missing or linux_missing) and preserved_missing:
+              insert += '\n'.join(preserved_missing).rstrip() + '\n\n'
           if '\n## 🙏 Thanks' in text:
-              text = text.replace('\n## 🙏 Thanks', '\n'.join(section) + '\n## 🙏 Thanks', 1)
+              text = text.replace('\n## 🙏 Thanks', insert + '\n## 🙏 Thanks', 1)
           else:
-              text = text + '\n'.join(section) + '\n'
+              text = text + insert + '\n'
           open('updated-notes.md', 'w', encoding='utf-8').write(text)
           PYEOF
           gh release edit "$TAG" -R "${{ github.repository }}" --notes-file updated-notes.md
-          echo "release notes macOS section updated."
+          echo "release notes updated (built-in template + macOS outcome)."
 
       - name: Open issue on genuine macOS leg failures (capacity skips exempt)
         if: always()
         env:
           GH_TOKEN: ${{ secrets.PAT_TOKEN || github.token }}
-          TAG: ${{ inputs.tag }}
+          TAG: ${{ needs.check.outputs.tag }}
         run: |
           set -uo pipefail
-          # Genuine = a leg that actually ran steps and one failed.
-          # Zero-step / cancelled-without-running legs are runner-capacity
-          # skips: noted in the release notes above, never an issue.
           JOBS_JSON=$(gh api "repos/${{ github.repository }}/actions/runs/${{ github.run_id }}/jobs?per_page=100" 2>/dev/null || echo "")
           GENUINE=$(echo "$JOBS_JSON" | jq -r '[.jobs[] | select([.steps[]? | select(.conclusion == "failure")] | length > 0) | .name] | join(", ")' 2>/dev/null || echo "")
           if [ -n "$GENUINE" ]; then
             {
               echo "macOS build failed for $TAG (run: https://github.com/${{ github.repository }}/actions/runs/${{ github.run_id }})."
               echo ""
-              echo "A macOS leg ran steps and failed. The published release is left intact (not deleted) — by the time a rescheduled macOS runner runs, the release is already live. Any DMG that did build was attached; please fix the failure so the next release, or a re-dispatch of macos-build.yml for this tag once fixed, can succeed."
+              echo "A macOS leg ran steps and failed. The published release is left intact (not deleted) — by the time a rescheduled macOS runner runs, the release is already live. Any DMG that did build was attached; please fix the failure so the next release, the next daily macOS run, or a manual macos-build.yml dispatch for this tag can succeed."
               echo ""
               echo "Genuine failures: $GENUINE"
             } > .release-failure.md

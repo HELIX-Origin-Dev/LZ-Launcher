@@ -379,7 +379,7 @@ jobs:
             echo "| Audience | Action | Why |"
             echo "|---|---|---|"
             echo "| Existing Windows users | Install $TAG over your current version | Settings, library, and downloads are preserved unless you choose remove-all-files-and-data in the installer |"
-            echo "| macOS users | Download the DMG attached by the standalone macOS workflow after publish, or build from source (\`node scripts/build/all.mjs --target=mac\`) | macOS builds run decoupled on hosted Mac runners (capacity-constrained pools) |"
+            echo "| macOS users | Download the DMG attached by the daily standalone macOS workflow, or build from source (\`node scripts/build/all.mjs --target=mac\`) | macOS builds attach decoupled after publish (daily check of the latest release) |"
             echo "| Linux users | Download the .deb, .AppImage, or .tar.gz | Install with your package manager, run the AppImage anywhere, or extract the tarball |"
             echo ""
             echo "## ✅ Verification"
@@ -422,9 +422,9 @@ jobs:
           # (triggered below), which rewrites this section when attached.
           {
             echo ""
-            echo "## 🍎 macOS: builds follow after publish"
+            echo "## 🍎 macOS: daily workflow attaches DMGs"
             echo ""
-            echo "This release was published by the Windows/Linux runners first. A standalone macOS workflow (macos-build.yml), triggered by this release, builds arm64/x64 DMGs on hosted Mac runners and attaches them to this release afterwards, updating this section. Until a DMG appears here, build locally from source on a Mac: \`node scripts/build/all.mjs --target=mac\` (ad-hoc signed, not notarized — Gatekeeper may warn on first launch)."
+            echo "This release was published by the Windows/Linux runners first. A standalone macOS workflow (macos-build.yml) runs daily: it checks the latest release for macOS DMGs, builds any missing arch (arm64/x64) on hosted Mac runners in its scheduled slot, attaches them here, and updates this section. Until a DMG appears here, build locally from source on a Mac: \`node scripts/build/all.mjs --target=mac\` (ad-hoc signed, not notarized — Gatekeeper may warn on first launch)."
             echo ""
           } >> .release-notes.md
 
@@ -470,15 +470,6 @@ jobs:
           fi
           exit $FAIL
 
-      # Pass the final rendered notes template to the standalone macOS
-      # workflow (dispatched below): it starts from this exact body and
-      # rewrites only the macOS sections once DMGs attach.
-      - name: Upload rendered release notes for macOS workflow
-        uses: actions/upload-artifact@v7
-        with:
-          name: release-notes
-          path: .release-notes.md
-          overwrite: true
       - name: Publish GitHub Release
         env:
           GH_TOKEN: ${{ secrets.PAT_TOKEN || github.token }}
@@ -497,22 +488,4 @@ jobs:
               --title "LZ Launcher $TAG" \
               --latest \
               --notes-file .release-notes.md
-          fi
-
-      - name: Trigger standalone macOS build
-        env:
-          GH_TOKEN: ${{ secrets.PAT_TOKEN || github.token }}
-          TAG: ${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.ref_name }}
-        run: |
-          # Decoupled macOS (hosted Mac pools are capacity-constrained and
-          # can cancel with zero steps): the release above is already
-          # published by the Windows/Linux runners. This dispatches the
-          # standalone macos-build.yml, which builds arm64/x64 DMGs and
-          # attaches them to this release afterwards, updating the notes.
-          # Non-fatal: a dispatch failure only warns (release is live);
-          # re-dispatch manually with: gh workflow run macos-build.yml -f tag=$TAG
-          if gh workflow run macos-build.yml -R "${{ github.repository }}" -f tag="$TAG" -f release_run_id="${{ github.run_id }}"; then
-            echo "dispatched standalone macOS build for $TAG"
-          else
-            echo "::warning::could not dispatch macos-build.yml for $TAG — re-dispatch manually: gh workflow run macos-build.yml -f tag=$TAG"
           fi
