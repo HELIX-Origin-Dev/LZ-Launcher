@@ -14,12 +14,13 @@
 # - ATTACH-ONLY: builds attach to the release that triggered this run
 #   (daily = latest release). This workflow NEVER creates a release —
 #   no `gh release create` path; a missing target release fails loudly.
-# - Notes are BUILT IN: the attach job renders the org notes template
-#   from the tagged CHANGELOG.md (same rendering as release.yml), then
-#   rewrites the macOS sections for the actual attach outcome and
-#   publishes via gh release edit. If rendering is unavailable it falls
-#   back to the currently published body; a publish-time
-#   missing-platform section is preserved while those assets are absent.
+# - Notes SLOT-FILL model: the main release notes carry NO asset
+#   information, but pre-append slot headings at the bottom (one per
+#   packaging runner, e.g. '## 🍎 macOS builds' + a pending line). Each
+#   runner fetches the current body fresh at attach time and fills ONLY
+#   its own slot in place (legacy bodies without a slot: append at the
+#   bottom), publishing via gh release edit — runners never overwrite
+#   each other. Stale per-platform upgrade-table rows are dropped.
 # - Runner-failed-start rule: a leg that never started (capacity) is
 #   noted as a manual build for that arch; a leg that ran and failed is
 #   genuine — a `[release] macOS build failed for <tag>` issue opens,
@@ -169,11 +170,6 @@ jobs:
     if: always() && needs.check.outputs.skip != 'true'
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout release tag (CHANGELOG for notes rendering)
-        uses: actions/checkout@v7
-        with:
-          ref: ${{ needs.check.outputs.tag }}
-
       - name: Download macOS artifacts and verify target release
         env:
           GH_TOKEN: ${{ secrets.PAT_TOKEN || github.token }}
@@ -191,86 +187,7 @@ jobs:
           gh release view "$TAG" -R "${{ github.repository }}" --json body --jq .body > fetched-notes.md
           echo "target release $TAG verified (attach-only)."
 
-      - name: Render release notes from CHANGELOG (built-in template)
-        env:
-          TAG: ${{ needs.check.outputs.tag }}
-          DISPLAY_NAME: LZ Launcher
-        run: |
-          set -uo pipefail
-          # Same rendering as release.yml: org template from the tagged
-          # CHANGELOG section. Best-effort: on any failure the attach step
-          # falls back to fetched-notes.md (the published body).
-          VERSION="${TAG#v}"
-          SECTION=".release-section.md"
-          awk -v ver="$VERSION" '
-            $0 ~ "^## \\[" ver "\\]" { insec = 1; next }
-            /^## \[/ { if (insec) exit }
-            insec { print }
-          ' CHANGELOG.md > "$SECTION" || true
-          if [ ! -s "$SECTION" ]; then echo "::warning::no CHANGELOG section for $VERSION — notes render skipped, using published body"; exit 0; fi
-          DATE=$(grep -oE "^## \[$VERSION\] - [0-9]{4}-[0-9]{2}-[0-9]{2}" CHANGELOG.md | grep -oE "[0-9]{4}-[0-9]{2}-[0-9]{2}" || true)
-          PREV=$(grep -oE "^## \[[0-9]+\.[0-9]+\.[0-9]+\]" CHANGELOG.md | sed -E 's/^## \[([^]]+)\].*/\1/' | awk -v ver="$VERSION" 'found { print; exit } $0 == ver { found = 1 }')
-          PREV_TAG="${PREV:+v$PREV}"
-          if grep -q '^### Breaking' "$SECTION"; then BUMP="breaking (minor in 0.x)"; \
-          elif grep -q '^### Added' "$SECTION"; then BUMP="minor"; else BUMP="patch"; fi
-          sed -E \
-            -e 's/^### Added/### 🆕 Added/' \
-            -e 's/^### Changed/### 🧭 Changed/' \
-            -e 's/^### Fixed/### 🛠 Fixed/' \
-            -e 's/^### Security/### 🔐 Security/' \
-            -e 's/^### Deprecated/### ⏳ Deprecated/' \
-            -e 's/^### Removed/### 🗑 Removed/' \
-            -e 's/^### Breaking changes/### ⚠️ Breaking changes/' \
-            "$SECTION" > .release-section-rendered.md
-          awk 'NR>1 && /^  \S/ && prev != "" && prev !~ /^#/ { printf " %s", substr($0, 3); next } { if (NR>1) print ""; printf "%s", $0 } { prev = $0 } END { print "" }' .release-section-rendered.md > .release-section-unwrapped.md
-          mv .release-section-unwrapped.md .release-section-rendered.md
-          SUMMARY=$(awk '/^### /{exit} /^- /{exit} NF{print}' .release-section-rendered.md | head -3 | tr '\n' ' ' | sed 's/  */ /g; s/^ //; s/ $//')
-          {
-            echo "# 🎉 $DISPLAY_NAME $TAG"
-            echo ""
-            if [ -n "$SUMMARY" ]; then echo "> $SUMMARY"; else echo "> $DISPLAY_NAME $TAG — see What changed below."; fi
-            echo ""
-            echo "## 📊 Release at a glance"
-            echo ""
-            echo "| Field | Value |"
-            echo "|---|---|"
-            echo "| Version | \`$TAG\` |"
-            echo "| Released | \`${DATE:-unknown}\` |"
-            echo "| Previous version | \`${PREV_TAG:-—}\` |"
-            echo "| Bump | \`$BUMP\` |"
-            echo "| Reason | SemVer — see the CHANGELOG.md $VERSION section |"
-            if [ -n "$PREV_TAG" ]; then echo "| Comparison | \`$PREV_TAG...$TAG\` |"; fi
-            echo ""
-            echo "## 🔎 What changed"
-            echo ""
-            cat .release-section-rendered.md
-            echo ""
-            echo "## 🧭 Upgrade and action required"
-            echo ""
-            echo "| Audience | Action | Why |"
-            echo "|---|---|---|"
-            echo "| Existing users | Install $TAG | See What changed below |"
-            echo "| macOS users | Build from source on your Mac (\`node scripts/build/all.mjs --target=mac\`) | macOS DMGs attach via the daily standalone workflow |"
-            echo ""
-            echo "## ✅ Verification"
-            echo ""
-            echo "| Check | Result | Evidence |"
-            echo "|---|---|---|"
-            echo "| Typecheck | passed | \`node scripts/check/typecheck.mjs\` |"
-            echo "| Secret hygiene | passed | No secrets/local paths in tracked notes |"
-            echo ""
-            echo "## 🔗 Links"
-            echo ""
-            if [ -n "$PREV_TAG" ]; then echo "- Comparison: https://github.com/${{ github.repository }}/compare/$PREV_TAG...$TAG"; fi
-            echo "- Changelog: https://github.com/${{ github.repository }}/blob/main/CHANGELOG.md"
-            echo ""
-            echo "## 🙏 Thanks"
-            echo ""
-            echo "Thanks to everyone who contributed."
-          } > rendered-notes.md
-          echo "rendered notes template built in (${DISPLAY_NAME} ${TAG})."
-
-      - name: Attach DMGs, recompute SHA256SUMS, rewrite macOS notes section
+      - name: Attach DMGs, recompute SHA256SUMS, append macOS notes section
         env:
           GH_TOKEN: ${{ secrets.PAT_TOKEN || github.token }}
           TAG: ${{ needs.check.outputs.tag }}
@@ -280,11 +197,7 @@ jobs:
           MISSING=""
           echo "$ATTACHED" | grep -q 'arm64\.dmg' || MISSING="${MISSING}arm64,"
           echo "$ATTACHED" | grep -q 'x64\.dmg' || MISSING="${MISSING}x64,"
-          WIN_PRESENT=false; LINUX_PRESENT=false
-          ASSET_NAMES=$(gh release view "$TAG" -R "${{ github.repository }}" --json assets --jq '.assets[].name')
-          echo "$ASSET_NAMES" | grep -q '\.exe$' && WIN_PRESENT=true
-          echo "$ASSET_NAMES" | grep -Eq '\.(deb|AppImage)$|\.tar\.gz$' && LINUX_PRESENT=true
-          echo "attached=${ATTACHED:-none} missing=${MISSING:-none} win=$WIN_PRESENT linux=$LINUX_PRESENT"
+          echo "attached=${ATTACHED:-none} missing=${MISSING:-none}"
           if [ -n "$ATTACHED" ]; then
             mkdir -p existing-assets
             gh release download "$TAG" -R "${{ github.repository }}" -D existing-assets --clobber
@@ -296,61 +209,48 @@ jobs:
             gh release upload "$TAG" $(find mac-artifacts -name '*.dmg' | sort) SHA256SUMS.txt \
               -R "${{ github.repository }}" --clobber
           fi
-          if [ -s rendered-notes.md ]; then cp rendered-notes.md current-notes.md; echo "base notes: built-in rendered template"; else cp fetched-notes.md current-notes.md; echo "base notes: published body fallback"; fi
-          ATTACHED_CSV="$ATTACHED" MISSING_CSV="$MISSING" WIN_PRESENT="$WIN_PRESENT" LINUX_PRESENT="$LINUX_PRESENT" \
+          cp fetched-notes.md current-notes.md
+          ATTACHED_CSV="$ATTACHED" MISSING_CSV="$MISSING" \
           RUN_URL="https://github.com/${{ github.repository }}/actions/runs/${{ github.run_id }}" \
           python3 - <<'PYEOF'
           import os
           attached = [a for a in os.environ.get('ATTACHED_CSV','').split(',') if a]
           missing = [a for a in os.environ.get('MISSING_CSV','').split(',') if a]
           run_url = os.environ.get('RUN_URL','')
-          win_missing = os.environ.get('WIN_PRESENT') != 'true'
-          linux_missing = os.environ.get('LINUX_PRESENT') != 'true'
-          fetched = open('fetched-notes.md', encoding='utf-8').read().splitlines() if os.path.exists('fetched-notes.md') else []
-          preserved_missing = []
-          grab = False
-          for line in fetched:
-              if line.startswith('## ⚠️ Some platform builds'): grab = True
-              elif grab and line.startswith('## '): break
-              if grab: preserved_missing.append(line)
           lines = open('current-notes.md', encoding='utf-8').read().splitlines()
-          out = []
-          i = 0
-          while i < len(lines):
-              line = lines[i]
-              if line.startswith('## 🍎 macOS') or line.startswith('## ⚠️ Some platform builds'):
-                  i += 1
-                  while i < len(lines) and not lines[i].startswith('## '): i += 1
-                  continue
-              if line.startswith('| macOS users |'):
-                  if attached and not missing:
-                      action = 'Download the macOS DMG attached to this release | Ad-hoc signed, not notarized — Gatekeeper may warn on first launch'
-                  elif attached:
-                      action = 'Download the attached macOS DMG for your arch, or build the missing arch from source (`node scripts/build/all.mjs --target=mac`) | Ad-hoc signed, not notarized — Gatekeeper may warn on first launch'
-                  else:
-                      action = 'Build from source on your Mac (`node scripts/build/all.mjs --target=mac`) | No DMG attached yet — see the macOS section below'
-                  out.append(f'| macOS users | {action} |')
-                  i += 1
-                  continue
-              out.append(line); i += 1
           section = ['', '## 🍎 macOS builds', '',
                      f'Built by the standalone daily macOS workflow ([run]({run_url})):', '']
           for f in attached: section.append(f'- `{f}` — attached to this release')
           if not attached: section.append('- No macOS DMG attached in this run (hosted macOS runner capacity). The daily workflow retries tomorrow.')
           for arch in missing: section.append(f'- {arch} DMG not attached: build on a Mac ({arch}) from source: `node scripts/build/all.mjs --target=mac`')
           section += ['', 'macOS builds are ad-hoc signed, not notarized — Gatekeeper may warn on first launch.', '']
+          out = []
+          inserted = False
+          i = 0
+          while i < len(lines):
+              line = lines[i]
+              if line.startswith('## 🍎 macOS'):
+                  if not inserted:
+                      # Fill the pre-appended slot in place; on re-runs
+                      # this replaces only our own prior slot content.
+                      out.extend(section)
+                      inserted = True
+                  i += 1
+                  while i < len(lines) and not lines[i].startswith('## '): i += 1
+                  continue
+              if line.startswith('| macOS users |'):
+                  # asset-specific row: main notes are asset-free; drop it
+                  i += 1
+                  continue
+              out.append(line); i += 1
+          if not inserted:
+              # Legacy notes without a pre-appended slot: append at bottom.
+              out.extend(section)
           text = '\n'.join(out).rstrip() + '\n'
-          insert = '\n'.join(section)
-          if (win_missing or linux_missing) and preserved_missing:
-              insert += '\n'.join(preserved_missing).rstrip() + '\n\n'
-          if '\n## 🙏 Thanks' in text:
-              text = text.replace('\n## 🙏 Thanks', insert + '\n## 🙏 Thanks', 1)
-          else:
-              text = text + insert + '\n'
           open('updated-notes.md', 'w', encoding='utf-8').write(text)
           PYEOF
           gh release edit "$TAG" -R "${{ github.repository }}" --notes-file updated-notes.md
-          echo "release notes updated (built-in template + macOS outcome)."
+          echo "release notes updated (appended macOS section at bottom)."
 
       - name: Open issue on genuine macOS leg failures (capacity skips exempt)
         if: always()

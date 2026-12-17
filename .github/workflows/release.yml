@@ -378,9 +378,7 @@ jobs:
             echo ""
             echo "| Audience | Action | Why |"
             echo "|---|---|---|"
-            echo "| Existing Windows users | Install $TAG over your current version | Settings, library, and downloads are preserved unless you choose remove-all-files-and-data in the installer |"
-            echo "| macOS users | Download the DMG attached by the daily standalone macOS workflow, or build from source (\`node scripts/build/all.mjs --target=mac\`) | macOS builds attach decoupled after publish (daily check of the latest release) |"
-            echo "| Linux users | Download the .deb, .AppImage, or .tar.gz | Install with your package manager, run the AppImage anywhere, or extract the tarball |"
+            echo "| All users | Install $TAG | See What changed below; each platform packaging runner appends its own asset details at the bottom of these notes |"
             echo ""
             echo "## ✅ Verification"
             echo ""
@@ -398,6 +396,10 @@ jobs:
             echo "## 🙏 Thanks"
             echo ""
             echo "Thanks to everyone who contributed."
+            echo ""
+            echo "## 🍎 macOS builds"
+            echo ""
+            echo "_Pending the daily macOS packaging runner — it checks this release daily, builds missing DMGs in its scheduled slot, and fills this section._"
           } > .release-notes.md
           cat .release-notes.md
 
@@ -418,15 +420,6 @@ jobs:
             cat .missing-platforms.md >> .release-notes.md
             echo "missing-platform note appended to release notes."
           fi
-          # macOS DMGs follow after publish via standalone macos-build.yml
-          # (triggered below), which rewrites this section when attached.
-          {
-            echo ""
-            echo "## 🍎 macOS: daily workflow attaches DMGs"
-            echo ""
-            echo "This release was published by the Windows/Linux runners first. A standalone macOS workflow (macos-build.yml) runs daily: it checks the latest release for macOS DMGs, builds any missing arch (arm64/x64) on hosted Mac runners in its scheduled slot, attaches them here, and updates this section. Until a DMG appears here, build locally from source on a Mac: \`node scripts/build/all.mjs --target=mac\` (ad-hoc signed, not notarized — Gatekeeper may warn on first launch)."
-            echo ""
-          } >> .release-notes.md
 
       # Exemption rule (all runners): a leg whose runner never came
       # online (zero steps) skips publishing without that platform;
