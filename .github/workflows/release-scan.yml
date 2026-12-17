@@ -469,7 +469,7 @@ jobs:
           # an arch already present from an earlier run counts as attached
           # even when its leg was skipped this run.
           ASSETS_AFTER=$(gh release view "$TAG" -R "${{ github.repository }}" --json assets --jq '.assets[].name')
-          list_arch() { echo "$ASSETS_AFTER" | grep -E "$1" | grep -vE "${2:-^$}" | sort | paste -sd ',' -; }
+          list_arch() { echo "$ASSETS_AFTER" | grep -E -- "$1" | grep -vE -- "${2:-^$}" | sort | paste -sd ',' -; }
           FILL_FAILURES=""
           fill_arch() {
             SLOT_NAME="$1" HEADING="$2" ARCH_LABEL="$3" MATCH_REGEX="$4" EXCLUDE_REGEX="$5" MANUAL_CMD="$6" \
@@ -489,11 +489,13 @@ jobs:
           lines = open('current-notes.md', encoding='utf-8').read().splitlines()
           if attached:
               if len(attached) > 1:
-                  # Multiple packages for one arch: label by package format.
-                  gen = []
+                  # Multiple packages for one arch: arch sub-header, then
+                  # one format line per package (arch stays explicit even
+                  # when several formats exist for several arches).
+                  gen = [f'**{arch}**']
                   for f in attached:
                       fmt = '.tar.gz' if f.endswith('.tar.gz') else '.' + f.rsplit('.', 1)[-1]
-                      gen.append(f'**{fmt}**: `{f}`')
+                      gen.append(f'- `{fmt}`: `{f}`')
               else:
                   gen = [f"**{arch}**: `{attached[0]}`"]
           else:
@@ -514,6 +516,12 @@ jobs:
               if line.startswith(f'**{arch}**:'): return True
               lm = re.match(r'^- (x64|arm64) artifacts\b', line)
               if lm: return lm.group(1) == arch
+              if line.strip() == f'**{arch}**': return True
+              fm2 = re.match(r'^- `(\.[^`]+)`: `([^`]+)`', line)
+              if fm2:
+                  fn = fm2.group(2)
+                  if exclude_re and exclude_re.search(fn): return False
+                  return bool(match_re.search(fn))
               fm = re.match(r'^\*\*(\.[A-Za-z0-9.]+)\*\*: `([^`]+)`', line)
               if fm:
                   fn = fm.group(2)
@@ -620,7 +628,7 @@ jobs:
           # an arch already present from an earlier run counts as attached
           # even when its leg was skipped this run.
           ASSETS_AFTER=$(gh release view "$TAG" -R "${{ github.repository }}" --json assets --jq '.assets[].name')
-          list_arch() { echo "$ASSETS_AFTER" | grep -E "$1" | grep -vE "${2:-^$}" | sort | paste -sd ',' -; }
+          list_arch() { echo "$ASSETS_AFTER" | grep -E -- "$1" | grep -vE -- "${2:-^$}" | sort | paste -sd ',' -; }
           FILL_FAILURES=""
           fill_arch() {
             SLOT_NAME="$1" HEADING="$2" ARCH_LABEL="$3" MATCH_REGEX="$4" EXCLUDE_REGEX="$5" MANUAL_CMD="$6" \
@@ -640,11 +648,13 @@ jobs:
           lines = open('current-notes.md', encoding='utf-8').read().splitlines()
           if attached:
               if len(attached) > 1:
-                  # Multiple packages for one arch: label by package format.
-                  gen = []
+                  # Multiple packages for one arch: arch sub-header, then
+                  # one format line per package (arch stays explicit even
+                  # when several formats exist for several arches).
+                  gen = [f'**{arch}**']
                   for f in attached:
                       fmt = '.tar.gz' if f.endswith('.tar.gz') else '.' + f.rsplit('.', 1)[-1]
-                      gen.append(f'**{fmt}**: `{f}`')
+                      gen.append(f'- `{fmt}`: `{f}`')
               else:
                   gen = [f"**{arch}**: `{attached[0]}`"]
           else:
@@ -665,6 +675,12 @@ jobs:
               if line.startswith(f'**{arch}**:'): return True
               lm = re.match(r'^- (x64|arm64) artifacts\b', line)
               if lm: return lm.group(1) == arch
+              if line.strip() == f'**{arch}**': return True
+              fm2 = re.match(r'^- `(\.[^`]+)`: `([^`]+)`', line)
+              if fm2:
+                  fn = fm2.group(2)
+                  if exclude_re and exclude_re.search(fn): return False
+                  return bool(match_re.search(fn))
               fm = re.match(r'^\*\*(\.[A-Za-z0-9.]+)\*\*: `([^`]+)`', line)
               if fm:
                   fn = fm.group(2)
@@ -771,7 +787,7 @@ jobs:
           # an arch already present from an earlier run counts as attached
           # even when its leg was skipped this run.
           ASSETS_AFTER=$(gh release view "$TAG" -R "${{ github.repository }}" --json assets --jq '.assets[].name')
-          list_arch() { echo "$ASSETS_AFTER" | grep -E "$1" | grep -vE "${2:-^$}" | sort | paste -sd ',' -; }
+          list_arch() { echo "$ASSETS_AFTER" | grep -E -- "$1" | grep -vE -- "${2:-^$}" | sort | paste -sd ',' -; }
           FILL_FAILURES=""
           fill_arch() {
             SLOT_NAME="$1" HEADING="$2" ARCH_LABEL="$3" MATCH_REGEX="$4" EXCLUDE_REGEX="$5" MANUAL_CMD="$6" \
@@ -791,11 +807,13 @@ jobs:
           lines = open('current-notes.md', encoding='utf-8').read().splitlines()
           if attached:
               if len(attached) > 1:
-                  # Multiple packages for one arch: label by package format.
-                  gen = []
+                  # Multiple packages for one arch: arch sub-header, then
+                  # one format line per package (arch stays explicit even
+                  # when several formats exist for several arches).
+                  gen = [f'**{arch}**']
                   for f in attached:
                       fmt = '.tar.gz' if f.endswith('.tar.gz') else '.' + f.rsplit('.', 1)[-1]
-                      gen.append(f'**{fmt}**: `{f}`')
+                      gen.append(f'- `{fmt}`: `{f}`')
               else:
                   gen = [f"**{arch}**: `{attached[0]}`"]
           else:
@@ -816,6 +834,12 @@ jobs:
               if line.startswith(f'**{arch}**:'): return True
               lm = re.match(r'^- (x64|arm64) artifacts\b', line)
               if lm: return lm.group(1) == arch
+              if line.strip() == f'**{arch}**': return True
+              fm2 = re.match(r'^- `(\.[^`]+)`: `([^`]+)`', line)
+              if fm2:
+                  fn = fm2.group(2)
+                  if exclude_re and exclude_re.search(fn): return False
+                  return bool(match_re.search(fn))
               fm = re.match(r'^\*\*(\.[A-Za-z0-9.]+)\*\*: `([^`]+)`', line)
               if fm:
                   fn = fm.group(2)
@@ -899,7 +923,7 @@ jobs:
           # an arch already present from an earlier run counts as attached
           # even when its leg was skipped this run.
           ASSETS_AFTER=$(gh release view "$TAG" -R "${{ github.repository }}" --json assets --jq '.assets[].name')
-          list_arch() { echo "$ASSETS_AFTER" | grep -E "$1" | grep -vE "${2:-^$}" | sort | paste -sd ',' -; }
+          list_arch() { echo "$ASSETS_AFTER" | grep -E -- "$1" | grep -vE -- "${2:-^$}" | sort | paste -sd ',' -; }
           FILL_FAILURES=""
           fill_arch() {
             SLOT_NAME="$1" HEADING="$2" ARCH_LABEL="$3" MATCH_REGEX="$4" EXCLUDE_REGEX="$5" MANUAL_CMD="$6" \
@@ -919,11 +943,13 @@ jobs:
           lines = open('current-notes.md', encoding='utf-8').read().splitlines()
           if attached:
               if len(attached) > 1:
-                  # Multiple packages for one arch: label by package format.
-                  gen = []
+                  # Multiple packages for one arch: arch sub-header, then
+                  # one format line per package (arch stays explicit even
+                  # when several formats exist for several arches).
+                  gen = [f'**{arch}**']
                   for f in attached:
                       fmt = '.tar.gz' if f.endswith('.tar.gz') else '.' + f.rsplit('.', 1)[-1]
-                      gen.append(f'**{fmt}**: `{f}`')
+                      gen.append(f'- `{fmt}`: `{f}`')
               else:
                   gen = [f"**{arch}**: `{attached[0]}`"]
           else:
@@ -944,6 +970,12 @@ jobs:
               if line.startswith(f'**{arch}**:'): return True
               lm = re.match(r'^- (x64|arm64) artifacts\b', line)
               if lm: return lm.group(1) == arch
+              if line.strip() == f'**{arch}**': return True
+              fm2 = re.match(r'^- `(\.[^`]+)`: `([^`]+)`', line)
+              if fm2:
+                  fn = fm2.group(2)
+                  if exclude_re and exclude_re.search(fn): return False
+                  return bool(match_re.search(fn))
               fm = re.match(r'^\*\*(\.[A-Za-z0-9.]+)\*\*: `([^`]+)`', line)
               if fm:
                   fn = fm.group(2)
