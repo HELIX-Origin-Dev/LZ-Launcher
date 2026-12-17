@@ -1,0 +1,1238 @@
+# TEST VARIANT — standalone packaging workflow with all-pool smart-queue
+# gates (detection-first). Manual dispatch only; the production
+# packaging-build.yml stays untouched while this is evaluated. On proof,
+# this file's logic replaces packaging-build.yml and this test file goes away.
+# Copy to .github/workflows/packaging-build-test.yml, replace LZ Launcher,
+# and set smart-queue gates (priority LZ > NH > R34V > next app built).
+#
+# ONE packaging workflow per app for ALL three platforms (matrix), with
+# the isolation logic built in so platforms cannot interfere:
+# - Daily schedule (05:17 UTC) + manual workflow_dispatch (optional tag;
+#   empty = latest release). The release workflow itself is notes-only.
+# - CHECK (ubuntu): resolves the target release and emits a matrix with
+#   ONLY the legs whose assets are missing (per arch/platform). When
+#   nothing is missing the whole run skips its builds.
+# - SMART QUEUE: macOS legs wait in ubuntu gate jobs until same-pool
+#   legs of higher-priority apps finish (priority LZ > NH > R34V > next
+#   app built; WAIT_REPOS baked per app). Windows/Linux gates: none
+#   (healthy pools, legs start immediately).
+# - BUILD: one matrix job, fail-fast false — a capacity-cancelled or
+#   failed leg never cancels other platforms/arches.
+# - ATTACH (per-platform ubuntu jobs, serialized windows -> linux ->
+#   macos): each attaches its platform's assets AS SOON AS that
+#   platform's builds finish (never waits for other platforms),
+#   recomputes SHA256SUMS over all release assets, fills only its own
+#   arch slots on a freshly fetched body (strict slot protocol per
+#   arch: abort that arch untouched on malformed slots, other arches
+#   proceed), and publishes the notes edit. A final report job opens
+#   ONE issue per run listing only genuinely failed legs. ATTACH-ONLY:
+#   never creates a release.
+
+name: Packaging Build Test
+run-name: "Packaging Build Test · ${{ github.event_name }} · ${{ github.ref_name }}"
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Release tag to check/attach (empty = latest published release)'
+        required: false
+        default: ''
+        type: string
+
+permissions:
+  contents: write
+  actions: read
+  issues: write
+
+concurrency:
+  group: packaging-build-test-daily
+  cancel-in-progress: false
+
+jobs:
+  check:
+    name: Check latest release for missing platform assets
+    runs-on: ubuntu-latest
+    outputs:
+      tag: ${{ steps.check.outputs.tag }}
+      skip: ${{ steps.check.outputs.skip }}
+      matrix: ${{ steps.check.outputs.matrix }}
+      need_windows: ${{ steps.check.outputs.need_windows }}
+      need_linux: ${{ steps.check.outputs.need_linux }}
+      need_macos: ${{ steps.check.outputs.need_macos }}
+      matrix_windows: ${{ steps.check.outputs.matrix_windows }}
+      matrix_linux: ${{ steps.check.outputs.matrix_linux }}
+      matrix_macos: ${{ steps.check.outputs.matrix_macos }}
+    steps:
+      - name: Resolve target release and build missing-leg matrix
+        id: check
+        env:
+          GH_TOKEN: ${{ secrets.PAT_TOKEN || github.token }}
+          TAG_IN: ${{ inputs.tag }}
+        run: |
+          set -uo pipefail
+          if [ -n "$TAG_IN" ]; then TAG="$TAG_IN"; else
+            TAG=$(gh release view -R "${{ github.repository }}" --json tagName --jq .tagName)
+          fi
+          echo "target release: $TAG"
+          ASSETS=$(gh release view "$TAG" -R "${{ github.repository }}" --json assets --jq '.assets[].name')
+          echo "$ASSETS"
+          has() { echo "$ASSETS" | grep -q -- "$1"; }
+          LEGS='[]'
+          add_leg() {
+            LEGS=$(echo "$LEGS" | jq -c --arg platform "$1" --arg label "$2" --arg os "$3" --arg target "$4" \
+              '. + [{platform: $platform, label: $label, os: $os, target: $target}]')
+          }
+          # Windows: x64 Setup (non-arm) + arm64 Setup
+          echo "$ASSETS" | grep -E 'setup\.exe$' | grep -qv -- '-arm64\.exe$' || add_leg windows x64 windows-latest win
+          has '-arm64\.exe$' || add_leg windows arm64 windows-11-arm win
+          # Linux: deb/AppImage/tarball per arch
+          { has '_amd64\.deb$' && has 'x86_64\.AppImage$' && has '-linux-x64\.tar\.gz$'; } || add_leg linux x64 ubuntu-latest linux
+          { has '_arm64\.deb$' && has 'aarch64\.AppImage$' && has '-linux-arm64\.tar\.gz$'; } || add_leg linux arm64 ubuntu-24.04-arm linux
+          # macOS: DMG per arch
+          has '-macos-x64\.dmg$' || add_leg macos x64 macos-15-intel mac
+          has '-macos-arm64\.dmg$' || add_leg macos arm64 macos-15 mac
+          MATRIX=$(echo "$LEGS" | jq -c '{include: .}')
+          echo "matrix: $MATRIX"
+          if [ "$(echo "$LEGS" | jq -c '. | length')" -eq 0 ]; then
+            echo "all platform assets already attached to $TAG — skipping builds."
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "skip=false" >> "$GITHUB_OUTPUT"
+          fi
+          echo "need_windows=$WIN" >> "$GITHUB_OUTPUT"
+          echo "need_linux=$LIN" >> "$GITHUB_OUTPUT"
+          echo "need_macos=$MAC" >> "$GITHUB_OUTPUT"
+          echo "matrix_windows=$(echo "$LEGS" | jq -c '{include: [.[] | select(.platform=="windows")]}')" >> "$GITHUB_OUTPUT"
+          echo "matrix_linux=$(echo "$LEGS" | jq -c '{include: [.[] | select(.platform=="linux")]}')" >> "$GITHUB_OUTPUT"
+          echo "matrix_macos=$(echo "$LEGS" | jq -c '{include: [.[] | select(.platform=="macos")]}')" >> "$GITHUB_OUTPUT"
+          echo "matrix=$MATRIX" >> "$GITHUB_OUTPUT"
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+
+  queue-windows-x64:
+    name: Smart queue (windows-latest)
+    needs: check
+    if: needs.check.outputs.need_windows == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 70
+    env:
+      PLAT: "windows"
+      ARCH: "x64"
+      POOL_LABEL: "windows-latest"
+      WAIT_REPOS: ""
+    steps:
+      - name: Assess windows-latest pool, then wait for higher-priority windows x64 legs
+        env:
+          GH_TOKEN: ${{ secrets.PAT_TOKEN || github.token }}
+        run: |
+          set -uo pipefail
+          export POOL_LABEL
+          # Detection first: measure pool pressure BEFORE deciding to wait.
+          # Knowledge sources (jobs API, per pool label): live load in
+          # higher-priority repos, recent queue lag (started-created),
+          # recent zero-step failures. Healthy pool -> proceed at once.
+          assess_pool() {
+            for other in $WAIT_REPOS ${{ github.repository }} ""; do
+              [ -n "$other" ] || continue
+              for rid in $(gh run list -R "$other" --workflow packaging-build.yml -L 3 --json databaseId,status --jq '.[] | .databaseId' 2>/dev/null); do
+                gh api "repos/$other/actions/runs/$rid/jobs?per_page=100" --jq '.jobs[] | select(.labels | index(env.POOL_LABEL)) | {name,status,conclusion,created_at,started_at,steps:(.steps|length)}' 2>/dev/null || true
+              done
+            done
+          }
+          RECENT=$(assess_pool) || RECENT=""
+          echo "pool=$POOL_LABEL assessment (recent same-pool legs):"
+          echo "$RECENT" | head -20
+          LAGS=$(echo "$RECENT" | jq -s -r 'map(select(.started_at != null) | ((.started_at | fromdateiso8601) - (.created_at | fromdateiso8601))) | if length == 0 then "none" else "avg=" + ((add/length)|floor|tostring) + "s max=" + (max|tostring) + "s n=" + (length|tostring) end' 2>/dev/null || echo "unavailable")
+          STARTFAIL=$(echo "$RECENT" | jq -s -r 'map(select(.conclusion != null and .conclusion != "success" and .steps == 0)) | length' 2>/dev/null || echo "?")
+          echo "pool=$POOL_LABEL recent queue lag: $LAGS; zero-step failures: $STARTFAIL"
+          if [ -z "$WAIT_REPOS" ]; then echo "highest priority — assessment logged, no queue wait"; exit 0; fi
+          deadline=$(( $(date +%s) + 3300 ))
+          while [ "$(date +%s)" -lt "$deadline" ]; do
+            BUSY=""
+            for other in $WAIT_REPOS; do
+              for rid in $(gh run list -R "$other" --workflow packaging-build.yml -L 3 --json databaseId,status --jq '.[] | select(.status != "completed") | .databaseId' 2>/dev/null); do
+                JOBS=$(gh api "repos/$other/actions/runs/$rid/jobs?per_page=100" --jq '.jobs[] | select(.name == ("Build " + env.PLAT + ":" + env.ARCH)) | .status' 2>/dev/null || true)
+                if echo "$JOBS" | grep -Eq '^(queued|in_progress|waiting)$'; then BUSY="$other run $rid ($PLAT:$ARCH/$JOBS)"; fi
+              done
+            done
+            if [ -z "$BUSY" ]; then echo "$PLAT:$ARCH pool clear — proceeding"; exit 0; fi
+            echo "waiting for $BUSY …"
+            sleep 30
+          done
+          echo "::warning::smart-queue wait timed out (55m) — proceeding anyway"
+  queue-windows-arm64:
+    name: Smart queue (windows-11-arm)
+    needs: check
+    if: needs.check.outputs.need_windows == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 70
+    env:
+      PLAT: "windows"
+      ARCH: "arm64"
+      POOL_LABEL: "windows-11-arm"
+      WAIT_REPOS: ""
+    steps:
+      - name: Assess windows-11-arm pool, then wait for higher-priority windows arm64 legs
+        env:
+          GH_TOKEN: ${{ secrets.PAT_TOKEN || github.token }}
+        run: |
+          set -uo pipefail
+          export POOL_LABEL
+          # Detection first: measure pool pressure BEFORE deciding to wait.
+          # Knowledge sources (jobs API, per pool label): live load in
+          # higher-priority repos, recent queue lag (started-created),
+          # recent zero-step failures. Healthy pool -> proceed at once.
+          assess_pool() {
+            for other in $WAIT_REPOS ${{ github.repository }} ""; do
+              [ -n "$other" ] || continue
+              for rid in $(gh run list -R "$other" --workflow packaging-build.yml -L 3 --json databaseId,status --jq '.[] | .databaseId' 2>/dev/null); do
+                gh api "repos/$other/actions/runs/$rid/jobs?per_page=100" --jq '.jobs[] | select(.labels | index(env.POOL_LABEL)) | {name,status,conclusion,created_at,started_at,steps:(.steps|length)}' 2>/dev/null || true
+              done
+            done
+          }
+          RECENT=$(assess_pool) || RECENT=""
+          echo "pool=$POOL_LABEL assessment (recent same-pool legs):"
+          echo "$RECENT" | head -20
+          LAGS=$(echo "$RECENT" | jq -s -r 'map(select(.started_at != null) | ((.started_at | fromdateiso8601) - (.created_at | fromdateiso8601))) | if length == 0 then "none" else "avg=" + ((add/length)|floor|tostring) + "s max=" + (max|tostring) + "s n=" + (length|tostring) end' 2>/dev/null || echo "unavailable")
+          STARTFAIL=$(echo "$RECENT" | jq -s -r 'map(select(.conclusion != null and .conclusion != "success" and .steps == 0)) | length' 2>/dev/null || echo "?")
+          echo "pool=$POOL_LABEL recent queue lag: $LAGS; zero-step failures: $STARTFAIL"
+          if [ -z "$WAIT_REPOS" ]; then echo "highest priority — assessment logged, no queue wait"; exit 0; fi
+          deadline=$(( $(date +%s) + 3300 ))
+          while [ "$(date +%s)" -lt "$deadline" ]; do
+            BUSY=""
+            for other in $WAIT_REPOS; do
+              for rid in $(gh run list -R "$other" --workflow packaging-build.yml -L 3 --json databaseId,status --jq '.[] | select(.status != "completed") | .databaseId' 2>/dev/null); do
+                JOBS=$(gh api "repos/$other/actions/runs/$rid/jobs?per_page=100" --jq '.jobs[] | select(.name == ("Build " + env.PLAT + ":" + env.ARCH)) | .status' 2>/dev/null || true)
+                if echo "$JOBS" | grep -Eq '^(queued|in_progress|waiting)$'; then BUSY="$other run $rid ($PLAT:$ARCH/$JOBS)"; fi
+              done
+            done
+            if [ -z "$BUSY" ]; then echo "$PLAT:$ARCH pool clear — proceeding"; exit 0; fi
+            echo "waiting for $BUSY …"
+            sleep 30
+          done
+          echo "::warning::smart-queue wait timed out (55m) — proceeding anyway"
+  queue-linux-x64:
+    name: Smart queue (ubuntu-latest)
+    needs: check
+    if: needs.check.outputs.need_linux == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 70
+    env:
+      PLAT: "linux"
+      ARCH: "x64"
+      POOL_LABEL: "ubuntu-latest"
+      WAIT_REPOS: ""
+    steps:
+      - name: Assess ubuntu-latest pool, then wait for higher-priority linux x64 legs
+        env:
+          GH_TOKEN: ${{ secrets.PAT_TOKEN || github.token }}
+        run: |
+          set -uo pipefail
+          export POOL_LABEL
+          # Detection first: measure pool pressure BEFORE deciding to wait.
+          # Knowledge sources (jobs API, per pool label): live load in
+          # higher-priority repos, recent queue lag (started-created),
+          # recent zero-step failures. Healthy pool -> proceed at once.
+          assess_pool() {
+            for other in $WAIT_REPOS ${{ github.repository }} ""; do
+              [ -n "$other" ] || continue
+              for rid in $(gh run list -R "$other" --workflow packaging-build.yml -L 3 --json databaseId,status --jq '.[] | .databaseId' 2>/dev/null); do
+                gh api "repos/$other/actions/runs/$rid/jobs?per_page=100" --jq '.jobs[] | select(.labels | index(env.POOL_LABEL)) | {name,status,conclusion,created_at,started_at,steps:(.steps|length)}' 2>/dev/null || true
+              done
+            done
+          }
+          RECENT=$(assess_pool) || RECENT=""
+          echo "pool=$POOL_LABEL assessment (recent same-pool legs):"
+          echo "$RECENT" | head -20
+          LAGS=$(echo "$RECENT" | jq -s -r 'map(select(.started_at != null) | ((.started_at | fromdateiso8601) - (.created_at | fromdateiso8601))) | if length == 0 then "none" else "avg=" + ((add/length)|floor|tostring) + "s max=" + (max|tostring) + "s n=" + (length|tostring) end' 2>/dev/null || echo "unavailable")
+          STARTFAIL=$(echo "$RECENT" | jq -s -r 'map(select(.conclusion != null and .conclusion != "success" and .steps == 0)) | length' 2>/dev/null || echo "?")
+          echo "pool=$POOL_LABEL recent queue lag: $LAGS; zero-step failures: $STARTFAIL"
+          if [ -z "$WAIT_REPOS" ]; then echo "highest priority — assessment logged, no queue wait"; exit 0; fi
+          deadline=$(( $(date +%s) + 3300 ))
+          while [ "$(date +%s)" -lt "$deadline" ]; do
+            BUSY=""
+            for other in $WAIT_REPOS; do
+              for rid in $(gh run list -R "$other" --workflow packaging-build.yml -L 3 --json databaseId,status --jq '.[] | select(.status != "completed") | .databaseId' 2>/dev/null); do
+                JOBS=$(gh api "repos/$other/actions/runs/$rid/jobs?per_page=100" --jq '.jobs[] | select(.name == ("Build " + env.PLAT + ":" + env.ARCH)) | .status' 2>/dev/null || true)
+                if echo "$JOBS" | grep -Eq '^(queued|in_progress|waiting)$'; then BUSY="$other run $rid ($PLAT:$ARCH/$JOBS)"; fi
+              done
+            done
+            if [ -z "$BUSY" ]; then echo "$PLAT:$ARCH pool clear — proceeding"; exit 0; fi
+            echo "waiting for $BUSY …"
+            sleep 30
+          done
+          echo "::warning::smart-queue wait timed out (55m) — proceeding anyway"
+  queue-linux-arm64:
+    name: Smart queue (ubuntu-24.04-arm)
+    needs: check
+    if: needs.check.outputs.need_linux == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 70
+    env:
+      PLAT: "linux"
+      ARCH: "arm64"
+      POOL_LABEL: "ubuntu-24.04-arm"
+      WAIT_REPOS: ""
+    steps:
+      - name: Assess ubuntu-24.04-arm pool, then wait for higher-priority linux arm64 legs
+        env:
+          GH_TOKEN: ${{ secrets.PAT_TOKEN || github.token }}
+        run: |
+          set -uo pipefail
+          export POOL_LABEL
+          # Detection first: measure pool pressure BEFORE deciding to wait.
+          # Knowledge sources (jobs API, per pool label): live load in
+          # higher-priority repos, recent queue lag (started-created),
+          # recent zero-step failures. Healthy pool -> proceed at once.
+          assess_pool() {
+            for other in $WAIT_REPOS ${{ github.repository }} ""; do
+              [ -n "$other" ] || continue
+              for rid in $(gh run list -R "$other" --workflow packaging-build.yml -L 3 --json databaseId,status --jq '.[] | .databaseId' 2>/dev/null); do
+                gh api "repos/$other/actions/runs/$rid/jobs?per_page=100" --jq '.jobs[] | select(.labels | index(env.POOL_LABEL)) | {name,status,conclusion,created_at,started_at,steps:(.steps|length)}' 2>/dev/null || true
+              done
+            done
+          }
+          RECENT=$(assess_pool) || RECENT=""
+          echo "pool=$POOL_LABEL assessment (recent same-pool legs):"
+          echo "$RECENT" | head -20
+          LAGS=$(echo "$RECENT" | jq -s -r 'map(select(.started_at != null) | ((.started_at | fromdateiso8601) - (.created_at | fromdateiso8601))) | if length == 0 then "none" else "avg=" + ((add/length)|floor|tostring) + "s max=" + (max|tostring) + "s n=" + (length|tostring) end' 2>/dev/null || echo "unavailable")
+          STARTFAIL=$(echo "$RECENT" | jq -s -r 'map(select(.conclusion != null and .conclusion != "success" and .steps == 0)) | length' 2>/dev/null || echo "?")
+          echo "pool=$POOL_LABEL recent queue lag: $LAGS; zero-step failures: $STARTFAIL"
+          if [ -z "$WAIT_REPOS" ]; then echo "highest priority — assessment logged, no queue wait"; exit 0; fi
+          deadline=$(( $(date +%s) + 3300 ))
+          while [ "$(date +%s)" -lt "$deadline" ]; do
+            BUSY=""
+            for other in $WAIT_REPOS; do
+              for rid in $(gh run list -R "$other" --workflow packaging-build.yml -L 3 --json databaseId,status --jq '.[] | select(.status != "completed") | .databaseId' 2>/dev/null); do
+                JOBS=$(gh api "repos/$other/actions/runs/$rid/jobs?per_page=100" --jq '.jobs[] | select(.name == ("Build " + env.PLAT + ":" + env.ARCH)) | .status' 2>/dev/null || true)
+                if echo "$JOBS" | grep -Eq '^(queued|in_progress|waiting)$'; then BUSY="$other run $rid ($PLAT:$ARCH/$JOBS)"; fi
+              done
+            done
+            if [ -z "$BUSY" ]; then echo "$PLAT:$ARCH pool clear — proceeding"; exit 0; fi
+            echo "waiting for $BUSY …"
+            sleep 30
+          done
+          echo "::warning::smart-queue wait timed out (55m) — proceeding anyway"
+  queue-macos-arm64:
+    name: Smart queue (macos-15)
+    needs: check
+    if: needs.check.outputs.need_macos == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 70
+    env:
+      PLAT: "macos"
+      ARCH: "arm64"
+      POOL_LABEL: "macos-15"
+      WAIT_REPOS: ""
+    steps:
+      - name: Assess macos-15 pool, then wait for higher-priority macos arm64 legs
+        env:
+          GH_TOKEN: ${{ secrets.PAT_TOKEN || github.token }}
+        run: |
+          set -uo pipefail
+          export POOL_LABEL
+          # Detection first: measure pool pressure BEFORE deciding to wait.
+          # Knowledge sources (jobs API, per pool label): live load in
+          # higher-priority repos, recent queue lag (started-created),
+          # recent zero-step failures. Healthy pool -> proceed at once.
+          assess_pool() {
+            for other in $WAIT_REPOS ${{ github.repository }} ""; do
+              [ -n "$other" ] || continue
+              for rid in $(gh run list -R "$other" --workflow packaging-build.yml -L 3 --json databaseId,status --jq '.[] | .databaseId' 2>/dev/null); do
+                gh api "repos/$other/actions/runs/$rid/jobs?per_page=100" --jq '.jobs[] | select(.labels | index(env.POOL_LABEL)) | {name,status,conclusion,created_at,started_at,steps:(.steps|length)}' 2>/dev/null || true
+              done
+            done
+          }
+          RECENT=$(assess_pool) || RECENT=""
+          echo "pool=$POOL_LABEL assessment (recent same-pool legs):"
+          echo "$RECENT" | head -20
+          LAGS=$(echo "$RECENT" | jq -s -r 'map(select(.started_at != null) | ((.started_at | fromdateiso8601) - (.created_at | fromdateiso8601))) | if length == 0 then "none" else "avg=" + ((add/length)|floor|tostring) + "s max=" + (max|tostring) + "s n=" + (length|tostring) end' 2>/dev/null || echo "unavailable")
+          STARTFAIL=$(echo "$RECENT" | jq -s -r 'map(select(.conclusion != null and .conclusion != "success" and .steps == 0)) | length' 2>/dev/null || echo "?")
+          echo "pool=$POOL_LABEL recent queue lag: $LAGS; zero-step failures: $STARTFAIL"
+          if [ -z "$WAIT_REPOS" ]; then echo "highest priority — assessment logged, no queue wait"; exit 0; fi
+          deadline=$(( $(date +%s) + 3300 ))
+          while [ "$(date +%s)" -lt "$deadline" ]; do
+            BUSY=""
+            for other in $WAIT_REPOS; do
+              for rid in $(gh run list -R "$other" --workflow packaging-build.yml -L 3 --json databaseId,status --jq '.[] | select(.status != "completed") | .databaseId' 2>/dev/null); do
+                JOBS=$(gh api "repos/$other/actions/runs/$rid/jobs?per_page=100" --jq '.jobs[] | select(.name == ("Build " + env.PLAT + ":" + env.ARCH)) | .status' 2>/dev/null || true)
+                if echo "$JOBS" | grep -Eq '^(queued|in_progress|waiting)$'; then BUSY="$other run $rid ($PLAT:$ARCH/$JOBS)"; fi
+              done
+            done
+            if [ -z "$BUSY" ]; then echo "$PLAT:$ARCH pool clear — proceeding"; exit 0; fi
+            echo "waiting for $BUSY …"
+            sleep 30
+          done
+          echo "::warning::smart-queue wait timed out (55m) — proceeding anyway"
+  queue-macos-x64:
+    name: Smart queue (macos-15-intel)
+    needs: check
+    if: needs.check.outputs.need_macos == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 70
+    env:
+      PLAT: "macos"
+      ARCH: "x64"
+      POOL_LABEL: "macos-15-intel"
+      WAIT_REPOS: ""
+    steps:
+      - name: Assess macos-15-intel pool, then wait for higher-priority macos x64 legs
+        env:
+          GH_TOKEN: ${{ secrets.PAT_TOKEN || github.token }}
+        run: |
+          set -uo pipefail
+          export POOL_LABEL
+          # Detection first: measure pool pressure BEFORE deciding to wait.
+          # Knowledge sources (jobs API, per pool label): live load in
+          # higher-priority repos, recent queue lag (started-created),
+          # recent zero-step failures. Healthy pool -> proceed at once.
+          assess_pool() {
+            for other in $WAIT_REPOS ${{ github.repository }} ""; do
+              [ -n "$other" ] || continue
+              for rid in $(gh run list -R "$other" --workflow packaging-build.yml -L 3 --json databaseId,status --jq '.[] | .databaseId' 2>/dev/null); do
+                gh api "repos/$other/actions/runs/$rid/jobs?per_page=100" --jq '.jobs[] | select(.labels | index(env.POOL_LABEL)) | {name,status,conclusion,created_at,started_at,steps:(.steps|length)}' 2>/dev/null || true
+              done
+            done
+          }
+          RECENT=$(assess_pool) || RECENT=""
+          echo "pool=$POOL_LABEL assessment (recent same-pool legs):"
+          echo "$RECENT" | head -20
+          LAGS=$(echo "$RECENT" | jq -s -r 'map(select(.started_at != null) | ((.started_at | fromdateiso8601) - (.created_at | fromdateiso8601))) | if length == 0 then "none" else "avg=" + ((add/length)|floor|tostring) + "s max=" + (max|tostring) + "s n=" + (length|tostring) end' 2>/dev/null || echo "unavailable")
+          STARTFAIL=$(echo "$RECENT" | jq -s -r 'map(select(.conclusion != null and .conclusion != "success" and .steps == 0)) | length' 2>/dev/null || echo "?")
+          echo "pool=$POOL_LABEL recent queue lag: $LAGS; zero-step failures: $STARTFAIL"
+          if [ -z "$WAIT_REPOS" ]; then echo "highest priority — assessment logged, no queue wait"; exit 0; fi
+          deadline=$(( $(date +%s) + 3300 ))
+          while [ "$(date +%s)" -lt "$deadline" ]; do
+            BUSY=""
+            for other in $WAIT_REPOS; do
+              for rid in $(gh run list -R "$other" --workflow packaging-build.yml -L 3 --json databaseId,status --jq '.[] | select(.status != "completed") | .databaseId' 2>/dev/null); do
+                JOBS=$(gh api "repos/$other/actions/runs/$rid/jobs?per_page=100" --jq '.jobs[] | select(.name == ("Build " + env.PLAT + ":" + env.ARCH)) | .status' 2>/dev/null || true)
+                if echo "$JOBS" | grep -Eq '^(queued|in_progress|waiting)$'; then BUSY="$other run $rid ($PLAT:$ARCH/$JOBS)"; fi
+              done
+            done
+            if [ -z "$BUSY" ]; then echo "$PLAT:$ARCH pool clear — proceeding"; exit 0; fi
+            echo "waiting for $BUSY …"
+            sleep 30
+          done
+          echo "::warning::smart-queue wait timed out (55m) — proceeding anyway"
+  build-windows:
+    name: Build Windows (${{ matrix.label }})
+    needs: [check, queue-windows-x64, queue-windows-arm64]
+    if: needs.check.outputs.need_windows == 'true'
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.check.outputs.matrix_windows) }}
+    steps:
+      - name: Checkout release tag
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ needs.check.outputs.tag }}
+          token: ${{ secrets.PAT_TOKEN || secrets.GITHUB_TOKEN }}
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: lts/*
+          cache: npm
+
+      - name: Cache installed dependencies
+        id: node_modules_cache
+        uses: actions/cache@v6
+        with:
+          path: node_modules
+          key: ${{ runner.os }}-${{ runner.arch }}-node-modules-${{ hashFiles('package-lock.json') }}
+
+      - name: Cache Electron binary download
+        if: steps.node_modules_cache.outputs.cache-hit != 'true'
+        uses: actions/cache@v6
+        with:
+          path: .electron-cache
+          key: ${{ runner.os }}-${{ runner.arch }}-electron-${{ hashFiles('package-lock.json') }}
+          restore-keys: |
+            ${{ runner.os }}-${{ runner.arch }}-electron-
+
+      - name: Install dependencies
+        if: steps.node_modules_cache.outputs.cache-hit != 'true'
+        env:
+          electron_config_cache: ${{ github.workspace }}/.electron-cache
+        run: npm ci
+
+      - name: Install Electron binary
+        if: steps.node_modules_cache.outputs.cache-hit != 'true'
+        env:
+          electron_config_cache: ${{ github.workspace }}/.electron-cache
+        run: npx install-electron
+
+      - name: Verify TypeScript & Build
+        run: |
+          node scripts/check/typecheck.mjs
+          node scripts/build/all.mjs --no-package
+
+      - name: Prepare Windows Code Signing Certificate
+        shell: pwsh
+        env:
+          WINDOWS_CERTIFICATE: ${{ secrets.WINDOWS_CERTIFICATE }}
+          WINDOWS_CERTIFICATE_PASSWORD: ${{ secrets.WINDOWS_CERTIFICATE_PASSWORD }}
+          WINDOWS_CODESIGN_CERT_THUMBPRINT: ${{ secrets.WINDOWS_CODESIGN_CERT_THUMBPRINT }}
+        run: |
+          if ([string]::IsNullOrWhiteSpace($env:WINDOWS_CERTIFICATE)) {
+            Write-Warning "WINDOWS_CERTIFICATE secret is not set; Windows artifacts will be packaged unsigned."
+            exit 0
+          }
+          $cleanB64 = $env:WINDOWS_CERTIFICATE -replace '\s+', ''
+          $pfxPath = Join-Path $env:RUNNER_TEMP 'helix-origin-codesign.pfx'
+          [IO.File]::WriteAllBytes($pfxPath, [Convert]::FromBase64String($cleanB64))
+          if (-not [string]::IsNullOrWhiteSpace($env:WINDOWS_CODESIGN_CERT_THUMBPRINT)) {
+            $cert = New-Object System.Security.Cryptography.X509Certificates.X509Certificate2($pfxPath, $env:WINDOWS_CERTIFICATE_PASSWORD)
+            try {
+              $expected = ($env:WINDOWS_CODESIGN_CERT_THUMBPRINT -replace '\s+', '').ToUpperInvariant()
+              if ($cert.Thumbprint.ToUpperInvariant() -ne $expected) {
+                throw "Decoded PFX certificate thumbprint does not match WINDOWS_CODESIGN_CERT_THUMBPRINT."
+              }
+            } finally {
+              $cert.Dispose()
+            }
+          }
+          "HELIX_CODESIGN_PFX=$pfxPath" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+          "HELIX_CODESIGN_PASSWORD=$($env:WINDOWS_CERTIFICATE_PASSWORD)" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+          "HELIX_SIGNING_PREPARED=true" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+          Write-Host "Windows code signing certificate prepared."
+
+      - name: Install osslsigncode (Windows signing)
+        if: env.HELIX_SIGNING_PREPARED == 'true'
+        shell: pwsh
+        run: choco install osslsigncode -y --no-progress
+
+      - name: Install NSIS (Windows installer engine)
+        shell: pwsh
+        run: choco install nsis -y --no-progress
+
+      - name: Build & Package
+        shell: bash
+        env:
+          PLATFORM: ${{ matrix.platform }}
+          TARGET: ${{ matrix.target }}
+        run: |
+          if [ "$PLATFORM" = "windows" ] && [ "${HELIX_SIGNING_PREPARED:-}" = "true" ]; then
+            node scripts/build/all.mjs --target="$TARGET" --sign
+          else
+            node scripts/build/all.mjs --target="$TARGET"
+          fi
+
+      - name: Verify Windows Code Signatures
+        if: env.HELIX_SIGNING_PREPARED == 'true'
+        shell: pwsh
+        env:
+          WINDOWS_CODESIGN_CERT_THUMBPRINT: ${{ secrets.WINDOWS_CODESIGN_CERT_THUMBPRINT }}
+        run: |
+          $files = Get-ChildItem -Path "build\installer\release" -Filter "*.exe" -ErrorAction SilentlyContinue
+          if (-not $files) {
+            throw "No Windows .exe artifacts found in build/installer/release/ to verify."
+          }
+          $expected = ($env:WINDOWS_CODESIGN_CERT_THUMBPRINT -replace '\s+', '').ToUpperInvariant()
+          foreach ($f in $files) {
+            $sig = Get-AuthenticodeSignature -LiteralPath $f.FullName
+            if ($null -eq $sig.SignerCertificate) {
+              throw "Expected signed executable but no signature found on $($f.Name) (status=$($sig.Status))."
+            }
+            if ($expected -and ($sig.SignerCertificate.Thumbprint.ToUpperInvariant() -ne $expected)) {
+              throw "Signature thumbprint mismatch on $($f.Name)."
+            }
+            Write-Host "Verified Authenticode signature on $($f.Name) (status=$($sig.Status))."
+          }
+
+      - name: Cleanup Windows Code Signing Certificate
+        if: always()
+        shell: pwsh
+        run: |
+          $pfxPath = Join-Path $env:RUNNER_TEMP 'helix-origin-codesign.pfx'
+          if (Test-Path -LiteralPath $pfxPath) {
+            Remove-Item -LiteralPath $pfxPath -Force
+          }
+
+      - name: Upload Windows Artifacts
+        if: matrix.platform == 'windows'
+        uses: actions/upload-artifact@v7
+        with:
+          name: windows-${{ matrix.label }}
+          path: build/installer/release/*.exe
+          if-no-files-found: error
+
+
+
+  build-linux:
+    name: Build Linux (${{ matrix.label }})
+    needs: [check, queue-linux-x64, queue-linux-arm64]
+    if: needs.check.outputs.need_linux == 'true'
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.check.outputs.matrix_linux) }}
+    steps:
+      - name: Checkout release tag
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ needs.check.outputs.tag }}
+          token: ${{ secrets.PAT_TOKEN || secrets.GITHUB_TOKEN }}
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: lts/*
+          cache: npm
+
+      - name: Cache installed dependencies
+        id: node_modules_cache
+        uses: actions/cache@v6
+        with:
+          path: node_modules
+          key: ${{ runner.os }}-${{ runner.arch }}-node-modules-${{ hashFiles('package-lock.json') }}
+
+      - name: Cache Electron binary download
+        if: steps.node_modules_cache.outputs.cache-hit != 'true'
+        uses: actions/cache@v6
+        with:
+          path: .electron-cache
+          key: ${{ runner.os }}-${{ runner.arch }}-electron-${{ hashFiles('package-lock.json') }}
+          restore-keys: |
+            ${{ runner.os }}-${{ runner.arch }}-electron-
+
+      - name: Install dependencies
+        if: steps.node_modules_cache.outputs.cache-hit != 'true'
+        env:
+          electron_config_cache: ${{ github.workspace }}/.electron-cache
+        run: npm ci
+
+      - name: Install Electron binary
+        if: steps.node_modules_cache.outputs.cache-hit != 'true'
+        env:
+          electron_config_cache: ${{ github.workspace }}/.electron-cache
+        run: npx install-electron
+
+      - name: Verify TypeScript & Build
+        run: |
+          node scripts/check/typecheck.mjs
+          node scripts/build/all.mjs --no-package
+
+
+
+
+      - name: Build & Package
+        shell: bash
+        env:
+          PLATFORM: ${{ matrix.platform }}
+          TARGET: ${{ matrix.target }}
+        run: |
+          if [ "$PLATFORM" = "windows" ] && [ "${HELIX_SIGNING_PREPARED:-}" = "true" ]; then
+            node scripts/build/all.mjs --target="$TARGET" --sign
+          else
+            node scripts/build/all.mjs --target="$TARGET"
+          fi
+
+
+
+      - name: Upload Linux Artifacts
+        uses: actions/upload-artifact@v7
+        with:
+          name: linux-${{ matrix.label }}
+          path: |
+            build/app/*.deb
+            build/app/*.AppImage
+            build/app/*.tar.gz
+          if-no-files-found: error
+
+
+  build-macos:
+    name: Build macOS (${{ matrix.label }})
+    needs: [check, queue-macos-arm64, queue-macos-x64]
+    if: needs.check.outputs.need_macos == 'true'
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.check.outputs.matrix_macos) }}
+    steps:
+      - name: Checkout release tag
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ needs.check.outputs.tag }}
+          token: ${{ secrets.PAT_TOKEN || secrets.GITHUB_TOKEN }}
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: lts/*
+          cache: npm
+
+      - name: Cache installed dependencies
+        id: node_modules_cache
+        uses: actions/cache@v6
+        with:
+          path: node_modules
+          key: ${{ runner.os }}-${{ runner.arch }}-node-modules-${{ hashFiles('package-lock.json') }}
+
+      - name: Cache Electron binary download
+        if: steps.node_modules_cache.outputs.cache-hit != 'true'
+        uses: actions/cache@v6
+        with:
+          path: .electron-cache
+          key: ${{ runner.os }}-${{ runner.arch }}-electron-${{ hashFiles('package-lock.json') }}
+          restore-keys: |
+            ${{ runner.os }}-${{ runner.arch }}-electron-
+
+      - name: Install dependencies
+        if: steps.node_modules_cache.outputs.cache-hit != 'true'
+        env:
+          electron_config_cache: ${{ github.workspace }}/.electron-cache
+        run: npm ci
+
+      - name: Install Electron binary
+        if: steps.node_modules_cache.outputs.cache-hit != 'true'
+        env:
+          electron_config_cache: ${{ github.workspace }}/.electron-cache
+        run: npx install-electron
+
+      - name: Verify TypeScript & Build
+        run: |
+          node scripts/check/typecheck.mjs
+          node scripts/build/all.mjs --no-package
+
+
+
+
+      - name: Build & Package
+        shell: bash
+        env:
+          PLATFORM: ${{ matrix.platform }}
+          TARGET: ${{ matrix.target }}
+        run: |
+          if [ "$PLATFORM" = "windows" ] && [ "${HELIX_SIGNING_PREPARED:-}" = "true" ]; then
+            node scripts/build/all.mjs --target="$TARGET" --sign
+          else
+            node scripts/build/all.mjs --target="$TARGET"
+          fi
+
+
+
+      - name: Upload macOS Artifacts
+        uses: actions/upload-artifact@v7
+        with:
+          name: macos-${{ matrix.label }}
+          path: build/app/*.dmg
+          if-no-files-found: error
+
+
+  attach-windows:
+    name: Attach Windows assets and fill windows slots
+    needs: [check, build-windows]
+    if: always() && needs.check.outputs.need_windows == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download Windows artifacts and verify target release (attach-only)
+        env:
+          GH_TOKEN: ${{ secrets.PAT_TOKEN || github.token }}
+          TAG: ${{ needs.check.outputs.tag }}
+        run: |
+          set -uo pipefail
+          mkdir -p all-artifacts
+          for pat in 'windows-*'; do
+            gh run download "${{ github.run_id }}" -R "${{ github.repository }}" -D all-artifacts -p "$pat" \
+              || echo "::warning::no artifacts for pattern $pat (legs may have capacity-cancelled)"
+          done
+          find all-artifacts -type f | sort || true
+          if ! gh release view "$TAG" -R "${{ github.repository }}" >/dev/null 2>&1; then
+            echo "::error::release $TAG is not published — attach-only: refusing to create a packaging-only release."
+            exit 1
+          fi
+          gh release view "$TAG" -R "${{ github.repository }}" --json body --jq .body > current-notes.md
+          echo "target release $TAG verified (attach-only)."
+
+      - name: Attach Windows assets and recompute SHA256SUMS
+        env:
+          GH_TOKEN: ${{ secrets.PAT_TOKEN || github.token }}
+          TAG: ${{ needs.check.outputs.tag }}
+        run: |
+          set -euo pipefail
+          FILES=$(find all-artifacts -name '*.exe' | sort)
+          echo "built files:"; echo "$FILES"
+          if [ -n "$FILES" ]; then
+            mkdir -p existing-assets
+            # Empty (notes-only) releases have no assets to download —
+            # gh exits 1 with "no assets to download"; tolerate it.
+            gh release download "$TAG" -R "${{ github.repository }}" -D existing-assets --clobber || true
+            rm -f existing-assets/SHA256SUMS.txt
+            find all-artifacts -name '*.exe' -exec cp -v {} existing-assets/ \;
+            (cd existing-assets && sha256sum ./* > ../SHA256SUMS.txt)
+            cat SHA256SUMS.txt
+            # shellcheck disable=SC2046
+            gh release upload "$TAG" $FILES SHA256SUMS.txt -R "${{ github.repository }}" --clobber
+          fi
+
+      - name: Fill windows notes slots and publish notes
+        env:
+          GH_TOKEN: ${{ secrets.PAT_TOKEN || github.token }}
+          TAG: ${{ needs.check.outputs.tag }}
+          RUN_URL: https://github.com/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          set -uo pipefail
+          # Per-arch lists from the RELEASE asset list (after attach above):
+          # an arch already present from an earlier run counts as attached
+          # even when its leg was skipped this run.
+          ASSETS_AFTER=$(gh release view "$TAG" -R "${{ github.repository }}" --json assets --jq '.assets[].name')
+          list_arch() { echo "$ASSETS_AFTER" | grep -E "$1" | grep -vE "${2:-^$}" | sort | paste -sd ',' -; }
+          FILL_FAILURES=""
+          fill_arch() {
+            SLOT_NAME="$1" HEADING="$2" ARCH_LABEL="$3" MATCH_REGEX="$4" EXCLUDE_REGEX="$5" MANUAL_CMD="$6" \
+            ATTACHED_CSV="$(list_arch "$4" "$5")" RUN_URL="$RUN_URL" \
+            python3 - <<'PYEOF' || { echo "::error::slot fill failed for $1 — leaving that arch slot untouched, continuing"; FILL_FAILURES="${FILL_FAILURES}$1,"; return 0; }
+          import os, re, sys
+          slot = os.environ['SLOT_NAME']
+          heading = os.environ['HEADING']
+          arch = os.environ['ARCH_LABEL']
+          attached = [a for a in os.environ.get('ATTACHED_CSV','').split(',') if a]
+          manual = os.environ.get('MANUAL_CMD','')
+          run_url = os.environ.get('RUN_URL','')
+          match_re = re.compile(os.environ['MATCH_REGEX'])
+          exclude_re = re.compile(os.environ['EXCLUDE_REGEX']) if os.environ.get('EXCLUDE_REGEX') else None
+          start_marker = f'<!-- slot:{slot} -->'
+          end_marker = f'<!-- /slot:{slot} -->'
+          lines = open('current-notes.md', encoding='utf-8').read().splitlines()
+          if attached:
+              if len(attached) > 1:
+                  # Multiple packages for one arch: label by package format.
+                  gen = []
+                  for f in attached:
+                      fmt = '.tar.gz' if f.endswith('.tar.gz') else '.' + f.rsplit('.', 1)[-1]
+                      gen.append(f'**{fmt}**: `{f}`')
+              else:
+                  gen = [f"**{arch}**: `{attached[0]}`"]
+          else:
+              gen = [f'**{arch}**: Build from source: `{manual}`']
+          def fail(msg):
+              print(f'::error::{msg} — aborting this arch fill without editing notes')
+              sys.exit(1)
+          # Scope: only inside this platform's heading section.
+          try:
+              h = lines.index(heading)
+          except ValueError:
+              fail(f'platform heading {heading!r} not found')
+          end = len(lines)
+          for j in range(h+1, len(lines)):
+              if lines[j].startswith('## '):
+                  end = j; break
+          def own_arch(line):
+              if line.startswith(f'**{arch}**:'): return True
+              fm = re.match(r'^\*\*(\.[A-Za-z0-9.]+)\*\*: `([^`]+)`', line)
+              if fm:
+                  fn = fm.group(2)
+                  if exclude_re and exclude_re.search(fn): return False
+                  return bool(match_re.search(fn))
+              # Previous fill format ("- `file` — attached…") migrates too.
+              m = re.match(r'^- `([^`]+)`', line)
+              if not m: return False
+              fn = m.group(1)
+              if exclude_re and exclude_re.search(fn): return False
+              return bool(match_re.search(fn))
+          out = lines[:h+1]
+          i = h+1
+          filled = False
+          while i < end:
+              line = lines[i]
+              if line.strip() == start_marker:
+                  if filled: fail(f'duplicate {slot} slot')
+                  out.extend(gen)
+                  filled = True
+                  i += 1
+                  while i < end and lines[i].strip() != end_marker: i += 1
+                  if i >= end: fail(f'unterminated {slot} slot (missing {end_marker})')
+                  i += 1
+                  continue
+              if (not filled) and own_arch(line):
+                  # Our own previously filled arch lines (markers were
+                  # removed when filled) — replace this arch's group.
+                  out.extend(gen)
+                  filled = True
+                  while i < end and own_arch(lines[i]): i += 1
+                  continue
+              out.append(line); i += 1
+          if not filled: fail(f'no {slot} slot found (expected {start_marker} block or filled arch lines)')
+          out.extend(lines[end:])
+          open('updated-notes.md', 'w', encoding='utf-8').write('\n'.join(out).rstrip() + '\n')
+          PYEOF
+            mv updated-notes.md current-notes.md
+          }
+          fill_arch windows-x64 '## 🪟 Windows builds' x64 'setup\.exe$' '-arm64\.exe$' 'node scripts/build/all.mjs --target=win'
+          fill_arch windows-arm64 '## 🪟 Windows builds' arm64 '-arm64\.exe$' '' 'node scripts/build/all.mjs --target=win'
+          gh release edit "$TAG" -R "${{ github.repository }}" --notes-file current-notes.md
+          echo "release notes published (per-arch slot fills applied independently)."
+          if [ -n "$FILL_FAILURES" ]; then
+            echo "::error::slot fills failed for: $FILL_FAILURES (those arch slots left untouched; other fills published)"
+            exit 1
+          fi
+
+
+  attach-linux:
+    name: Attach Linux assets and fill linux slots
+    needs: [check, build-linux, attach-windows]
+    if: always() && needs.check.outputs.need_linux == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download Linux artifacts and verify target release (attach-only)
+        env:
+          GH_TOKEN: ${{ secrets.PAT_TOKEN || github.token }}
+          TAG: ${{ needs.check.outputs.tag }}
+        run: |
+          set -uo pipefail
+          mkdir -p all-artifacts
+          for pat in 'linux-*'; do
+            gh run download "${{ github.run_id }}" -R "${{ github.repository }}" -D all-artifacts -p "$pat" \
+              || echo "::warning::no artifacts for pattern $pat (legs may have capacity-cancelled)"
+          done
+          find all-artifacts -type f | sort || true
+          if ! gh release view "$TAG" -R "${{ github.repository }}" >/dev/null 2>&1; then
+            echo "::error::release $TAG is not published — attach-only: refusing to create a packaging-only release."
+            exit 1
+          fi
+          gh release view "$TAG" -R "${{ github.repository }}" --json body --jq .body > current-notes.md
+          echo "target release $TAG verified (attach-only)."
+
+      - name: Attach Linux assets and recompute SHA256SUMS
+        env:
+          GH_TOKEN: ${{ secrets.PAT_TOKEN || github.token }}
+          TAG: ${{ needs.check.outputs.tag }}
+        run: |
+          set -euo pipefail
+          FILES=$(find all-artifacts \( -name '*.deb' -o -name '*.AppImage' -o -name '*.tar.gz' \) | sort)
+          echo "built files:"; echo "$FILES"
+          if [ -n "$FILES" ]; then
+            mkdir -p existing-assets
+            # Empty (notes-only) releases have no assets to download —
+            # gh exits 1 with "no assets to download"; tolerate it.
+            gh release download "$TAG" -R "${{ github.repository }}" -D existing-assets --clobber || true
+            rm -f existing-assets/SHA256SUMS.txt
+            find all-artifacts \( -name '*.deb' -o -name '*.AppImage' -o -name '*.tar.gz' \) -exec cp -v {} existing-assets/ \;
+            (cd existing-assets && sha256sum ./* > ../SHA256SUMS.txt)
+            cat SHA256SUMS.txt
+            # shellcheck disable=SC2046
+            gh release upload "$TAG" $FILES SHA256SUMS.txt -R "${{ github.repository }}" --clobber
+          fi
+
+      - name: Fill linux notes slots and publish notes
+        env:
+          GH_TOKEN: ${{ secrets.PAT_TOKEN || github.token }}
+          TAG: ${{ needs.check.outputs.tag }}
+          RUN_URL: https://github.com/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          set -uo pipefail
+          # Per-arch lists from the RELEASE asset list (after attach above):
+          # an arch already present from an earlier run counts as attached
+          # even when its leg was skipped this run.
+          ASSETS_AFTER=$(gh release view "$TAG" -R "${{ github.repository }}" --json assets --jq '.assets[].name')
+          list_arch() { echo "$ASSETS_AFTER" | grep -E "$1" | grep -vE "${2:-^$}" | sort | paste -sd ',' -; }
+          FILL_FAILURES=""
+          fill_arch() {
+            SLOT_NAME="$1" HEADING="$2" ARCH_LABEL="$3" MATCH_REGEX="$4" EXCLUDE_REGEX="$5" MANUAL_CMD="$6" \
+            ATTACHED_CSV="$(list_arch "$4" "$5")" RUN_URL="$RUN_URL" \
+            python3 - <<'PYEOF' || { echo "::error::slot fill failed for $1 — leaving that arch slot untouched, continuing"; FILL_FAILURES="${FILL_FAILURES}$1,"; return 0; }
+          import os, re, sys
+          slot = os.environ['SLOT_NAME']
+          heading = os.environ['HEADING']
+          arch = os.environ['ARCH_LABEL']
+          attached = [a for a in os.environ.get('ATTACHED_CSV','').split(',') if a]
+          manual = os.environ.get('MANUAL_CMD','')
+          run_url = os.environ.get('RUN_URL','')
+          match_re = re.compile(os.environ['MATCH_REGEX'])
+          exclude_re = re.compile(os.environ['EXCLUDE_REGEX']) if os.environ.get('EXCLUDE_REGEX') else None
+          start_marker = f'<!-- slot:{slot} -->'
+          end_marker = f'<!-- /slot:{slot} -->'
+          lines = open('current-notes.md', encoding='utf-8').read().splitlines()
+          if attached:
+              if len(attached) > 1:
+                  # Multiple packages for one arch: label by package format.
+                  gen = []
+                  for f in attached:
+                      fmt = '.tar.gz' if f.endswith('.tar.gz') else '.' + f.rsplit('.', 1)[-1]
+                      gen.append(f'**{fmt}**: `{f}`')
+              else:
+                  gen = [f"**{arch}**: `{attached[0]}`"]
+          else:
+              gen = [f'**{arch}**: Build from source: `{manual}`']
+          def fail(msg):
+              print(f'::error::{msg} — aborting this arch fill without editing notes')
+              sys.exit(1)
+          # Scope: only inside this platform's heading section.
+          try:
+              h = lines.index(heading)
+          except ValueError:
+              fail(f'platform heading {heading!r} not found')
+          end = len(lines)
+          for j in range(h+1, len(lines)):
+              if lines[j].startswith('## '):
+                  end = j; break
+          def own_arch(line):
+              if line.startswith(f'**{arch}**:'): return True
+              fm = re.match(r'^\*\*(\.[A-Za-z0-9.]+)\*\*: `([^`]+)`', line)
+              if fm:
+                  fn = fm.group(2)
+                  if exclude_re and exclude_re.search(fn): return False
+                  return bool(match_re.search(fn))
+              # Previous fill format ("- `file` — attached…") migrates too.
+              m = re.match(r'^- `([^`]+)`', line)
+              if not m: return False
+              fn = m.group(1)
+              if exclude_re and exclude_re.search(fn): return False
+              return bool(match_re.search(fn))
+          out = lines[:h+1]
+          i = h+1
+          filled = False
+          while i < end:
+              line = lines[i]
+              if line.strip() == start_marker:
+                  if filled: fail(f'duplicate {slot} slot')
+                  out.extend(gen)
+                  filled = True
+                  i += 1
+                  while i < end and lines[i].strip() != end_marker: i += 1
+                  if i >= end: fail(f'unterminated {slot} slot (missing {end_marker})')
+                  i += 1
+                  continue
+              if (not filled) and own_arch(line):
+                  # Our own previously filled arch lines (markers were
+                  # removed when filled) — replace this arch's group.
+                  out.extend(gen)
+                  filled = True
+                  while i < end and own_arch(lines[i]): i += 1
+                  continue
+              out.append(line); i += 1
+          if not filled: fail(f'no {slot} slot found (expected {start_marker} block or filled arch lines)')
+          out.extend(lines[end:])
+          open('updated-notes.md', 'w', encoding='utf-8').write('\n'.join(out).rstrip() + '\n')
+          PYEOF
+            mv updated-notes.md current-notes.md
+          }
+          fill_arch linux-x64 '## 🐧 Linux builds' x64 '(_amd64\.deb|x86_64\.AppImage|-linux-x64\.tar\.gz)$' '' 'node scripts/build/all.mjs --target=linux'
+          fill_arch linux-arm64 '## 🐧 Linux builds' arm64 '(_arm64\.deb|aarch64\.AppImage|-linux-arm64\.tar\.gz)$' '' 'node scripts/build/all.mjs --target=linux'
+          gh release edit "$TAG" -R "${{ github.repository }}" --notes-file current-notes.md
+          echo "release notes published (per-arch slot fills applied independently)."
+          if [ -n "$FILL_FAILURES" ]; then
+            echo "::error::slot fills failed for: $FILL_FAILURES (those arch slots left untouched; other fills published)"
+            exit 1
+          fi
+
+
+  attach-macos:
+    name: Attach macOS assets and fill macos slots
+    needs: [check, build-macos, attach-linux]
+    if: always() && needs.check.outputs.need_macos == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download macOS artifacts and verify target release (attach-only)
+        env:
+          GH_TOKEN: ${{ secrets.PAT_TOKEN || github.token }}
+          TAG: ${{ needs.check.outputs.tag }}
+        run: |
+          set -uo pipefail
+          mkdir -p all-artifacts
+          for pat in 'macos-*'; do
+            gh run download "${{ github.run_id }}" -R "${{ github.repository }}" -D all-artifacts -p "$pat" \
+              || echo "::warning::no artifacts for pattern $pat (legs may have capacity-cancelled)"
+          done
+          find all-artifacts -type f | sort || true
+          if ! gh release view "$TAG" -R "${{ github.repository }}" >/dev/null 2>&1; then
+            echo "::error::release $TAG is not published — attach-only: refusing to create a packaging-only release."
+            exit 1
+          fi
+          gh release view "$TAG" -R "${{ github.repository }}" --json body --jq .body > current-notes.md
+          echo "target release $TAG verified (attach-only)."
+
+      - name: Attach macOS assets and recompute SHA256SUMS
+        env:
+          GH_TOKEN: ${{ secrets.PAT_TOKEN || github.token }}
+          TAG: ${{ needs.check.outputs.tag }}
+        run: |
+          set -euo pipefail
+          FILES=$(find all-artifacts -name '*.dmg' | sort)
+          echo "built files:"; echo "$FILES"
+          if [ -n "$FILES" ]; then
+            mkdir -p existing-assets
+            # Empty (notes-only) releases have no assets to download —
+            # gh exits 1 with "no assets to download"; tolerate it.
+            gh release download "$TAG" -R "${{ github.repository }}" -D existing-assets --clobber || true
+            rm -f existing-assets/SHA256SUMS.txt
+            find all-artifacts -name '*.dmg' -exec cp -v {} existing-assets/ \;
+            (cd existing-assets && sha256sum ./* > ../SHA256SUMS.txt)
+            cat SHA256SUMS.txt
+            # shellcheck disable=SC2046
+            gh release upload "$TAG" $FILES SHA256SUMS.txt -R "${{ github.repository }}" --clobber
+          fi
+
+      - name: Fill macos notes slots and publish notes
+        env:
+          GH_TOKEN: ${{ secrets.PAT_TOKEN || github.token }}
+          TAG: ${{ needs.check.outputs.tag }}
+          RUN_URL: https://github.com/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          set -uo pipefail
+          # Per-arch lists from the RELEASE asset list (after attach above):
+          # an arch already present from an earlier run counts as attached
+          # even when its leg was skipped this run.
+          ASSETS_AFTER=$(gh release view "$TAG" -R "${{ github.repository }}" --json assets --jq '.assets[].name')
+          list_arch() { echo "$ASSETS_AFTER" | grep -E "$1" | grep -vE "${2:-^$}" | sort | paste -sd ',' -; }
+          FILL_FAILURES=""
+          fill_arch() {
+            SLOT_NAME="$1" HEADING="$2" ARCH_LABEL="$3" MATCH_REGEX="$4" EXCLUDE_REGEX="$5" MANUAL_CMD="$6" \
+            ATTACHED_CSV="$(list_arch "$4" "$5")" RUN_URL="$RUN_URL" \
+            python3 - <<'PYEOF' || { echo "::error::slot fill failed for $1 — leaving that arch slot untouched, continuing"; FILL_FAILURES="${FILL_FAILURES}$1,"; return 0; }
+          import os, re, sys
+          slot = os.environ['SLOT_NAME']
+          heading = os.environ['HEADING']
+          arch = os.environ['ARCH_LABEL']
+          attached = [a for a in os.environ.get('ATTACHED_CSV','').split(',') if a]
+          manual = os.environ.get('MANUAL_CMD','')
+          run_url = os.environ.get('RUN_URL','')
+          match_re = re.compile(os.environ['MATCH_REGEX'])
+          exclude_re = re.compile(os.environ['EXCLUDE_REGEX']) if os.environ.get('EXCLUDE_REGEX') else None
+          start_marker = f'<!-- slot:{slot} -->'
+          end_marker = f'<!-- /slot:{slot} -->'
+          lines = open('current-notes.md', encoding='utf-8').read().splitlines()
+          if attached:
+              if len(attached) > 1:
+                  # Multiple packages for one arch: label by package format.
+                  gen = []
+                  for f in attached:
+                      fmt = '.tar.gz' if f.endswith('.tar.gz') else '.' + f.rsplit('.', 1)[-1]
+                      gen.append(f'**{fmt}**: `{f}`')
+              else:
+                  gen = [f"**{arch}**: `{attached[0]}`"]
+          else:
+              gen = [f'**{arch}**: Build from source: `{manual}`']
+          def fail(msg):
+              print(f'::error::{msg} — aborting this arch fill without editing notes')
+              sys.exit(1)
+          # Scope: only inside this platform's heading section.
+          try:
+              h = lines.index(heading)
+          except ValueError:
+              fail(f'platform heading {heading!r} not found')
+          end = len(lines)
+          for j in range(h+1, len(lines)):
+              if lines[j].startswith('## '):
+                  end = j; break
+          def own_arch(line):
+              if line.startswith(f'**{arch}**:'): return True
+              fm = re.match(r'^\*\*(\.[A-Za-z0-9.]+)\*\*: `([^`]+)`', line)
+              if fm:
+                  fn = fm.group(2)
+                  if exclude_re and exclude_re.search(fn): return False
+                  return bool(match_re.search(fn))
+              # Previous fill format ("- `file` — attached…") migrates too.
+              m = re.match(r'^- `([^`]+)`', line)
+              if not m: return False
+              fn = m.group(1)
+              if exclude_re and exclude_re.search(fn): return False
+              return bool(match_re.search(fn))
+          out = lines[:h+1]
+          i = h+1
+          filled = False
+          while i < end:
+              line = lines[i]
+              if line.strip() == start_marker:
+                  if filled: fail(f'duplicate {slot} slot')
+                  out.extend(gen)
+                  filled = True
+                  i += 1
+                  while i < end and lines[i].strip() != end_marker: i += 1
+                  if i >= end: fail(f'unterminated {slot} slot (missing {end_marker})')
+                  i += 1
+                  continue
+              if (not filled) and own_arch(line):
+                  # Our own previously filled arch lines (markers were
+                  # removed when filled) — replace this arch's group.
+                  out.extend(gen)
+                  filled = True
+                  while i < end and own_arch(lines[i]): i += 1
+                  continue
+              out.append(line); i += 1
+          if not filled: fail(f'no {slot} slot found (expected {start_marker} block or filled arch lines)')
+          out.extend(lines[end:])
+          open('updated-notes.md', 'w', encoding='utf-8').write('\n'.join(out).rstrip() + '\n')
+          PYEOF
+            mv updated-notes.md current-notes.md
+          }
+          fill_arch macos-x64 '## 🍎 macOS builds' x64 '-macos-x64\.dmg$' '' 'node scripts/build/all.mjs --target=mac'
+          fill_arch macos-arm64 '## 🍎 macOS builds' arm64 '-macos-arm64\.dmg$' '' 'node scripts/build/all.mjs --target=mac'
+          gh release edit "$TAG" -R "${{ github.repository }}" --notes-file current-notes.md
+          echo "release notes published (per-arch slot fills applied independently)."
+          if [ -n "$FILL_FAILURES" ]; then
+            echo "::error::slot fills failed for: $FILL_FAILURES (those arch slots left untouched; other fills published)"
+            exit 1
+          fi
+
+
+  report:
+    name: Report genuine packaging failures (one issue per run)
+    needs: [check, attach-windows, attach-linux, attach-macos]
+    if: always() && needs.check.outputs.skip != 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout lab issue template (canonical format in helix-test-lab)
+        if: always()
+        uses: actions/checkout@v7
+        with:
+          repository: HELIX-Origin-Dev/helix-test-lab
+          ref: main
+          path: lab-templates
+          token: ${{ secrets.PAT_TOKEN || secrets.GITHUB_TOKEN }}
+      - name: Open one issue on genuine leg failures (per run, failed parts only)
+        if: always()
+        env:
+          GH_TOKEN: ${{ secrets.PAT_TOKEN || github.token }}
+          TAG: ${{ needs.check.outputs.tag }}
+        run: |
+          set -uo pipefail
+          JOBS_JSON=$(gh api "repos/${{ github.repository }}/actions/runs/${{ github.run_id }}/jobs?per_page=100" 2>/dev/null || echo "")
+          FAIL=0
+          FAILED_LINES=()
+          check_arch() {
+            plat="$1"; arch="$2"; title="$3"
+            GENUINE=$(echo "$JOBS_JSON" | jq -r --arg p "$plat" --arg a "$arch" '[.jobs[] | select(.name | startswith("Build " + $p + " (" + $a + ")")) | select([.steps[]? | select(.conclusion == "failure")] | length > 0) | .name] | join(", ")' 2>/dev/null || echo "")
+            if [ -n "$GENUINE" ]; then
+              FAILED_LINES+=("- **$title:** $GENUINE")
+              FAIL=1
+            fi
+          }
+          check_arch Windows x64 "Windows x64"
+          check_arch Windows arm64 "Windows arm64"
+          check_arch Linux x64 "Linux x64"
+          check_arch Linux arm64 "Linux arm64"
+          check_arch macOS x64 "macOS x64"
+          check_arch macOS arm64 "macOS arm64"
+          if [ "$FAIL" -eq 1 ]; then
+            printf '%s\n' "${FAILED_LINES[@]}" > failed-lines.txt
+            if [ -f lab-templates/templates/release-failure-issue.md ]; then
+              # Canonical lab issue template: fill only the failed parts.
+              TAG="$TAG" RUN_URL="https://github.com/${{ github.repository }}/actions/runs/${{ github.run_id }}" python3 - <<'PYEOF'
+          import os, pathlib
+          tpl = pathlib.Path('lab-templates/templates/release-failure-issue.md').read_text(encoding='utf-8')
+          failed = pathlib.Path('failed-lines.txt').read_text(encoding='utf-8').rstrip()
+          out = tpl.replace('{{TAG}}', os.environ['TAG']).replace('{{RUN_URL}}', os.environ['RUN_URL']).replace('{{FAILED_LINES}}', failed)
+          pathlib.Path('.release-failure.md').write_text(out if out.endswith('\n') else out + '\n', encoding='utf-8')
+          PYEOF
+            else
+              {
+                echo "Packaging build failed for $TAG (run: https://github.com/${{ github.repository }}/actions/runs/${{ github.run_id }})."
+                echo ""
+                echo "Only the legs below actually failed; their notes slots say so (manual build), all other platforms/arches are unaffected. The published release is left intact (not deleted) — by the time a rescheduled runner runs, the release is already live. Please fix the failures so the next release, the next daily packaging run, or a manual packaging-build.yml dispatch for this tag can succeed."
+                echo ""
+                cat failed-lines.txt
+              } > .release-failure.md
+            fi
+            gh issue create -R "${{ github.repository }}" --title "[release] Packaging build failed for $TAG" --body-file .release-failure.md \
+              || echo "::warning::tracking issue creation failed"
+            echo "::error::genuine packaging leg failures (one tracking issue opened with only the failed parts; release left intact)"
+            exit 1
+          fi
+          echo "No genuine packaging leg failures (capacity skips only, if any — noted in slots)."
