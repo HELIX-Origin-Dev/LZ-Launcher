@@ -1,4 +1,5 @@
 name: Triage
+run-name: "Triage · ${{ github.event_name }} · ${{ github.ref_name }}"
 
 # Auto-assigns new issues and PRs to the maintainer so nothing sits
 # unowned in this small org. Bot-authored items are skipped.

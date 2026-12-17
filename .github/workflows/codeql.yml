@@ -1,4 +1,5 @@
 name: CodeQL
+run-name: "CodeQL · ${{ github.event_name }} · ${{ github.ref_name }}"
 
 # Static analysis for JavaScript/TypeScript (build-mode: none — no
 # compilation step needed). Runs on pushes/PRs touching JS/TS and

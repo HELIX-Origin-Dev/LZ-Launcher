@@ -1,4 +1,5 @@
 name: Dependabot Auto-merge
+run-name: "Dependabot Auto-merge · ${{ github.event_name }} · ${{ github.ref_name }}"
 
 # Merges Dependabot patch/minor PRs once all checks pass (waits for
 # checks, then squash-merges and deletes the head branch).

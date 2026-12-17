@@ -1,4 +1,5 @@
-name: Deploy Documentation (Obsidian)
+name: Pages
+run-name: "Pages · ${{ github.event_name }} · ${{ github.ref_name }}"
 
 on:
   push:

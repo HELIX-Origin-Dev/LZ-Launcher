@@ -19,7 +19,8 @@
 # suite exists by design; the CDP smoke lane
 # (scripts/check/cdp-smoke.mjs) is local-only (needs a display).
 # Manual dispatch on a branch runs validation; on a tag it packages.
-name: ci
+name: CI
+run-name: "CI · ${{ github.event_name }} · ${{ github.ref_name }}"
 
 on:
   push:

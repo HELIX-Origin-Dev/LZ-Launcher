@@ -1,4 +1,5 @@
-name: Cleanup Failed & Cancelled Runs
+name: Cleanup Runs
+run-name: "Cleanup Runs · ${{ github.event_name }} · ${{ github.ref_name }}"
 
 on:
   schedule:
