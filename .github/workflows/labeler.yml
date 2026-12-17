@@ -1,0 +1,24 @@
+name: PR Labeler
+
+# Path-based labels from .github/labeler.yml. Uses the plain pull_request
+# trigger because GitHub now blocks pull_request_target by default in
+# public repos (startup_failure); fork PRs are skipped by the job guard
+# (their tokens are read-only and could not label anyway).
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+
+permissions:
+  contents: read
+  pull-requests: write
+
+jobs:
+  labeler:
+    name: Label PR by changed paths
+    if: github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/labeler@v7
+        with:
+          repo-token: ${{ secrets.PAT_TOKEN || secrets.GITHUB_TOKEN }}
+          configuration-path: .github/labeler.yml

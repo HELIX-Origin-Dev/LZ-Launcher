@@ -1,0 +1,56 @@
+name: Sync Labels
+
+# Upserts the standard label taxonomy (.github/labels.yml) into GitHub
+# labels. Runs when the taxonomy changes on main, or manually.
+on:
+  push:
+    branches: [main]
+    paths: [.github/labels.yml]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+  pull-requests: write
+
+jobs:
+  sync:
+    name: Upsert standard labels
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Sync labels from labels.yml
+        uses: actions/github-script@v9
+        with:
+          github-token: ${{ secrets.PAT_TOKEN || secrets.GITHUB_TOKEN }}
+          script: |
+            const fs = require('fs');
+            const text = fs.readFileSync('.github/labels.yml', 'utf8');
+            const labels = [];
+            let cur = null;
+            for (const line of text.split('\n')) {
+              const item = line.match(/^-\s+name:\s*(.+)$/);
+              const field = line.match(/^\s+(color|description):\s*(.+)$/);
+              if (item) { cur = { name: item[1].trim() }; labels.push(cur); }
+              else if (cur && field) { cur[field[1]] = field[2].trim(); }
+            }
+            if (!labels.length) throw new Error('No labels parsed from .github/labels.yml');
+            const existing = await github.paginate(github.rest.issues.listLabelsForRepo, {
+              owner: context.repo.owner, repo: context.repo.repo, per_page: 100,
+            });
+            const byName = new Map(existing.map((l) => [l.name.toLowerCase(), l]));
+            for (const label of labels) {
+              const params = {
+                owner: context.repo.owner, repo: context.repo.repo,
+                name: label.name, color: (label.color || 'ededed').replace('#', ''),
+                description: label.description || '',
+              };
+              const found = byName.get(label.name.toLowerCase());
+              if (found) {
+                await github.rest.issues.updateLabel({ ...params, current_name: found.name });
+                core.info(`updated: ${label.name}`);
+              } else {
+                await github.rest.issues.createLabel(params);
+                core.info(`created: ${label.name}`);
+              }
+            }

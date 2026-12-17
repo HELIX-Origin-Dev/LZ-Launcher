@@ -1,0 +1,41 @@
+# Standard HELIX label taxonomy. Synced to GitHub labels by
+# .github/workflows/label-sync.yml (upsert only; never deletes).
+- name: bug
+  color: d73a4a
+  description: Something isn't working
+- name: enhancement
+  color: 2f80ed
+  description: New feature or request
+- name: documentation
+  color: 0075ca
+  description: Improvements or additions to documentation
+- name: dependencies
+  color: 0366d6
+  description: Pull requests that update a dependency file
+- name: workflows
+  color: 6f42c1
+  description: GitHub Actions workflows and repo automation
+- name: branding
+  color: fbca04
+  description: Icons, banners, social assets, and branding kit
+- name: tests
+  color: 0e8a16
+  description: Test suites and test-only changes
+- name: source
+  color: 1f883d
+  description: Application source code changes
+- name: security
+  color: b60205
+  description: Security-related issue or change
+- name: pinned
+  color: 000000
+  description: Pinned; exempt from stale automation
+- name: question
+  color: d876e3
+  description: Further information is requested
+- name: good first issue
+  color: 7057ff
+  description: Good for newcomers
+- name: help wanted
+  color: 008672
+  description: Extra attention is needed

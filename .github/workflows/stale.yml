@@ -1,0 +1,31 @@
+name: Stale
+
+# Daily stale hygiene for issues and PRs. `pinned` and `security`
+# labels are exempt.
+on:
+  schedule:
+    - cron: "30 3 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+  pull-requests: write
+
+jobs:
+  stale:
+    name: Mark stale issues and PRs
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/stale@v11
+        with:
+          repo-token: ${{ secrets.PAT_TOKEN || secrets.GITHUB_TOKEN }}
+
+          days-before-stale: 60
+          days-before-close: 14
+          exempt-issue-labels: "pinned,security"
+          exempt-pr-labels: "pinned,security"
+          stale-issue-message: "This issue has been inactive for 60 days and will be closed in 14 days if there is no activity. Reply to keep it open, or label it `pinned` to exempt it."
+          stale-pr-message: "This pull request has been inactive for 60 days and will be closed in 14 days if there is no activity. Reply to keep it open, or label it `pinned` to exempt it."
+          close-issue-message: "Closing this inactive issue. Feel free to reopen if it is still relevant."
+          close-pr-message: "Closing this inactive pull request. Feel free to reopen if it is still relevant."

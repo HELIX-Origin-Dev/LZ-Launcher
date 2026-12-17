@@ -1,0 +1,36 @@
+# Path-based PR labels (actions/labeler). Colors/descriptions for these
+# labels are managed in labels.yml and synced by label-sync.yml.
+documentation:
+  - changed-files:
+      - any-glob-to-any-file: ['docs/**', '**/*.md']
+workflows:
+  - changed-files:
+      - any-glob-to-any-file: ['.github/**']
+branding:
+  - changed-files:
+      - any-glob-to-any-file:
+          [
+            '.github/branding/**',
+            'scripts/assets/**',
+            'build/icons/**',
+            'theme/**',
+            'assets/logo*',
+            '.github/social-preview.png',
+          ]
+dependencies:
+  - changed-files:
+      - any-glob-to-any-file:
+          [
+            'package.json',
+            'package-lock.json',
+            'pnpm-lock.yaml',
+            'yarn.lock',
+            'requirements*.txt',
+            'pyproject.toml',
+          ]
+tests:
+  - changed-files:
+      - any-glob-to-any-file: ['tests/**', 'test/**', '**/*.test.*', '**/*.spec.*']
+source:
+  - changed-files:
+      - any-glob-to-any-file: ['src/**', 'electron/**', 'shared/**', 'scripts/**']

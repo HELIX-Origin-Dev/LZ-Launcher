@@ -1,0 +1,42 @@
+name: Triage
+
+# Auto-assigns new issues and PRs to the maintainer so nothing sits
+# unowned in this small org. Bot-authored items are skipped.
+on:
+  issues:
+    types: [opened, reopened]
+  pull_request:
+    types: [opened, reopened]
+
+permissions:
+  contents: read
+  issues: write
+  pull-requests: write
+
+jobs:
+  assign:
+    name: Assign maintainer
+    # pull_request (not pull_request_target, which GitHub now blocks by
+    # default in public repos); fork PRs are skipped (read-only tokens).
+    if: github.event_name == 'issues' || github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/github-script@v9
+        with:
+          github-token: ${{ secrets.PAT_TOKEN || secrets.GITHUB_TOKEN }}
+          script: |
+            const actor = context.actor || '';
+            if (actor === 'dependabot[bot]' || actor.endsWith('[bot]')) {
+              core.info(`skipping bot actor: ${actor}`);
+              return;
+            }
+            const item = context.payload.issue || context.payload.pull_request;
+            if (!item) return;
+            if ((item.assignees || []).some((a) => a.login === 'og-nimbi')) return;
+            await github.rest.issues.addAssignees({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              issue_number: item.number,
+              assignees: ['og-nimbi'],
+            });
+            core.info(`assigned #${item.number} to og-nimbi`);

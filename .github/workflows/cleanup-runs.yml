@@ -1,0 +1,112 @@
+name: Cleanup Failed & Cancelled Runs
+
+on:
+  schedule:
+    # Weekly cleanup every Sunday at 06:00 UTC
+    - cron: '0 6 * * 0'
+  workflow_dispatch:
+    inputs:
+      older_than_hours:
+        description: 'Only delete runs older than N hours (0 = delete all matching runs)'
+        required: false
+        default: '0'
+        type: string
+      include_skipped:
+        description: 'Also delete skipped workflow runs'
+        required: false
+        default: false
+        type: boolean
+      dry_run:
+        description: 'Preview matching runs without deleting them'
+        required: false
+        default: false
+        type: boolean
+
+permissions:
+  actions: write
+  contents: read
+
+concurrency:
+  group: cleanup-runs
+  cancel-in-progress: false
+
+jobs:
+  cleanup:
+    name: Prune Failed & Cancelled Workflow Runs
+    runs-on: ubuntu-latest
+    steps:
+      - name: Delete failed and cancelled workflow runs
+        env:
+          GH_TOKEN: ${{ secrets.PAT_TOKEN || github.token }}
+          REPO: ${{ github.repository }}
+          CURRENT_RUN_ID: ${{ github.run_id }}
+          OLDER_THAN_HOURS: ${{ inputs.older_than_hours || '0' }}
+          INCLUDE_SKIPPED: ${{ inputs.include_skipped || 'false' }}
+          DRY_RUN: ${{ inputs.dry_run || 'false' }}
+        run: |
+          set -euo pipefail
+
+          node -e '
+            const { execFileSync } = require("node:child_process");
+
+            const repo = process.env.REPO;
+            const currentRunId = Number(process.env.CURRENT_RUN_ID);
+            const olderThanHours = Math.max(0, Number(process.env.OLDER_THAN_HOURS || 0));
+            const includeSkipped = process.env.INCLUDE_SKIPPED === "true";
+            const dryRun = process.env.DRY_RUN === "true";
+            const cutoffMs = Date.now() - olderThanHours * 3600 * 1000;
+
+            const targetConclusions = new Set([
+              "failure",
+              "cancelled",
+              "timed_out",
+              "startup_failure",
+              "action_required",
+            ]);
+            if (includeSkipped) targetConclusions.add("skipped");
+
+            const raw = execFileSync(
+              "gh",
+              ["api", "--paginate", "--slurp", `repos/${repo}/actions/runs?per_page=100`],
+              { encoding: "utf8", maxBuffer: 50 * 1024 * 1024 }
+            );
+            const pages = JSON.parse(raw);
+            const runs = pages.flatMap((p) => p.workflow_runs || []);
+
+            const targets = runs.filter((r) => {
+              if (r.id === currentRunId) return false;
+              if (r.status !== "completed") return false;
+              if (!targetConclusions.has(r.conclusion)) return false;
+              if (olderThanHours > 0) {
+                const ts = Date.parse(r.updated_at || r.created_at || 0);
+                if (ts > cutoffMs) return false;
+              }
+              return true;
+            });
+
+            console.log(`Repository: ${repo}`);
+            console.log(`Total runs scanned: ${runs.length} | Matching runs to delete: ${targets.length} | Dry run: ${dryRun}`);
+
+            let deleted = 0;
+            let failed = 0;
+            for (const run of targets) {
+              const label = `#${run.id} [${run.conclusion}] "${run.name}" (${run.created_at})`;
+              if (dryRun) {
+                console.log(`[DRY-RUN] Would delete ${label}`);
+                continue;
+              }
+              try {
+                execFileSync("gh", ["api", "-X", "DELETE", `repos/${repo}/actions/runs/${run.id}`], {
+                  stdio: "pipe",
+                });
+                deleted++;
+                console.log(`[DELETED] ${label}`);
+              } catch (err) {
+                failed++;
+                console.error(`[FAILED]  ${label}: ${err.message}`);
+              }
+            }
+
+            console.log(`Summary: deleted=${deleted}, failed=${failed}, dry_run=${dryRun}`);
+            if (failed > 0) process.exit(1);
+          '

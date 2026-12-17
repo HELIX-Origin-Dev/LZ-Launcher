@@ -1,0 +1,32 @@
+name: CodeQL
+
+# Static analysis for JavaScript/TypeScript (build-mode: none — no
+# compilation step needed). Runs on pushes/PRs touching JS/TS and
+# weekly, so findings in untouched code still surface.
+on:
+  push:
+    branches: [main]
+    paths: ['**.js', '**.cjs', '**.mjs', '**.ts', '**.tsx', '**.jsx']
+  pull_request:
+    paths: ['**.js', '**.cjs', '**.mjs', '**.ts', '**.tsx', '**.jsx']
+  schedule:
+    - cron: "15 4 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  security-events: write
+
+jobs:
+  analyze:
+    name: Analyze JavaScript/TypeScript
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Initialize CodeQL
+        uses: github/codeql-action/init@v4
+        with:
+          languages: javascript-typescript
+          build-mode: none
+      - name: Perform CodeQL analysis
+        uses: github/codeql-action/analyze@v4

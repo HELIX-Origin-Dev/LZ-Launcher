@@ -1,0 +1,29 @@
+name: Dependabot Auto-merge
+
+# Merges Dependabot patch/minor PRs once all checks pass (waits for
+# checks, then squash-merges and deletes the head branch).
+# Major updates are left for manual review.
+on: pull_request
+
+permissions:
+  contents: write
+  pull-requests: write
+
+jobs:
+  auto-merge:
+    name: Merge patch/minor dependency updates
+    if: github.actor == 'dependabot[bot]'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: dependabot/fetch-metadata@v3
+        id: metadata
+      - name: Wait for checks and merge
+        if: >-
+          steps.metadata.outputs.update-type == 'version-update:semver-patch' ||
+          steps.metadata.outputs.update-type == 'version-update:semver-minor'
+        env:
+          GH_TOKEN: ${{ secrets.PAT_TOKEN || secrets.GITHUB_TOKEN }}
+        run: |
+          gh pr checks ${{ github.event.pull_request.number }} --watch --fail-fast
+          gh pr merge ${{ github.event.pull_request.number }} --squash --delete-branch

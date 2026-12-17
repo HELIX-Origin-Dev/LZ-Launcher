@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: HELIX Origin Discussions
+    url: https://github.com/orgs/HELIX-Origin-Dev/discussions
+    about: Ask questions and discuss project ideas with the community
+  - name: HELIX Origin Portal
+    url: https://www.helix-origin.club/
+    about: Project catalog, live CI status, and community guestbook
