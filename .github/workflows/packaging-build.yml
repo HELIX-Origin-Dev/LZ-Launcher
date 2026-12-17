@@ -343,7 +343,7 @@ jobs:
           if attached:
               gen = [f"**{arch}**: " + ', '.join(f'`{f}`' for f in attached)]
           else:
-              gen = [f'**{arch}**: not attached in this run (runner capacity or failure — see workflow run: {run_url}). Build from source: `{manual}`']
+              gen = [f'**{arch}**: Build from source: `{manual}`']
           def fail(msg):
               print(f'::error::{msg} — aborting this arch fill without editing notes')
               sys.exit(1)
