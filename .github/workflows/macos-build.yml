@@ -33,6 +33,11 @@ on:
         description: 'Published release tag to attach macOS builds to (e.g. v0.1.0)'
         required: true
         type: string
+      release_run_id:
+        description: 'Release workflow run that rendered the notes template (artifact: release-notes). Optional — falls back to the published release body when empty/unavailable.'
+        required: false
+        default: ''
+        type: string
 
 permissions:
   contents: write
@@ -157,7 +162,16 @@ jobs:
             gh release upload "$TAG" $(find mac-artifacts -name '*.dmg' | sort) SHA256SUMS.txt \
               -R "${{ github.repository }}" --clobber
           fi
-          gh release view "$TAG" -R "${{ github.repository }}" --json body --jq .body > current-notes.md
+          # Base notes: the template-rendered notes passed by the release
+          # workflow (release-notes artifact from its run) when available;
+          # else the currently published body (manual re-dispatches).
+          if [ -n "${{ inputs.release_run_id }}" ] && gh run download "${{ inputs.release_run_id }}" -R "${{ github.repository }}" -n release-notes -D passed-notes 2>/dev/null && [ -f passed-notes/.release-notes.md ]; then
+            cp passed-notes/.release-notes.md current-notes.md
+            echo "using release-notes template passed by release run ${{ inputs.release_run_id }}"
+          else
+            echo "no passed release-notes artifact — using published release body as base"
+            gh release view "$TAG" -R "${{ github.repository }}" --json body --jq .body > current-notes.md
+          fi
           ATTACHED_CSV="$ATTACHED" MISSING_CSV="$MISSING" \
           RUN_URL="https://github.com/${{ github.repository }}/actions/runs/${{ github.run_id }}" \
           python3 - <<'PYEOF'
