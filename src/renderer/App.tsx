@@ -420,10 +420,10 @@ export default function App() {
         </div>
       )}
 
-      {/* Bottom navigation bar (r34v pattern): icon-only buttons,
-          names in tooltips/aria-labels, counts as icon badges.
-          In-flow below the scrolling <main> — content never hides
-          underneath it. */}
+      {/* Org-standard bottom bar (ELECTRON-STANDARDS.md §6): icon-only
+          buttons, names in tooltips/aria-labels, counts as icon
+          badges. In-flow below the scrolling <main> — content never
+          hides underneath it. */}
       <nav className={styles.dock} aria-label="Primary">
         {NAV_ITEMS.map((item) => {
           const Icon = item.icon;

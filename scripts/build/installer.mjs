@@ -104,6 +104,56 @@ function findMakensis() {
   return candidates.find((p) => fs.existsSync(p)) ?? null;
 }
 
+// NSIS plugins (ELECTRON-STANDARDS.md §15): binaries live in the
+// machine tool dir, never in the repo. Resolution is env-only, per
+// the no-machine-paths rule (LOCKEDLIST_PLUGIN_DIR /
+// WINSHELL_PLUGIN_DIR = the plugin's x86-unicode dir, or
+// NSIS_PLUGIN_DIR = the tool-dir root; set NSIS_PLUGIN_DIR in the
+// machine/user environment on dev hosts). Absent everywhere (CI
+// runners stage nothing) the engine compiles without the plugin
+// calls — graceful by design; an explicitly-set env var pointing at
+// a missing DLL is a hard error.
+function resolvePluginDir(envName, pluginName) {
+  const candidates = [
+    process.env[envName],
+    process.env.NSIS_PLUGIN_DIR && path.join(process.env.NSIS_PLUGIN_DIR, pluginName, 'x86-unicode'),
+  ].filter(Boolean);
+  for (const dir of candidates) {
+    if (fs.existsSync(path.join(dir, `${pluginName}.dll`))) return path.resolve(dir);
+  }
+  if (process.env[envName] || process.env.NSIS_PLUGIN_DIR) {
+    throw new Error(
+      `${envName}/NSIS_PLUGIN_DIR is set but ${pluginName}.dll was not found under: ${candidates.join(', ')}`,
+    );
+  }
+  return null;
+}
+
+// The WinShell shortcut stamp must equal the AUMID the app claims at
+// runtime (app.setAppUserModelId in src/main). Extract it from source
+// so the two can never drift; no explicit runtime ID -> no stamp.
+function findRuntimeAppUserModelId() {
+  const mainDir = fromRoot('src', 'main');
+  const found = new Set();
+  const walk = (d) => {
+    for (const entry of fs.readdirSync(d, { withFileTypes: true })) {
+      const p = path.join(d, entry.name);
+      if (entry.isDirectory()) walk(p);
+      else if (entry.name.endsWith('.ts')) {
+        const m = fs
+          .readFileSync(p, 'utf8')
+          .match(/setAppUserModelId\(\s*['"`]([^'"`]+)['"`]\s*\)/g);
+        for (const hit of m ?? []) found.add(hit.match(/['"`]([^'"`]+)['"`]/)[1]);
+      }
+    }
+  };
+  walk(mainDir);
+  if (found.size > 1) {
+    throw new Error(`conflicting setAppUserModelId values in src/main: ${[...found].join(', ')}`);
+  }
+  return found.size === 1 ? [...found][0] : null;
+}
+
 function newestMtimeAmong(roots) {
   let newest = 0;
   const walk = (p) => {
@@ -276,19 +326,26 @@ async function main() {
   );
   if (!DRY_RUN) {
     fs.mkdirSync(path.dirname(engineOut), { recursive: true });
-    execFileSync(
-      makensis,
-      [
-        '/INPUTCHARSET',
-        'UTF8',
-        `/DVERSION=${version}`,
-        `/DWINLAYOUT=${winLayout}`,
-        `/DOUTFILE=${engineOut}`,
-        `/DSIZEKB=${dirSizeKb(winLayout)}`,
-        path.join(installerSrc, 'nsis', 'engine.nsi'),
-      ],
-      { stdio: 'inherit' },
+    const lockedListDir = resolvePluginDir('LOCKEDLIST_PLUGIN_DIR', 'LockedList');
+    const winShellDir = resolvePluginDir('WINSHELL_PLUGIN_DIR', 'WinShell');
+    const appAumid = findRuntimeAppUserModelId();
+    log.step(
+      SCOPE,
+      `NSIS plugins: LockedList=${lockedListDir ?? 'absent (compiled out)'} WinShell=${winShellDir ?? 'absent (compiled out)'} APP_AUMID=${appAumid ?? '(none — shortcuts unstamped)'}`,
     );
+    const makensisArgs = [
+      '/INPUTCHARSET',
+      'UTF8',
+      `/DVERSION=${version}`,
+      `/DWINLAYOUT=${winLayout}`,
+      `/DOUTFILE=${engineOut}`,
+      `/DSIZEKB=${dirSizeKb(winLayout)}`,
+    ];
+    if (lockedListDir) makensisArgs.push(`/DLOCKEDLIST_PLUGIN_DIR=${lockedListDir}`);
+    if (winShellDir) makensisArgs.push(`/DWINSHELL_PLUGIN_DIR=${winShellDir}`);
+    if (appAumid && winShellDir) makensisArgs.push(`/DAPP_AUMID=${appAumid}`);
+    makensisArgs.push(path.join(installerSrc, 'nsis', 'engine.nsi'));
+    execFileSync(makensis, makensisArgs, { stdio: 'inherit' });
   }
   if (wantSign) signFileWithOrgCert(engineOut, 'NSIS engine');
 

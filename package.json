@@ -1,7 +1,7 @@
 {
   "name": "lz-launcher",
   "productName": "LZ Launcher",
-  "version": "0.8.0",
+  "version": "0.8.1",
   "private": true,
   "description": "Clean cross-platform game storefront, multi-host download manager, and game library launcher for LewdZone",
   "homepage": "https://lz-launcher.helix-origin.club/",

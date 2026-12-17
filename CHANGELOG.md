@@ -4,6 +4,13 @@ All notable changes to **LZ Launcher** will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.8.1] - Unreleased
+
+### Fixed
+
+- **Installer engine (NSIS plugins, org standard):** LockedList gate — an update or uninstall attempted while LZ Launcher is running now aborts before any file is touched, with the locking instance named in the install log (previously files could be half-overwritten). WinShell stamps Start Menu/Desktop shortcuts with the runtime AppUserModelId (`com.helixorigin.lzlauncher`, extracted from the main process at build time) so taskbar grouping, pinned icons, and notifications resolve to LZ Launcher.
+- **Installer sidebar overlay:** corrected copy that still carried another app's tagline/features ("DESKTOP VIDEO PLAYER / True Hard Filters / Built-In AdShield / Offline Video Library") — now LZ Launcher's own ("DESKTOP GAME LAUNCHER", Multi-Host Download Manager, Save-Preserving Updates, Offline Game Library).
+
 ## [0.8.0] - 2026-12-16
 
 Ground-up rebuild of LZ Launcher on the HELIX Electron standard (Windows/macOS/Linux): custom packager (no electron-builder), org-standard Setup installer (custom shell + NSIS engine), full storefront/download/library surface, and native packaging — signed Windows installer, Linux deb/AppImage/tarball; macOS source-build only.

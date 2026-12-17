@@ -81,7 +81,7 @@ app.setPath('userData', appDirs.dataDir);
 // correct the exe/window icons became (electron-builder#2062,
 // electron#28581). A never-used ID starts with an empty cache slot, so
 // Windows resolves the icon from the stamped exe / window icon and
-// caches the right one. NH/r34v set no AUMID and never poisoned theirs.
+// caches the right one.
 // The toast activator CLSID is fixed (not random per run) so
 // notifications attribute to this app consistently.
 if (getPlatform().id === 'windows') {

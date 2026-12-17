@@ -81,9 +81,9 @@
 .captionControls {
   display: flex;
   gap: 6px;
-  // NH/r34v pattern: the controls container opts out of the
-  // titlebar drag region so native drag-rect hit-testing doesn't
-  // eat button clicks as window drags.
+  // The controls container opts out of the titlebar drag region so
+  // native drag-rect hit-testing doesn't eat button clicks as
+  // window drags.
   -webkit-app-region: no-drag;
 }
 
@@ -106,11 +106,11 @@
   }
 }
 
-// No wrapper div: <main> is a direct flex child of the shell
-// (NH Reader's .content pattern), so its flexed height is the
-// shell's remaining space and overflow-y:auto clips inside it.
+// No wrapper div: <main> is a direct flex child of the shell, so
+// its flexed height is the shell's remaining space and
+// overflow-y:auto clips inside it.
 
-// ── Bottom bar (r34v pattern, user-directed 2026-12-16) ─────────────────────
+// ── Bottom bar (org standard, ELECTRON-STANDARDS.md §6) ─────────────────────
 // Full-width bar in flow at the shell bottom: icon-only buttons centered,
 // names in tooltips/aria-labels, count badges on destinations. Content
 // scrolls in the flexed <main> above it — nothing hides underneath.
