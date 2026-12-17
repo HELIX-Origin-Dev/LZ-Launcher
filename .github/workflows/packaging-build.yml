@@ -74,11 +74,11 @@ jobs:
               '. + [{platform: $platform, label: $label, os: $os, target: $target, offset: $offset}]')
           }
           # Windows: x64 Setup (non-arm) + arm64 Setup
-          echo "$ASSETS" | grep -E 'setup\.exe$' | grep -qv -- '-arm64\.exe$' || add_leg windows x64 windows-latest win 75
-          has '-arm64\.exe$' || add_leg windows arm64 windows-11-arm win 75
+          echo "$ASSETS" | grep -E 'setup\.exe$' | grep -qv -- '-arm64\.exe$' || add_leg windows x64 windows-latest win 0
+          has '-arm64\.exe$' || add_leg windows arm64 windows-11-arm win 0
           # Linux: deb/AppImage/tarball per arch
-          { has '_amd64\.deb$' && has 'x86_64\.AppImage$' && has '-linux-x64\.tar\.gz$'; } || add_leg linux x64 ubuntu-latest linux 150
-          { has '_arm64\.deb$' && has 'aarch64\.AppImage$' && has '-linux-arm64\.tar\.gz$'; } || add_leg linux arm64 ubuntu-24.04-arm linux 150
+          { has '_amd64\.deb$' && has 'x86_64\.AppImage$' && has '-linux-x64\.tar\.gz$'; } || add_leg linux x64 ubuntu-latest linux 0
+          { has '_arm64\.deb$' && has 'aarch64\.AppImage$' && has '-linux-arm64\.tar\.gz$'; } || add_leg linux arm64 ubuntu-24.04-arm linux 0
           # macOS: DMG per arch
           has '-macos-x64\.dmg$' || add_leg macos x64 macos-15-intel mac 0
           has '-macos-arm64\.dmg$' || add_leg macos arm64 macos-15 mac 0
