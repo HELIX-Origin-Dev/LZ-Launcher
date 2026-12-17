@@ -34,7 +34,7 @@ lz-launcher/
 │   │   └── services/              # store, auth, client, downloads, extractor, vault, adblocker, …
 │   ├── preload/index.ts           # Sandboxed contextBridge (inlined channel constants)
 │   └── renderer/                  # React 19 + Modular SCSS (Vite → dist/)
-│       ├── App.tsx                # Shell: titlebar, floating dock, routing, lock screen
+│       ├── App.tsx                # Shell: titlebar, bottom bar, routing, lock screen
 │       ├── components/            # GameCard/GameCover + ui primitives (Button/Badge/Modal/EmptyState)
 │       ├── pages/                 # Dashboard, Catalog, GameDetail, Library, Downloads, Settings, Profile
 │       └── styles/                # _tokens.scss + global.scss

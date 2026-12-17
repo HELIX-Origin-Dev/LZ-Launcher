@@ -39,7 +39,7 @@ The shell (`App.tsx`) owns all cross-page state — route, settings, library, do
 ### Shell
 
 - **Top titlebar**: brand, signed-in user, per-OS window controls (custom caption buttons on frameless Windows/Linux; native traffic lights on macOS). The bar is a drag region.
-- **Floating bottom dock**: centered pill with icon-only buttons; destination names live in tooltips/`aria-label`s, and live counts (active downloads, available updates) ride as badges. In-flow, so content never hides under it.
+- **Full-width bottom bar** (org standard): fixed stripe at the shell bottom with icon-only buttons; destination names live in tooltips/`aria-label`s, and live counts (active downloads, available updates) ride as badges. In-flow, so content never hides under it.
 - **Privacy lock**: when a PIN is set, the shell starts locked and renders the PIN overlay instead of the page; boss-key and tray lock requests route here.
 
 ---

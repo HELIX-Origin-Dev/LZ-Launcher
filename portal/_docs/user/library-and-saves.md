@@ -52,20 +52,22 @@ Already have games downloaded outside the launcher?
 
 ## Saves
 
-> **Coming in a later release:** automated save-game backup/restore (engine-aware save-path detection, versioned snapshots, pre-update save preservation) is not part of this build yet. What ships today:
+The built-in save manager backs up and restores savegames per title, from **Game Properties**:
 
-- **Custom Save Folder**: In **Game Properties** you can assign a custom save directory per game for titles with non-standard save locations. It is recorded with the library entry for the save manager's arrival.
-- **In-place updates** extract over the existing install folder; back up anything irreplaceable yourself before updating a title whose saves live inside its install folder.
+- **Engine-aware detection**: save locations are located automatically per engine (including Ren'Py `options.rpy` and the standard per-platform Ren'Py/Unity roots) — or point at a **Custom Save Folder** in Game Properties for non-standard titles.
+- **Versioned snapshots**: each backup is a timestamped snapshot kept under the app-data `Backups` folder — restore any of them when a build breaks your saves or you want an earlier state.
+- **Update-safe**: in-place updates stash your saves first and put them back afterwards, so updating a game doesn't erase progress that lives inside the install folder.
 
 ---
 
 ## Game Updates
 
-- **Check Updates** (My Library header) compares installed versions against LewdZone and flags titles with newer builds (badges on the card and the Dashboard stat). The optional launch-time check in Settings only refreshes those flags — **nothing installs automatically**.
-- To update: open the game page and use **Reinstall / Update** (Smart Install) — it re-downloads the latest build and extracts in place. Stop the game first if it is running.
+- **Update All** (Library header) checks every game against LewdZone, then queues latest-version installs over titles with updates (and converts site-matched local copies to launcher-managed) — saves preserved via the save manager.
+- The **Updates** center (Library header) lists flagged updates individually — **Update Now** via Smart Install, or **Schedule** a time: scheduled entries only *notify* when due, **nothing ever installs automatically**.
+- To update one game manually: open its page and use **Reinstall / Update** (Smart Install). Stop the game first if it is running.
 
 ---
 
 ## Walkthroughs, Mods & RPG Maker RTP
 
-> **Coming in a later release:** 1-click extra installation (placing walkthroughs/mods/patches into the game folder) and RPG Maker RTP diagnostics are not in this build. Extras listed on a game page open their external download page; install them manually for now.
+Extras on a game page (walkthroughs, mods, patches, CG packs) install in one click, placed into the game folder by type-aware rules. RPG Maker titles get a diagnostic note when the required RTP runtime isn't detected, so a silent launch failure doesn't leave you guessing.

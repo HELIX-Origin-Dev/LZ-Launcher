@@ -12,9 +12,9 @@ LZ Launcher transforms LewdZone's 24,200+ title catalog into a fast, native stor
 
 ---
 
-## Community Discovery Feeds
+## Community & Requests
 
-> **Coming in a later release:** in-app Community pages (Developers, Member Lists, Blog & News, A–Z Index, Leaderboard) are not part of this build yet. LewdZone's community pages remain available in your browser; everything below covers the storefront that ships today.
+The **Community** page brings LewdZone's community surfaces into the app: **Developers**, **Member Lists**, **Blog & News**, the **A–Z Index**, and the **Leaderboard** — lists open in-app as game collections. The **Requests** page lists game requests with voting (mark your interest; your vote state syncs with your account when signed in). Game pages also carry community content in-app: comments you can post (held for moderation), **Rate & Review** with your star rating and written review, and a **Report Broken Link** action when a mirror stops working.
 
 ---
 
@@ -56,5 +56,5 @@ Clicking any game card opens its dedicated **Game Detail** page:
   - **Launch / Update**: If the title is already in your library, the primary action switches automatically to **Play** (or **Update Available** when a newer version is detected).
 - **Screenshot Lightbox**: Click any gallery screenshot to open a full-resolution lightbox viewer (click anywhere to close).
 - **Synopsis, Install Notes & Changelog**: Cleanly formatted overview and developer changelog (strictly HTML-sanitized for safety), plus per-version **What's New** notes when you switch versions in the Game Info rail.
-- **Walkthroughs & Extras**: Lists companion guides, mods, patches, and save archives with decoded filenames and category labels. Extras open their external download page in your browser from this build — **1-click auto-installation into the game folder arrives in a later release**.
+- **Walkthroughs & Extras**: Lists companion guides, mods, patches, and save archives with decoded filenames and category labels — Install buttons place them directly into the game folder (with placement rules per extra type; RPG Maker titles get an RTP diagnostic note when the runtime is missing).
 - **Related Games**: Jump straight to similar titles from the rail at the bottom of the page.

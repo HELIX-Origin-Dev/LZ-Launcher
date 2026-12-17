@@ -1,8 +1,38 @@
-/* custom.scss — your additive CSS overrides (just-the-docs style).
-   Appended LAST into the obsidian.css bundle after all theme
-   modules, so rules here win at equal specificity. Examples
-   (uncomment to try):
+/* custom.scss — additive per-site CSS overrides (appended LAST into
+   the obsidian.css bundle after all theme modules, so rules here win
+   at equal specificity). */
 
-   :root { --accent: #2563eb; }
-   .hero-card { border-radius: 12px; }
-*/
+/* Discord invite button (home page + troubleshooting): site-palette
+   pill with a correctly sized icon — previously unstyled, so the
+   inline SVG rendered at its oversized default size. */
+.lz-discord-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.55rem;
+  padding: 0.55rem 1.1rem;
+  border: 1px solid var(--accent-border);
+  border-radius: var(--radius-pill);
+  background: var(--accent-soft);
+  color: var(--text-primary);
+  font-weight: 600;
+  text-decoration: none;
+  transition: background var(--transition), border-color var(--transition), color var(--transition);
+}
+
+.lz-discord-btn svg {
+  width: 20px;
+  height: 20px;
+  flex: none;
+  fill: var(--accent);
+}
+
+.lz-discord-btn:hover {
+  background: var(--accent-solid);
+  border-color: var(--accent-solid);
+  color: #fff;
+  text-decoration: none;
+}
+
+.lz-discord-btn:hover svg {
+  fill: #fff;
+}

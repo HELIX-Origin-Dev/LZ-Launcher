@@ -462,12 +462,19 @@ export function renderRepoGrid(repos, onOpenRelease) {
   });
 
   for (const [category, items] of orderedGroups) {
+    // Each category is its own auto-fit sub-grid so cards adaptively
+    // fill the row (a one-project section stretches intentionally
+    // instead of leaving a ragged partial row in a shared grid).
+    const group = el('div', 'repo-group');
     if (orderedGroups.length > 1) {
       const heading = el('div', 'repo-group-heading');
       heading.appendChild(el('h3', 'repo-group-title', category));
       heading.appendChild(el('span', 'repo-group-count', `${items.length} project${items.length === 1 ? '' : 's'}`));
-      grid.appendChild(heading);
+      group.appendChild(heading);
     }
+    const groupGrid = el('div', 'repo-group-grid');
+    group.appendChild(groupGrid);
+    grid.appendChild(group);
     for (const repo of items) {
     const card = el('article', 'repo-card');
 
@@ -535,7 +542,7 @@ export function renderRepoGrid(repos, onOpenRelease) {
     }
     card.appendChild(actions);
 
-    grid.appendChild(card);
+    groupGrid.appendChild(card);
     }
   }
 }

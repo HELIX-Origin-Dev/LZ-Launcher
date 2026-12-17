@@ -230,25 +230,34 @@
   font-size: 0.86rem;
 }
 
-/* Repository Grid */
+/* Repository Grid: a stack of category sections, each with its own
+   auto-fit card grid. With few projects per section, auto-fit lets
+   cards adaptively fill the row (1 card spans wide intentionally,
+   4 cards share the row evenly) instead of a shared grid leaving
+   ragged partial rows at section boundaries. */
 .repo-grid {
+  display: flex;
+  flex-direction: column;
+  gap: 34px;
+}
+
+.repo-group {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.repo-group-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(340px, 100%), 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(300px, 100%), 1fr));
   gap: 18px;
 }
 
-/* Category section heading inside the repo grid (spans the row;
-   the category's cards flow in the rows below it). */
+/* Category section heading above its sub-grid. */
 .repo-group-heading {
-  grid-column: 1 / -1;
   display: flex;
   align-items: baseline;
   gap: 10px;
-  margin-top: 10px;
-}
-
-.repo-group-heading:first-child {
-  margin-top: 0;
 }
 
 .repo-group-title {
