@@ -31,7 +31,7 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  height: 44px;
+  height: t.$titlebar-height;
   padding: 0 12px 0 16px;
   background: t.$color-bg-raised;
   border-bottom: 1px solid t.$color-border;
