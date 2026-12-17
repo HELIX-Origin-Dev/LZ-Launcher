@@ -1157,11 +1157,50 @@ jobs:
           PYEOF
             else
               {
-                echo "Packaging build failed for $TAG (run: https://github.com/${{ github.repository }}/actions/runs/${{ github.run_id }})."
+                echo "# ⚠️ [release] Packaging build failed for $TAG"
                 echo ""
-                echo "Only the legs below actually failed; their notes slots say so (manual build), all other platforms/arches are unaffected. The published release is left intact (not deleted) — by the time a rescheduled runner runs, the release is already live. Please fix the failures so the next release, the next daily release scan, or a manual release.yml dispatch for this tag can succeed."
+                echo "> One or more packaging legs genuinely failed during the release run. Only the legs listed under **🔎 What failed** are affected — their notes slots say so (manual build) — and the published release is left intact (not deleted or withheld)."
+                echo ""
+                echo "## 📊 Release at a glance"
+                echo ""
+                echo "| Field | Value |"
+                echo "|---|---|"
+                echo "| Tag | \`$TAG\` |"
+                echo "| Run | https://github.com/${{ github.repository }}/actions/runs/${{ github.run_id }} |"
+                echo "| Published release | Left intact (notes-only publish already happened) |"
+                echo "| Issue type | Genuine failures only — capacity/startup skips never open issues |"
+                echo ""
+                echo "## 🗺️ How this fits together"
+                echo ""
+                echo '```mermaid'
+                echo 'flowchart TD'
+                echo '    A["Release published (notes + slots)"] --> B["Per-platform builds<br/>(Windows · Linux · macOS, parallel)"]'
+                echo '    B --> C{"Any leg ran<br/>and failed?"}'
+                echo '    C -->|"Yes — genuine"| D["This issue + manual-build slot notes"]'
+                echo '    C -->|"No — capacity only"| E["No issue<br/>hourly scan retries missing assets"]'
+                echo '    D --> F["Release stays live<br/>fix lands next run/scan"]'
+                echo '```'
+                echo ""
+                echo "## 🔎 What failed"
                 echo ""
                 cat failed-lines.txt
+                echo ""
+                echo "## 🧭 What this means"
+                echo ""
+                echo "- **The release is already live.** By the time a rescheduled runner runs, it cannot be withheld or deleted by this run, so it stays intact."
+                echo "- **Only the legs above failed.** Every other platform/arch is unaffected, and their assets (if built) are already attached."
+                echo "- **Capacity skips are not failures.** Legs whose runners never came online (zero steps) are noted as manual builds in the release notes and retried by the next hourly scan — they never open issues like this one."
+                echo ""
+                echo "## ✅ Next steps"
+                echo ""
+                echo "1. Open the failed run and find the first failing step for each leg above."
+                echo "2. Fix the cause on \`main\`, then re-run the release workflow for this tag:"
+                echo ""
+                echo '```bash'
+                echo "gh workflow run release.yml -f tag=$TAG"
+                echo '```'
+                echo ""
+                echo "3. Or simply wait — the hourly \`release-scan.yml\` retries any missing assets automatically until the release is complete."
               } > .release-failure.md
             fi
             gh issue create -R "${{ github.repository }}" --title "[release] Packaging build failed for $TAG" --body-file .release-failure.md \
