@@ -170,10 +170,31 @@ function copyTree(srcRel, destAbs, { excludeMaps = false } = {}) {
 function signMacAppAdHoc(appPath) {
   log.step(SCOPE, 'ad-hoc codesigning macOS bundle (inside-out)');
   const items = [];
+  // Bare Mach-O binaries (e.g. Electron Framework's app_shim_loader
+  // helper on x64 builds) are unsigned upstream; codesign rejects the
+  // enclosing framework ("code object is not signed at all") unless
+  // they are sealed first — collect Mach-O files too, deepest-first.
+  const MACHO_MAGICS = new Set([0xfeedface, 0xfeedfacf, 0xcefaedfe, 0xcffaedfe, 0xcafebabe, 0xbebafeca, 0xcafebabf, 0xbfbafeca]);
+  const isMachO = (file) => {
+    try {
+      const fd = fs.openSync(file, 'r');
+      try {
+        const buf = Buffer.alloc(4);
+        return fs.readSync(fd, buf, 0, 4, 0) === 4 && MACHO_MAGICS.has(buf.readUInt32BE(0));
+      } finally {
+        fs.closeSync(fd);
+      }
+    } catch {
+      return false;
+    }
+  };
   const walk = (dir) => {
     for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
       const p = path.join(dir, entry.name);
-      if (!entry.isDirectory()) continue;
+      if (!entry.isDirectory()) {
+        if (entry.isFile() && isMachO(p)) items.push(p);
+        continue;
+      }
       if (entry.name.endsWith('.framework') || entry.name.endsWith('.app')) items.push(p);
       walk(p);
     }

@@ -126,16 +126,16 @@ jobs:
         uses: actions/cache@v6
         with:
           path: node_modules
-          key: ${{ runner.os }}-node-modules-${{ hashFiles('package-lock.json') }}
+          key: ${{ runner.os }}-${{ runner.arch }}-node-modules-${{ hashFiles('package-lock.json') }}
 
       - name: Cache Electron binary download
         if: steps.node_modules_cache.outputs.cache-hit != 'true'
         uses: actions/cache@v6
         with:
           path: .electron-cache
-          key: ${{ runner.os }}-electron-${{ hashFiles('package-lock.json') }}
+          key: ${{ runner.os }}-${{ runner.arch }}-electron-${{ hashFiles('package-lock.json') }}
           restore-keys: |
-            ${{ runner.os }}-electron-
+            ${{ runner.os }}-${{ runner.arch }}-electron-
 
       - name: Install dependencies
         if: steps.node_modules_cache.outputs.cache-hit != 'true'
@@ -300,7 +300,9 @@ jobs:
           echo "built files:"; echo "$FILES"
           if [ -n "$FILES" ]; then
             mkdir -p existing-assets
-            gh release download "$TAG" -R "${{ github.repository }}" -D existing-assets --clobber
+            # Empty (notes-only) releases have no assets to download —
+            # gh exits 1 with "no assets to download"; tolerate it.
+            gh release download "$TAG" -R "${{ github.repository }}" -D existing-assets --clobber || true
             rm -f existing-assets/SHA256SUMS.txt
             find all-artifacts -type f \( -name '*.exe' -o -name '*.deb' -o -name '*.AppImage' -o -name '*.tar.gz' -o -name '*.dmg' \) -exec cp -v {} existing-assets/ \;
             (cd existing-assets && sha256sum ./* > ../SHA256SUMS.txt)
@@ -308,95 +310,108 @@ jobs:
             # shellcheck disable=SC2046
             gh release upload "$TAG" $FILES SHA256SUMS.txt -R "${{ github.repository }}" --clobber
           fi
-          # Per-platform attached/missing lists for the slot fills below.
-          find all-artifacts -name '*.exe' -printf '%f\n' 2>/dev/null | sort > attached-windows.txt || true
-          find all-artifacts \( -name '*.deb' -o -name '*.AppImage' -o -name '*.tar.gz' \) -printf '%f\n' 2>/dev/null | sort > attached-linux.txt || true
-          find all-artifacts -name '*.dmg' -printf '%f\n' 2>/dev/null | sort > attached-macos.txt || true
 
-      - name: Fill windows/linux/macos notes slots (sequential, strict protocol)
-        env:
-          RUN_URL: https://github.com/${{ github.repository }}/actions/runs/${{ github.run_id }}
-        run: |
-          set -euo pipefail
-          fill_slot() {
-            # $1=slot-name $2=heading $3=platform-label $4=attached-file $5=manual-target $6=footer $7=missing-arches(csv)
-            SLOT_NAME="$1" HEADING="$2" PLATFORM_LABEL="$3" ATTACHED_FILE="$4" MANUAL_TARGET="$5" FOOTER_TEXT="$6" MISSING_CSV="$7" \
-            ATTACHED_CSV="$(paste -sd ',' "$ATTACHED_FILE" 2>/dev/null || true)" RUN_URL="$RUN_URL" \
-            python3 - <<'PYEOF'
-          import os, sys
-          slot = os.environ['SLOT_NAME']
-          heading = os.environ['HEADING']
-          label = os.environ['PLATFORM_LABEL']
-          attached = [a for a in os.environ.get('ATTACHED_CSV','').split(',') if a]
-          missing = [a for a in os.environ.get('MISSING_CSV','').split(',') if a]
-          run_url = os.environ.get('RUN_URL','')
-          manual = os.environ.get('MANUAL_TARGET','')
-          footer = os.environ.get('FOOTER_TEXT','')
-          start_marker = f'<!-- slot:{slot} -->'
-          end_marker = f'<!-- /slot:{slot} -->'
-          lines = open('current-notes.md', encoding='utf-8').read().splitlines()
-          section = ['', heading, '',
-                     f'Built by the standalone daily packaging runner ([run]({run_url})):', '']
-          for f in attached: section.append(f'- `{f}` — attached to this release')
-          if not attached: section.append(f'- No {label} artifacts attached in this run (runner capacity). The daily packaging workflow retries tomorrow.')
-          for arch in missing: section.append(f'- {arch} artifacts not attached: build on {label} ({arch}) from source: `node scripts/build/all.mjs --target={manual}`')
-          if footer: section += ['', footer, '']
-          out = []
-          filled = False
-          i = 0
-          def fail(msg):
-              print(f'::error::{msg} — aborting without editing notes')
-              sys.exit(1)
-          while i < len(lines):
-              line = lines[i]
-              if line.strip() == start_marker:
-                  if filled: fail(f'duplicate {label} slot')
-                  out.extend(section)
-                  filled = True
-                  i += 1
-                  while i < len(lines) and lines[i].strip() != end_marker: i += 1
-                  if i >= len(lines): fail(f'unterminated {label} slot (missing {end_marker})')
-                  i += 1
-                  continue
-              if line == heading:
-                  if filled: fail(f'duplicate {label} slot')
-                  out.extend(section)
-                  filled = True
-                  i += 1
-                  while i < len(lines) and not lines[i].startswith('## '): i += 1
-                  continue
-              if line.startswith('## ') and heading[3:].split(' builds')[0] in line and line != heading:
-                  fail(f'legacy/foreign {label} section {line!r} found — slot protocol violated')
-              out.append(line); i += 1
-          if not filled: fail(f'no {label} slot found (expected {start_marker} block or filled section)')
-          text = '\n'.join(out).rstrip() + '\n'
-          open('updated-notes.md', 'w', encoding='utf-8').write(text)
-          PYEOF
-            mv updated-notes.md current-notes.md
-          }
-          WIN_MISSING=""
-          grep -q -- '-arm64\.exe$' attached-windows.txt 2>/dev/null || WIN_MISSING="${WIN_MISSING}arm64,"
-          grep 'setup\.exe$' attached-windows.txt 2>/dev/null | grep -qv -- '-arm64\.exe$' || WIN_MISSING="${WIN_MISSING}x64,"
-          LIN_MISSING=""
-          grep -q '_amd64\.deb$' attached-linux.txt 2>/dev/null || LIN_MISSING="${LIN_MISSING}x64,"
-          grep -q '_arm64\.deb$' attached-linux.txt 2>/dev/null || LIN_MISSING="${LIN_MISSING}arm64,"
-          MAC_MISSING=""
-          grep -q -- '-macos-arm64\.dmg$' attached-macos.txt 2>/dev/null || MAC_MISSING="${MAC_MISSING}arm64,"
-          grep -q -- '-macos-x64\.dmg$' attached-macos.txt 2>/dev/null || MAC_MISSING="${MAC_MISSING}x64,"
-          fill_slot windows '## 🪟 Windows builds' Windows attached-windows.txt win 'Setup installers are signed when the org codesign certificate is present in CI.' "$WIN_MISSING"
-          fill_slot linux '## 🐧 Linux builds' Linux attached-linux.txt linux 'Linux artifacts: .deb (Debian/Ubuntu), .AppImage (any distro), .tar.gz (portable).' "$LIN_MISSING"
-          fill_slot macos '## 🍎 macOS builds' macOS attached-macos.txt mac 'macOS builds are ad-hoc signed, not notarized — Gatekeeper may warn on first launch.' "$MAC_MISSING"
-          echo "all three slots filled sequentially on one body."
-
-      - name: Publish updated release notes (single edit)
+      - name: Fill per-arch notes slots and publish notes
         env:
           GH_TOKEN: ${{ secrets.PAT_TOKEN || github.token }}
           TAG: ${{ needs.check.outputs.tag }}
+          RUN_URL: https://github.com/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: |
+          set -uo pipefail
+          # Per-arch lists from the RELEASE asset list (after attach above):
+          # an arch already present from an earlier run counts as attached
+          # even when its leg was skipped this run.
+          ASSETS_AFTER=$(gh release view "$TAG" -R "${{ github.repository }}" --json assets --jq '.assets[].name')
+          list_arch() { echo "$ASSETS_AFTER" | grep -E "$1" | grep -vE "${2:-^$}" | sort | paste -sd ',' -; }
+          FILL_FAILURES=""
+          fill_arch() {
+            SLOT_NAME="$1" HEADING="$2" ARCH_LABEL="$3" MATCH_REGEX="$4" EXCLUDE_REGEX="$5" MANUAL_CMD="$6" \
+            ATTACHED_CSV="$(list_arch "$4" "$5")" RUN_URL="$RUN_URL" \
+            python3 - <<'PYEOF' || { echo "::error::slot fill failed for $1 — leaving that arch slot untouched, continuing"; FILL_FAILURES="${FILL_FAILURES}$1,"; return 0; }
+          import os, re, sys
+          slot = os.environ['SLOT_NAME']
+          heading = os.environ['HEADING']
+          arch = os.environ['ARCH_LABEL']
+          attached = [a for a in os.environ.get('ATTACHED_CSV','').split(',') if a]
+          manual = os.environ.get('MANUAL_CMD','')
+          run_url = os.environ.get('RUN_URL','')
+          match_re = re.compile(os.environ['MATCH_REGEX'])
+          exclude_re = re.compile(os.environ['EXCLUDE_REGEX']) if os.environ.get('EXCLUDE_REGEX') else None
+          start_marker = f'<!-- slot:{slot} -->'
+          end_marker = f'<!-- /slot:{slot} -->'
+          lines = open('current-notes.md', encoding='utf-8').read().splitlines()
+          if attached:
+              gen = [f'- `{f}` — attached to this release' for f in attached]
+          else:
+              gen = [f'- {arch} artifacts not attached in this run (runner capacity or failure — see workflow run: {run_url}). Build from source: `{manual}`']
+          def fail(msg):
+              print(f'::error::{msg} — aborting this arch fill without editing notes')
+              sys.exit(1)
+          # Scope: only inside this platform's heading section.
+          try:
+              h = lines.index(heading)
+          except ValueError:
+              fail(f'platform heading {heading!r} not found')
+          end = len(lines)
+          for j in range(h+1, len(lines)):
+              if lines[j].startswith('## '):
+                  end = j; break
+          def own_arch(line):
+              m = re.match(r'^- `([^`]+)`', line)
+              if not m: return False
+              fn = m.group(1)
+              if exclude_re and exclude_re.search(fn): return False
+              return bool(match_re.search(fn))
+          out = lines[:h+1]
+          i = h+1
+          filled = False
+          while i < end:
+              line = lines[i]
+              if line.strip() == start_marker:
+                  if filled: fail(f'duplicate {slot} slot')
+                  out.extend(gen)
+                  filled = True
+                  i += 1
+                  while i < end and lines[i].strip() != end_marker: i += 1
+                  if i >= end: fail(f'unterminated {slot} slot (missing {end_marker})')
+                  i += 1
+                  continue
+              if (not filled) and own_arch(line):
+                  # Our own previously filled arch lines (markers were
+                  # removed when filled) — replace this arch's group.
+                  out.extend(gen)
+                  filled = True
+                  while i < end and own_arch(lines[i]): i += 1
+                  continue
+              out.append(line); i += 1
+          if not filled: fail(f'no {slot} slot found (expected {start_marker} block or filled arch lines)')
+          out.extend(lines[end:])
+          open('updated-notes.md', 'w', encoding='utf-8').write('\n'.join(out).rstrip() + '\n')
+          PYEOF
+            mv updated-notes.md current-notes.md
+          }
+          fill_arch windows-x64 '## 🪟 Windows builds' x64 'setup\.exe$' '-arm64\.exe$' 'node scripts/build/all.mjs --target=win'
+          fill_arch windows-arm64 '## 🪟 Windows builds' arm64 '-arm64\.exe$' '' 'node scripts/build/all.mjs --target=win'
+          fill_arch linux-x64 '## 🐧 Linux builds' x64 '(_amd64\.deb|x86_64\.AppImage|-linux-x64\.tar\.gz)$' '' 'node scripts/build/all.mjs --target=linux'
+          fill_arch linux-arm64 '## 🐧 Linux builds' arm64 '(_arm64\.deb|aarch64\.AppImage|-linux-arm64\.tar\.gz)$' '' 'node scripts/build/all.mjs --target=linux'
+          fill_arch macos-x64 '## 🍎 macOS builds' x64 '-macos-x64\.dmg$' '' 'node scripts/build/all.mjs --target=mac'
+          fill_arch macos-arm64 '## 🍎 macOS builds' arm64 '-macos-arm64\.dmg$' '' 'node scripts/build/all.mjs --target=mac'
           gh release edit "$TAG" -R "${{ github.repository }}" --notes-file current-notes.md
-          echo "release notes updated (all slots filled by packaging runner)."
+          echo "release notes published (per-arch slot fills applied independently)."
+          if [ -n "$FILL_FAILURES" ]; then
+            echo "::error::slot fills failed for: $FILL_FAILURES (those arch slots left untouched; other fills published)"
+            exit 1
+          fi
+      - name: Checkout lab issue template (canonical format in helix-test-lab)
+        if: always()
+        uses: actions/checkout@v7
+        with:
+          repository: HELIX-Origin-Dev/helix-test-lab
+          ref: main
+          path: lab-templates
+          token: ${{ secrets.PAT_TOKEN || secrets.GITHUB_TOKEN }}
 
-      - name: Open issues on genuine leg failures per platform (capacity skips exempt)
+      - name: Open one issue on genuine leg failures (per run, failed parts only)
         if: always()
         env:
           GH_TOKEN: ${{ secrets.PAT_TOKEN || github.token }}
@@ -405,28 +420,44 @@ jobs:
           set -uo pipefail
           JOBS_JSON=$(gh api "repos/${{ github.repository }}/actions/runs/${{ github.run_id }}/jobs?per_page=100" 2>/dev/null || echo "")
           FAIL=0
-          for plat in windows linux macos; do
-            GENUINE=$(echo "$JOBS_JSON" | jq -r --arg p "$plat" '[.jobs[] | select(.name | test("^Build " + $p + ":")) | select([.steps[]? | select(.conclusion == "failure")] | length > 0) | .name] | join(", ")' 2>/dev/null || echo "")
+          FAILED_LINES=()
+          check_arch() {
+            plat="$1"; arch="$2"; title="$3"
+            GENUINE=$(echo "$JOBS_JSON" | jq -r --arg p "$plat" --arg a "$arch" '[.jobs[] | select(.name == ("Build " + $p + ":" + $a)) | select([.steps[]? | select(.conclusion == "failure")] | length > 0) | .name] | join(", ")' 2>/dev/null || echo "")
             if [ -n "$GENUINE" ]; then
-              case "$plat" in
-                windows) TITLE="Windows";;
-                linux) TITLE="Linux";;
-                macos) TITLE="macOS";;
-              esac
-              {
-                echo "$TITLE build failed for $TAG (run: https://github.com/${{ github.repository }}/actions/runs/${{ github.run_id }})."
-                echo ""
-                echo "A $TITLE matrix leg ran steps and failed. The published release is left intact (not deleted) — by the time a rescheduled runner runs, the release is already live. Any artifacts that did build were attached; please fix the failure so the next release, the next daily packaging run, or a manual packaging-build.yml dispatch for this tag can succeed."
-                echo ""
-                echo "Genuine failures: $GENUINE"
-              } > .release-failure.md
-              gh issue create -R "${{ github.repository }}" --title "[release] $TITLE build failed for $TAG" --body-file .release-failure.md \
-                || echo "::warning::tracking issue creation failed"
+              FAILED_LINES+=("- **$title:** $GENUINE")
               FAIL=1
             fi
-          done
+          }
+          check_arch windows x64 "Windows x64"
+          check_arch windows arm64 "Windows arm64"
+          check_arch linux x64 "Linux x64"
+          check_arch linux arm64 "Linux arm64"
+          check_arch macos x64 "macOS x64"
+          check_arch macos arm64 "macOS arm64"
           if [ "$FAIL" -eq 1 ]; then
-            echo "::error::genuine packaging leg failures (tracking issues opened; release left intact)"
+            printf '%s\n' "${FAILED_LINES[@]}" > failed-lines.txt
+            if [ -f lab-templates/templates/release-failure-issue.md ]; then
+              # Canonical lab issue template: fill only the failed parts.
+              TAG="$TAG" RUN_URL="https://github.com/${{ github.repository }}/actions/runs/${{ github.run_id }}" python3 - <<'PYEOF'
+          import os, pathlib
+          tpl = pathlib.Path('lab-templates/templates/release-failure-issue.md').read_text(encoding='utf-8')
+          failed = pathlib.Path('failed-lines.txt').read_text(encoding='utf-8').rstrip()
+          out = tpl.replace('{{TAG}}', os.environ['TAG']).replace('{{RUN_URL}}', os.environ['RUN_URL']).replace('{{FAILED_LINES}}', failed)
+          pathlib.Path('.release-failure.md').write_text(out if out.endswith('\n') else out + '\n', encoding='utf-8')
+          PYEOF
+            else
+              {
+                echo "Packaging build failed for $TAG (run: https://github.com/${{ github.repository }}/actions/runs/${{ github.run_id }})."
+                echo ""
+                echo "Only the legs below actually failed; their notes slots say so (manual build), all other platforms/arches are unaffected. The published release is left intact (not deleted) — by the time a rescheduled runner runs, the release is already live. Please fix the failures so the next release, the next daily packaging run, or a manual packaging-build.yml dispatch for this tag can succeed."
+                echo ""
+                cat failed-lines.txt
+              } > .release-failure.md
+            fi
+            gh issue create -R "${{ github.repository }}" --title "[release] Packaging build failed for $TAG" --body-file .release-failure.md \
+              || echo "::warning::tracking issue creation failed"
+            echo "::error::genuine packaging leg failures (one tracking issue opened with only the failed parts; release left intact)"
             exit 1
           fi
           echo "No genuine packaging leg failures (capacity skips only, if any — noted in slots)."
