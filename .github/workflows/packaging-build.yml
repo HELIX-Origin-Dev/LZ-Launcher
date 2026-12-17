@@ -108,6 +108,210 @@ jobs:
           echo "matrix=$MATRIX" >> "$GITHUB_OUTPUT"
           echo "tag=$TAG" >> "$GITHUB_OUTPUT"
 
+  queue-windows-x64:
+    name: Smart queue (windows-latest)
+    needs: check
+    if: needs.check.outputs.need_windows == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 70
+    env:
+      PLAT: "windows"
+      ARCH: "x64"
+      POOL_LABEL: "windows-latest"
+      WAIT_REPOS: ""
+    steps:
+      - name: Assess windows-latest pool, then wait for higher-priority windows x64 legs
+        env:
+          GH_TOKEN: ${{ secrets.PAT_TOKEN || github.token }}
+        run: |
+          set -uo pipefail
+          export POOL_LABEL
+          # Detection first: measure pool pressure BEFORE deciding to wait.
+          # Knowledge sources (jobs API, per pool label): live load in
+          # higher-priority repos, recent queue lag (started-created),
+          # recent zero-step failures. Healthy pool -> proceed at once.
+          assess_pool() {
+            for other in $WAIT_REPOS ${{ github.repository }} ""; do
+              [ -n "$other" ] || continue
+              for rid in $(gh run list -R "$other" --workflow packaging-build.yml -L 3 --json databaseId,status --jq '.[] | .databaseId' 2>/dev/null); do
+                gh api "repos/$other/actions/runs/$rid/jobs?per_page=100" --jq '.jobs[] | select(.labels | index(env.POOL_LABEL)) | {name,status,conclusion,created_at,started_at,steps:(.steps|length)}' 2>/dev/null || true
+              done
+            done
+          }
+          RECENT=$(assess_pool) || RECENT=""
+          echo "pool=$POOL_LABEL assessment (recent same-pool legs):"
+          echo "$RECENT" | head -20
+          LAGS=$(echo "$RECENT" | jq -s -r 'map(select(.started_at != null) | ((.started_at | fromdateiso8601) - (.created_at | fromdateiso8601))) | if length == 0 then "none" else "avg=" + ((add/length)|floor|tostring) + "s max=" + (max|tostring) + "s n=" + (length|tostring) end' 2>/dev/null || echo "unavailable")
+          STARTFAIL=$(echo "$RECENT" | jq -s -r 'map(select(.conclusion != null and .conclusion != "success" and .steps == 0)) | length' 2>/dev/null || echo "?")
+          echo "pool=$POOL_LABEL recent queue lag: $LAGS; zero-step failures: $STARTFAIL"
+          if [ -z "$WAIT_REPOS" ]; then echo "highest priority — assessment logged, no queue wait"; exit 0; fi
+          deadline=$(( $(date +%s) + 3300 ))
+          while [ "$(date +%s)" -lt "$deadline" ]; do
+            BUSY=""
+            for other in $WAIT_REPOS; do
+              for rid in $(gh run list -R "$other" --workflow packaging-build.yml -L 3 --json databaseId,status --jq '.[] | select(.status != "completed") | .databaseId' 2>/dev/null); do
+                JOBS=$(gh api "repos/$other/actions/runs/$rid/jobs?per_page=100" --jq '.jobs[] | select(.name == ("Build " + env.PLAT + ":" + env.ARCH)) | .status' 2>/dev/null || true)
+                if echo "$JOBS" | grep -Eq '^(queued|in_progress|waiting)$'; then BUSY="$other run $rid ($PLAT:$ARCH/$JOBS)"; fi
+              done
+            done
+            if [ -z "$BUSY" ]; then echo "$PLAT:$ARCH pool clear — proceeding"; exit 0; fi
+            echo "waiting for $BUSY …"
+            sleep 30
+          done
+          echo "::warning::smart-queue wait timed out (55m) — proceeding anyway"
+  queue-windows-arm64:
+    name: Smart queue (windows-11-arm)
+    needs: check
+    if: needs.check.outputs.need_windows == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 70
+    env:
+      PLAT: "windows"
+      ARCH: "arm64"
+      POOL_LABEL: "windows-11-arm"
+      WAIT_REPOS: ""
+    steps:
+      - name: Assess windows-11-arm pool, then wait for higher-priority windows arm64 legs
+        env:
+          GH_TOKEN: ${{ secrets.PAT_TOKEN || github.token }}
+        run: |
+          set -uo pipefail
+          export POOL_LABEL
+          # Detection first: measure pool pressure BEFORE deciding to wait.
+          # Knowledge sources (jobs API, per pool label): live load in
+          # higher-priority repos, recent queue lag (started-created),
+          # recent zero-step failures. Healthy pool -> proceed at once.
+          assess_pool() {
+            for other in $WAIT_REPOS ${{ github.repository }} ""; do
+              [ -n "$other" ] || continue
+              for rid in $(gh run list -R "$other" --workflow packaging-build.yml -L 3 --json databaseId,status --jq '.[] | .databaseId' 2>/dev/null); do
+                gh api "repos/$other/actions/runs/$rid/jobs?per_page=100" --jq '.jobs[] | select(.labels | index(env.POOL_LABEL)) | {name,status,conclusion,created_at,started_at,steps:(.steps|length)}' 2>/dev/null || true
+              done
+            done
+          }
+          RECENT=$(assess_pool) || RECENT=""
+          echo "pool=$POOL_LABEL assessment (recent same-pool legs):"
+          echo "$RECENT" | head -20
+          LAGS=$(echo "$RECENT" | jq -s -r 'map(select(.started_at != null) | ((.started_at | fromdateiso8601) - (.created_at | fromdateiso8601))) | if length == 0 then "none" else "avg=" + ((add/length)|floor|tostring) + "s max=" + (max|tostring) + "s n=" + (length|tostring) end' 2>/dev/null || echo "unavailable")
+          STARTFAIL=$(echo "$RECENT" | jq -s -r 'map(select(.conclusion != null and .conclusion != "success" and .steps == 0)) | length' 2>/dev/null || echo "?")
+          echo "pool=$POOL_LABEL recent queue lag: $LAGS; zero-step failures: $STARTFAIL"
+          if [ -z "$WAIT_REPOS" ]; then echo "highest priority — assessment logged, no queue wait"; exit 0; fi
+          deadline=$(( $(date +%s) + 3300 ))
+          while [ "$(date +%s)" -lt "$deadline" ]; do
+            BUSY=""
+            for other in $WAIT_REPOS; do
+              for rid in $(gh run list -R "$other" --workflow packaging-build.yml -L 3 --json databaseId,status --jq '.[] | select(.status != "completed") | .databaseId' 2>/dev/null); do
+                JOBS=$(gh api "repos/$other/actions/runs/$rid/jobs?per_page=100" --jq '.jobs[] | select(.name == ("Build " + env.PLAT + ":" + env.ARCH)) | .status' 2>/dev/null || true)
+                if echo "$JOBS" | grep -Eq '^(queued|in_progress|waiting)$'; then BUSY="$other run $rid ($PLAT:$ARCH/$JOBS)"; fi
+              done
+            done
+            if [ -z "$BUSY" ]; then echo "$PLAT:$ARCH pool clear — proceeding"; exit 0; fi
+            echo "waiting for $BUSY …"
+            sleep 30
+          done
+          echo "::warning::smart-queue wait timed out (55m) — proceeding anyway"
+  queue-linux-x64:
+    name: Smart queue (ubuntu-latest)
+    needs: check
+    if: needs.check.outputs.need_linux == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 70
+    env:
+      PLAT: "linux"
+      ARCH: "x64"
+      POOL_LABEL: "ubuntu-latest"
+      WAIT_REPOS: ""
+    steps:
+      - name: Assess ubuntu-latest pool, then wait for higher-priority linux x64 legs
+        env:
+          GH_TOKEN: ${{ secrets.PAT_TOKEN || github.token }}
+        run: |
+          set -uo pipefail
+          export POOL_LABEL
+          # Detection first: measure pool pressure BEFORE deciding to wait.
+          # Knowledge sources (jobs API, per pool label): live load in
+          # higher-priority repos, recent queue lag (started-created),
+          # recent zero-step failures. Healthy pool -> proceed at once.
+          assess_pool() {
+            for other in $WAIT_REPOS ${{ github.repository }} ""; do
+              [ -n "$other" ] || continue
+              for rid in $(gh run list -R "$other" --workflow packaging-build.yml -L 3 --json databaseId,status --jq '.[] | .databaseId' 2>/dev/null); do
+                gh api "repos/$other/actions/runs/$rid/jobs?per_page=100" --jq '.jobs[] | select(.labels | index(env.POOL_LABEL)) | {name,status,conclusion,created_at,started_at,steps:(.steps|length)}' 2>/dev/null || true
+              done
+            done
+          }
+          RECENT=$(assess_pool) || RECENT=""
+          echo "pool=$POOL_LABEL assessment (recent same-pool legs):"
+          echo "$RECENT" | head -20
+          LAGS=$(echo "$RECENT" | jq -s -r 'map(select(.started_at != null) | ((.started_at | fromdateiso8601) - (.created_at | fromdateiso8601))) | if length == 0 then "none" else "avg=" + ((add/length)|floor|tostring) + "s max=" + (max|tostring) + "s n=" + (length|tostring) end' 2>/dev/null || echo "unavailable")
+          STARTFAIL=$(echo "$RECENT" | jq -s -r 'map(select(.conclusion != null and .conclusion != "success" and .steps == 0)) | length' 2>/dev/null || echo "?")
+          echo "pool=$POOL_LABEL recent queue lag: $LAGS; zero-step failures: $STARTFAIL"
+          if [ -z "$WAIT_REPOS" ]; then echo "highest priority — assessment logged, no queue wait"; exit 0; fi
+          deadline=$(( $(date +%s) + 3300 ))
+          while [ "$(date +%s)" -lt "$deadline" ]; do
+            BUSY=""
+            for other in $WAIT_REPOS; do
+              for rid in $(gh run list -R "$other" --workflow packaging-build.yml -L 3 --json databaseId,status --jq '.[] | select(.status != "completed") | .databaseId' 2>/dev/null); do
+                JOBS=$(gh api "repos/$other/actions/runs/$rid/jobs?per_page=100" --jq '.jobs[] | select(.name == ("Build " + env.PLAT + ":" + env.ARCH)) | .status' 2>/dev/null || true)
+                if echo "$JOBS" | grep -Eq '^(queued|in_progress|waiting)$'; then BUSY="$other run $rid ($PLAT:$ARCH/$JOBS)"; fi
+              done
+            done
+            if [ -z "$BUSY" ]; then echo "$PLAT:$ARCH pool clear — proceeding"; exit 0; fi
+            echo "waiting for $BUSY …"
+            sleep 30
+          done
+          echo "::warning::smart-queue wait timed out (55m) — proceeding anyway"
+  queue-linux-arm64:
+    name: Smart queue (ubuntu-24.04-arm)
+    needs: check
+    if: needs.check.outputs.need_linux == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 70
+    env:
+      PLAT: "linux"
+      ARCH: "arm64"
+      POOL_LABEL: "ubuntu-24.04-arm"
+      WAIT_REPOS: ""
+    steps:
+      - name: Assess ubuntu-24.04-arm pool, then wait for higher-priority linux arm64 legs
+        env:
+          GH_TOKEN: ${{ secrets.PAT_TOKEN || github.token }}
+        run: |
+          set -uo pipefail
+          export POOL_LABEL
+          # Detection first: measure pool pressure BEFORE deciding to wait.
+          # Knowledge sources (jobs API, per pool label): live load in
+          # higher-priority repos, recent queue lag (started-created),
+          # recent zero-step failures. Healthy pool -> proceed at once.
+          assess_pool() {
+            for other in $WAIT_REPOS ${{ github.repository }} ""; do
+              [ -n "$other" ] || continue
+              for rid in $(gh run list -R "$other" --workflow packaging-build.yml -L 3 --json databaseId,status --jq '.[] | .databaseId' 2>/dev/null); do
+                gh api "repos/$other/actions/runs/$rid/jobs?per_page=100" --jq '.jobs[] | select(.labels | index(env.POOL_LABEL)) | {name,status,conclusion,created_at,started_at,steps:(.steps|length)}' 2>/dev/null || true
+              done
+            done
+          }
+          RECENT=$(assess_pool) || RECENT=""
+          echo "pool=$POOL_LABEL assessment (recent same-pool legs):"
+          echo "$RECENT" | head -20
+          LAGS=$(echo "$RECENT" | jq -s -r 'map(select(.started_at != null) | ((.started_at | fromdateiso8601) - (.created_at | fromdateiso8601))) | if length == 0 then "none" else "avg=" + ((add/length)|floor|tostring) + "s max=" + (max|tostring) + "s n=" + (length|tostring) end' 2>/dev/null || echo "unavailable")
+          STARTFAIL=$(echo "$RECENT" | jq -s -r 'map(select(.conclusion != null and .conclusion != "success" and .steps == 0)) | length' 2>/dev/null || echo "?")
+          echo "pool=$POOL_LABEL recent queue lag: $LAGS; zero-step failures: $STARTFAIL"
+          if [ -z "$WAIT_REPOS" ]; then echo "highest priority — assessment logged, no queue wait"; exit 0; fi
+          deadline=$(( $(date +%s) + 3300 ))
+          while [ "$(date +%s)" -lt "$deadline" ]; do
+            BUSY=""
+            for other in $WAIT_REPOS; do
+              for rid in $(gh run list -R "$other" --workflow packaging-build.yml -L 3 --json databaseId,status --jq '.[] | select(.status != "completed") | .databaseId' 2>/dev/null); do
+                JOBS=$(gh api "repos/$other/actions/runs/$rid/jobs?per_page=100" --jq '.jobs[] | select(.name == ("Build " + env.PLAT + ":" + env.ARCH)) | .status' 2>/dev/null || true)
+                if echo "$JOBS" | grep -Eq '^(queued|in_progress|waiting)$'; then BUSY="$other run $rid ($PLAT:$ARCH/$JOBS)"; fi
+              done
+            done
+            if [ -z "$BUSY" ]; then echo "$PLAT:$ARCH pool clear — proceeding"; exit 0; fi
+            echo "waiting for $BUSY …"
+            sleep 30
+          done
+          echo "::warning::smart-queue wait timed out (55m) — proceeding anyway"
   queue-macos-arm64:
     name: Smart queue (macos-15)
     needs: check
@@ -115,33 +319,50 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 70
     env:
-      ARCH: arm64
+      PLAT: "macos"
+      ARCH: "arm64"
+      POOL_LABEL: "macos-15"
       WAIT_REPOS: ""
     steps:
-      - name: Wait for higher-priority macOS arm64 legs to finish
+      - name: Assess macos-15 pool, then wait for higher-priority macos arm64 legs
         env:
           GH_TOKEN: ${{ secrets.PAT_TOKEN || github.token }}
         run: |
-          # Smart queue (replaces fixed stagger): wait until no higher-
-          # priority app has a macos:arm64 leg queued/running. Priority:
-          # LZ > NH Reader > R34V Player > next app built. Ubuntu gate job
-          # (never consumes the scarce Mac pool); max wait 55m then proceed.
-          if [ -z "$WAIT_REPOS" ]; then echo "highest priority — no queue wait"; exit 0; fi
+          set -uo pipefail
+          export POOL_LABEL
+          # Detection first: measure pool pressure BEFORE deciding to wait.
+          # Knowledge sources (jobs API, per pool label): live load in
+          # higher-priority repos, recent queue lag (started-created),
+          # recent zero-step failures. Healthy pool -> proceed at once.
+          assess_pool() {
+            for other in $WAIT_REPOS ${{ github.repository }} ""; do
+              [ -n "$other" ] || continue
+              for rid in $(gh run list -R "$other" --workflow packaging-build.yml -L 3 --json databaseId,status --jq '.[] | .databaseId' 2>/dev/null); do
+                gh api "repos/$other/actions/runs/$rid/jobs?per_page=100" --jq '.jobs[] | select(.labels | index(env.POOL_LABEL)) | {name,status,conclusion,created_at,started_at,steps:(.steps|length)}' 2>/dev/null || true
+              done
+            done
+          }
+          RECENT=$(assess_pool) || RECENT=""
+          echo "pool=$POOL_LABEL assessment (recent same-pool legs):"
+          echo "$RECENT" | head -20
+          LAGS=$(echo "$RECENT" | jq -s -r 'map(select(.started_at != null) | ((.started_at | fromdateiso8601) - (.created_at | fromdateiso8601))) | if length == 0 then "none" else "avg=" + ((add/length)|floor|tostring) + "s max=" + (max|tostring) + "s n=" + (length|tostring) end' 2>/dev/null || echo "unavailable")
+          STARTFAIL=$(echo "$RECENT" | jq -s -r 'map(select(.conclusion != null and .conclusion != "success" and .steps == 0)) | length' 2>/dev/null || echo "?")
+          echo "pool=$POOL_LABEL recent queue lag: $LAGS; zero-step failures: $STARTFAIL"
+          if [ -z "$WAIT_REPOS" ]; then echo "highest priority — assessment logged, no queue wait"; exit 0; fi
           deadline=$(( $(date +%s) + 3300 ))
           while [ "$(date +%s)" -lt "$deadline" ]; do
             BUSY=""
             for other in $WAIT_REPOS; do
               for rid in $(gh run list -R "$other" --workflow packaging-build.yml -L 3 --json databaseId,status --jq '.[] | select(.status != "completed") | .databaseId' 2>/dev/null); do
-                JOBS=$(gh api "repos/$other/actions/runs/$rid/jobs?per_page=100" --jq '.jobs[] | select(.name == ("Build macos:" + env.ARCH)) | .status' 2>/dev/null || true)
-                if echo "$JOBS" | grep -Eq '^(queued|in_progress|waiting)$'; then BUSY="$other run $rid ($ARCH/$JOBS)"; fi
+                JOBS=$(gh api "repos/$other/actions/runs/$rid/jobs?per_page=100" --jq '.jobs[] | select(.name == ("Build " + env.PLAT + ":" + env.ARCH)) | .status' 2>/dev/null || true)
+                if echo "$JOBS" | grep -Eq '^(queued|in_progress|waiting)$'; then BUSY="$other run $rid ($PLAT:$ARCH/$JOBS)"; fi
               done
             done
-            if [ -z "$BUSY" ]; then echo "macos:$ARCH pool clear — proceeding"; exit 0; fi
+            if [ -z "$BUSY" ]; then echo "$PLAT:$ARCH pool clear — proceeding"; exit 0; fi
             echo "waiting for $BUSY …"
             sleep 30
           done
           echo "::warning::smart-queue wait timed out (55m) — proceeding anyway"
-
   queue-macos-x64:
     name: Smart queue (macos-15-intel)
     needs: check
@@ -149,31 +370,53 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 70
     env:
-      ARCH: x64
+      PLAT: "macos"
+      ARCH: "x64"
+      POOL_LABEL: "macos-15-intel"
       WAIT_REPOS: ""
     steps:
-      - name: Wait for higher-priority macOS x64 legs to finish
+      - name: Assess macos-15-intel pool, then wait for higher-priority macos x64 legs
         env:
           GH_TOKEN: ${{ secrets.PAT_TOKEN || github.token }}
         run: |
-          if [ -z "$WAIT_REPOS" ]; then echo "highest priority — no queue wait"; exit 0; fi
+          set -uo pipefail
+          export POOL_LABEL
+          # Detection first: measure pool pressure BEFORE deciding to wait.
+          # Knowledge sources (jobs API, per pool label): live load in
+          # higher-priority repos, recent queue lag (started-created),
+          # recent zero-step failures. Healthy pool -> proceed at once.
+          assess_pool() {
+            for other in $WAIT_REPOS ${{ github.repository }} ""; do
+              [ -n "$other" ] || continue
+              for rid in $(gh run list -R "$other" --workflow packaging-build.yml -L 3 --json databaseId,status --jq '.[] | .databaseId' 2>/dev/null); do
+                gh api "repos/$other/actions/runs/$rid/jobs?per_page=100" --jq '.jobs[] | select(.labels | index(env.POOL_LABEL)) | {name,status,conclusion,created_at,started_at,steps:(.steps|length)}' 2>/dev/null || true
+              done
+            done
+          }
+          RECENT=$(assess_pool) || RECENT=""
+          echo "pool=$POOL_LABEL assessment (recent same-pool legs):"
+          echo "$RECENT" | head -20
+          LAGS=$(echo "$RECENT" | jq -s -r 'map(select(.started_at != null) | ((.started_at | fromdateiso8601) - (.created_at | fromdateiso8601))) | if length == 0 then "none" else "avg=" + ((add/length)|floor|tostring) + "s max=" + (max|tostring) + "s n=" + (length|tostring) end' 2>/dev/null || echo "unavailable")
+          STARTFAIL=$(echo "$RECENT" | jq -s -r 'map(select(.conclusion != null and .conclusion != "success" and .steps == 0)) | length' 2>/dev/null || echo "?")
+          echo "pool=$POOL_LABEL recent queue lag: $LAGS; zero-step failures: $STARTFAIL"
+          if [ -z "$WAIT_REPOS" ]; then echo "highest priority — assessment logged, no queue wait"; exit 0; fi
           deadline=$(( $(date +%s) + 3300 ))
           while [ "$(date +%s)" -lt "$deadline" ]; do
             BUSY=""
             for other in $WAIT_REPOS; do
               for rid in $(gh run list -R "$other" --workflow packaging-build.yml -L 3 --json databaseId,status --jq '.[] | select(.status != "completed") | .databaseId' 2>/dev/null); do
-                JOBS=$(gh api "repos/$other/actions/runs/$rid/jobs?per_page=100" --jq '.jobs[] | select(.name == ("Build macos:" + env.ARCH)) | .status' 2>/dev/null || true)
-                if echo "$JOBS" | grep -Eq '^(queued|in_progress|waiting)$'; then BUSY="$other run $rid ($ARCH/$JOBS)"; fi
+                JOBS=$(gh api "repos/$other/actions/runs/$rid/jobs?per_page=100" --jq '.jobs[] | select(.name == ("Build " + env.PLAT + ":" + env.ARCH)) | .status' 2>/dev/null || true)
+                if echo "$JOBS" | grep -Eq '^(queued|in_progress|waiting)$'; then BUSY="$other run $rid ($PLAT:$ARCH/$JOBS)"; fi
               done
             done
-            if [ -z "$BUSY" ]; then echo "macos:$ARCH pool clear — proceeding"; exit 0; fi
+            if [ -z "$BUSY" ]; then echo "$PLAT:$ARCH pool clear — proceeding"; exit 0; fi
             echo "waiting for $BUSY …"
             sleep 30
           done
           echo "::warning::smart-queue wait timed out (55m) — proceeding anyway"
   build-windows:
     name: Build Windows (${{ matrix.label }})
-    needs: check
+    needs: [check, queue-windows-x64, queue-windows-arm64]
     if: needs.check.outputs.need_windows == 'true'
     runs-on: ${{ matrix.os }}
     timeout-minutes: 120
@@ -320,7 +563,7 @@ jobs:
 
   build-linux:
     name: Build Linux (${{ matrix.label }})
-    needs: check
+    needs: [check, queue-linux-x64, queue-linux-arm64]
     if: needs.check.outputs.need_linux == 'true'
     runs-on: ${{ matrix.os }}
     timeout-minutes: 120
