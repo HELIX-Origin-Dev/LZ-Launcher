@@ -32,7 +32,6 @@
 *.deb binary
 *.dmg binary
 *.msi binary
-*.exe binary
 *.dll binary
 *.jar binary
 *.woff binary
@@ -49,3 +48,9 @@
 *.pem binary
 *.key binary
 *.enc binary
+
+# ── Git LFS ──────────────────────────────────────────────────────────────────
+# Executables are normally never tracked (build outputs — gitignore
+# them). Only when an exe is explicitly needed in the remote is it
+# tracked, and always via Git LFS (requires git-lfs installed locally).
+*.exe filter=lfs diff=lfs merge=lfs -text
