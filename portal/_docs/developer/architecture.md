@@ -1,5 +1,5 @@
 ---
-title: "System Architecture"
+title: "Architecture"
 description: "System Architecture"
 slug: "developer/architecture"
 category: "Developer"
