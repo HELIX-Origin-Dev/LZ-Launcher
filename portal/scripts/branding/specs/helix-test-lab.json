@@ -1,6 +1,6 @@
 {
   "name": "helix-test-lab",
-  "abbreviation": "HELIXTL",
+  "abbreviation": "HTL",
   "brandingDir": "../../../../../repos/helix-test-lab/.github/branding",
   "profile": {
     "name": "helix-origin"
