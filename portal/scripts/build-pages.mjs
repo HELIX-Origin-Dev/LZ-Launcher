@@ -51,7 +51,7 @@ const OUT_DIR = path.resolve(process.argv[2] || path.join(ROOT_DIR, '_site'));
 // Bump manually whenever CSS/JS assets change (cache-busting ?v=).
 // theme.js hardcodes the matching ?v= for the giscus CSS URLs —
 // keep the two strings in sync (build fails if they diverge).
-const ASSET_VERSION = '20261214m';
+const ASSET_VERSION = '20261218a';
 
 // Refuse to clean arbitrary directories: only ever wipe an output
 // dir inside (or explicitly named _site under) the site root.
@@ -295,6 +295,7 @@ function mdBlock(text) {
   placeholders.forEach((ph, i) => {
     html = html.split(`<!--CALLOUT${i}-->`).join(ph);
   });
+  html = html.replace(/<table>([\s\S]*?)<\/table>/g, '<div class="prose-table-wrap"><table>$1</table></div>');
   return footnotesHtml ? `${html}\n${footnotesHtml}` : html;
 }
 

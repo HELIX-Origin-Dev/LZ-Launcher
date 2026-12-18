@@ -8,16 +8,19 @@
  * Layout produced (mirrors scripts/build/package.mjs — Electron dist copy,
  * no electron-builder):
  *   build/installer/staging/LZ Launcher Setup <v>.exe          (NSIS engine, staging)
- *   build/installer/payload/LZ Launcher Setup.exe              (payload dir)
- *   build/installer/payload/resources/app.asar               (installer UI)
- *   build/installer/payload/resources/engine/…                (embedded engine)
+ *   build/installer/staging/app.asar                         (installer UI, separate resource)
+ *   build/installer/payload/LZ Launcher Setup.exe              (Electron runtime dir -> embedded.zip)
  *   build/installer/assets/sidebar-{dark,light}.jpg          (generated art)
  *   build/installer/release/LZ-Launcher-setup.exe              (FINAL, portable)
  *
  * The deliverable is the single-file exe: a small C# launcher stub
  * (src/installer/launcher/Launcher.cs, compiled with the Windows
- * csc) embedding the whole payload directory as a zip resource. It
- * extracts to %TEMP% on run and forwards all arguments + exit code.
+ * csc) embedding three resources: the Electron runtime zip (cached by
+ * Electron runtime stamp across app updates), app.asar (installer UI,
+ * ~KB, refreshed in place), and engine.exe (the signed NSIS installer,
+ * extracted in the background/on-demand by the Setup shell so startup UI
+ * never blocks on extracting the app payload). Forwards all arguments
+ * + exit code.
  *
  * Prerequisites: the packaged app payload (scripts/build/package.mjs),
  * makensis (NSIS 3.x — $MAKENSIS env, PATH, or Program Files),
@@ -29,6 +32,7 @@
  *   node scripts/build/installer.mjs [--dry-run] [--sign]
  */
 import { execFileSync } from 'node:child_process';
+import crypto from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -282,6 +286,34 @@ function dirSizeKb(dir) {
   return Math.ceil(total / 1024);
 }
 
+function sha256Short(filePath) {
+  const hash = crypto.createHash('sha256');
+  hash.update(fs.readFileSync(filePath));
+  return hash.digest('hex').slice(0, 12);
+}
+
+function computeElectronRuntimeStamp(distDir) {
+  const versionPath = path.join(distDir, 'version');
+  const ver = exists(versionPath) ? fs.readFileSync(versionPath, 'utf8').trim() : 'electron';
+  const hash = crypto.createHash('sha256');
+  hash.update(`${ver}:${process.arch}\n`);
+  const entries = [];
+  const walk = (d, relBase) => {
+    for (const entry of fs.readdirSync(d, { withFileTypes: true })) {
+      const rel = relBase ? `${relBase}/${entry.name}` : entry.name;
+      const p = path.join(d, entry.name);
+      if (entry.isDirectory()) walk(p, rel);
+      else entries.push(`${rel}:${fs.statSync(p).size}`);
+    }
+  };
+  walk(distDir, '');
+  entries.sort();
+  hash.update(entries.join('\n'));
+  const exePath = path.join(distDir, 'electron.exe');
+  if (exists(exePath)) hash.update(fs.readFileSync(exePath));
+  return `${ver}-${process.arch}-${hash.digest('hex').slice(0, 12)}`;
+}
+
 async function main() {
   announceMode(SCOPE);
   const version = readVersion();
@@ -399,18 +431,11 @@ async function main() {
   log.step(SCOPE, `rename electron.exe -> LZ Launcher Setup.exe`);
   if (!DRY_RUN) fs.renameSync(stockExe, installerExe);
 
-  const resourcesDir = path.join(OUT_DIR, 'resources');
-  const asarPath = path.join(resourcesDir, 'app.asar');
+  const asarPath = path.join(WORK_DIR, 'app.asar');
   log.step(SCOPE, `asar -> ${path.relative(ROOT_DIR, asarPath)}`);
   if (!DRY_RUN) await asar.createPackage(STAGING, asarPath);
 
-  copyFile(
-    engineOut,
-    path.join(resourcesDir, 'engine', `LZ Launcher Setup ${version}.exe`),
-    'embedded NSIS engine',
-  );
-
-  // ── Single-file portable exe (launcher stub + embedded payload zip) ──
+  // ── Single-file portable exe (launcher stub + split resources) ────────
   log.section(SCOPE, 'Single-file portable exe');
   const singleStaging = WORK_DIR;
   const zipPath = path.join(singleStaging, 'embedded.zip');
@@ -425,7 +450,7 @@ async function main() {
     .filter(Boolean)
     .find((p) => fs.existsSync(p));
   if (!csc) throw new Error('csc.exe not found (expected .NET Framework compiler on Windows)');
-  log.step(SCOPE, `zip payload -> ${path.relative(ROOT_DIR, zipPath)}`);
+  log.step(SCOPE, `zip runtime -> ${path.relative(ROOT_DIR, zipPath)}`);
   if (!DRY_RUN) {
     fs.mkdirSync(singleStaging, { recursive: true });
     fs.mkdirSync(path.dirname(singleExe), { recursive: true });
@@ -453,8 +478,18 @@ async function main() {
       ],
       { stdio: 'inherit' },
     );
-    const stamp = `${version}-${fs.statSync(zipPath).size}`;
-    fs.writeFileSync(stampPath, stamp);
+    const runtimeStamp = computeElectronRuntimeStamp(electronDist);
+    const appStamp = `${version}-${sha256Short(asarPath)}`;
+    const engineStamp = `${version}-${sha256Short(engineOut)}`;
+    const engineName = `LZ Launcher Setup ${version}.exe`;
+    const stampBody = [
+      `runtime=${runtimeStamp}`,
+      `app=${appStamp}`,
+      `engine=${engineStamp}`,
+      `engineName=${engineName}`,
+      '',
+    ].join('\n');
+    fs.writeFileSync(stampPath, stampBody);
     const launcherVersionCs = path.join(singleStaging, 'LauncherVersion.cs');
     const asmVersion = fourPartVersion(version);
     fs.writeFileSync(
@@ -468,7 +503,10 @@ async function main() {
         '',
       ].join('\n'),
     );
-    log.step(SCOPE, `compile launcher -> ${path.relative(ROOT_DIR, singleExe)} (stamp ${stamp}, version ${asmVersion})`);
+    log.step(
+      SCOPE,
+      `compile launcher -> ${path.relative(ROOT_DIR, singleExe)} (runtime=${runtimeStamp}, app=${appStamp}, engine=${engineStamp}, version=${asmVersion})`,
+    );
     execFileSync(
       csc,
       [
@@ -479,6 +517,8 @@ async function main() {
         '/reference:System.IO.Compression.FileSystem.dll',
         '/reference:System.Windows.Forms.dll',
         `/resource:${zipPath},embedded.zip`,
+        `/resource:${asarPath},app.asar`,
+        `/resource:${engineOut},engine.exe`,
         `/resource:${stampPath},stamp.txt`,
         `/win32icon:${fromRoot('build', 'icons', 'windows', 'icon.ico')}`,
         `/out:${singleExe}`,
@@ -493,6 +533,7 @@ async function main() {
     // final single-file exe. (Source of truth is src/installer/.)
     fs.rmSync(STAGING, { recursive: true, force: true });
     fs.rmSync(OUT_DIR, { recursive: true, force: true });
+    fs.rmSync(asarPath, { force: true });
     fs.rmSync(zipPath, { force: true });
     fs.rmSync(stampPath, { force: true });
     fs.rmSync(engineOut, { force: true });

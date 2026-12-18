@@ -40,6 +40,7 @@ permissions:
   contents: write
   actions: read
   issues: write
+  pull-requests: write
 
 concurrency:
   group: release-scan-hourly
@@ -1101,6 +1102,9 @@ jobs:
     name: Report genuine packaging failures (one issue per run)
     needs: [check, attach-windows, attach-linux, attach-macos, attach-android]
     if: always() && needs.check.outputs.skip != 'true'
+    outputs:
+      issue_number: ${{ steps.issue.outputs.issue_number }}
+      tag: ${{ needs.check.outputs.tag }}
     runs-on: ubuntu-latest
     steps:
       - name: Checkout lab issue template (canonical format in helix-test-lab)
@@ -1235,92 +1239,56 @@ jobs:
           gh release edit "$TAG" -R "${{ github.repository }}" --notes-file current-notes.md || echo "::warning::final notes sweep publish failed"
           if [ -n "$FILL_FAILURES" ]; then echo "::warning::final notes sweep fills failed for: $FILL_FAILURES (attach jobs already reported their own fills)"; fi
       - name: Open one issue on genuine leg failures (per run, failed parts only)
+        id: issue
         if: always()
         env:
           GH_TOKEN: ${{ secrets.PAT_TOKEN || github.token }}
           TAG: ${{ needs.check.outputs.tag }}
         run: |
           set -uo pipefail
-          JOBS_JSON=$(gh api "repos/${{ github.repository }}/actions/runs/${{ github.run_id }}/jobs?per_page=100" 2>/dev/null || echo "")
-          FAIL=0
-          FAILED_LINES=()
-          check_arch() {
-            plat="$1"; arch="$2"; title="$3"
-            GENUINE=$(echo "$JOBS_JSON" | jq -r --arg p "$plat" --arg a "$arch" '[.jobs[] | select(.name | startswith("Build " + $p)) | select(.name | test("(^|[, (])" + $a + "([,)]|$)")) | select([.steps[]? | select(.conclusion == "failure")] | length > 0) | .name] | join(", ")' 2>/dev/null || echo "")
-            if [ -n "$GENUINE" ]; then
-              FAILED_LINES+=("- **$title:** $GENUINE")
-              FAIL=1
+          rm -f .release-failure.md
+          if [ -f lab-templates/scripts/render-release-failure-issue.mjs ] && [ -f lab-templates/templates/release-failure-issue.md ]; then
+            node lab-templates/scripts/render-release-failure-issue.mjs \
+              --repo "${{ github.repository }}" \
+              --run-id "${{ github.run_id }}" \
+              --tag "$TAG" \
+              --run-url "https://github.com/${{ github.repository }}/actions/runs/${{ github.run_id }}" \
+              --template lab-templates/templates/release-failure-issue.md \
+              --out .release-failure.md \
+              --scope packaging || true
+          fi
+          if [ -s .release-failure.md ]; then
+            existing=$(gh issue list -R "${{ github.repository }}" --state open --search "\"Packaging build failed for $TAG\" in:title" --json number --jq 'length' 2>/dev/null || echo "0")
+            if [ "${existing:-0}" != "0" ]; then
+              echo "An open failure issue for $TAG already exists — not duplicating."
+              exit 1
             fi
-          }
-          check_arch Windows x64 "Windows x64"
-          check_arch Windows arm64 "Windows arm64"
-          check_arch Linux x64 "Linux x64"
-          check_arch Linux arm64 "Linux arm64"
-          check_arch macOS x64 "macOS x64"
-          check_arch macOS arm64 "macOS arm64"
-          check_arch Android apk "Android APK"
-          if [ "$FAIL" -eq 1 ]; then
-            printf '%s\n' "${FAILED_LINES[@]}" > failed-lines.txt
-            if [ -f lab-templates/templates/release-failure-issue.md ]; then
-              # Canonical lab issue template: fill only the failed parts.
-              TAG="$TAG" RUN_URL="https://github.com/${{ github.repository }}/actions/runs/${{ github.run_id }}" python3 - <<'PYEOF'
-          import os, pathlib
-          tpl = pathlib.Path('lab-templates/templates/release-failure-issue.md').read_text(encoding='utf-8')
-          failed = pathlib.Path('failed-lines.txt').read_text(encoding='utf-8').rstrip()
-          out = tpl.replace('{{TAG}}', os.environ['TAG']).replace('{{RUN_URL}}', os.environ['RUN_URL']).replace('{{FAILED_LINES}}', failed)
-          pathlib.Path('.release-failure.md').write_text(out if out.endswith('\n') else out + '\n', encoding='utf-8')
-          PYEOF
+            ISSUE_URL=$(gh issue create -R "${{ github.repository }}" --title "[release] Packaging build failed for $TAG" --body-file .release-failure.md 2>/dev/null || echo "")
+            if [ -n "$ISSUE_URL" ]; then
+              echo "issue_number=${ISSUE_URL##*/}" >> "$GITHUB_OUTPUT"
             else
-              {
-                echo "# ⚠️ [release] Packaging build failed for $TAG"
-                echo ""
-                echo "> One or more packaging legs genuinely failed during the release run. Only the legs listed under **🔎 What failed** are affected — their notes slots say so (manual build) — and the published release is left intact (not deleted or withheld)."
-                echo ""
-                echo "## 📊 Release at a glance"
-                echo ""
-                echo "| Field | Value |"
-                echo "|---|---|"
-                echo "| Tag | \`$TAG\` |"
-                echo "| Run | https://github.com/${{ github.repository }}/actions/runs/${{ github.run_id }} |"
-                echo "| Published release | Left intact (notes-only publish already happened) |"
-                echo "| Issue type | Genuine failures only — capacity/startup skips never open issues |"
-                echo ""
-                echo "## 🗺️ How this fits together"
-                echo ""
-                echo '```mermaid'
-                echo 'flowchart TD'
-                echo '    A["Release published (notes + slots)"] --> B["Per-platform builds<br/>(Windows · Linux · macOS, parallel)"]'
-                echo '    B --> C{"Any leg ran<br/>and failed?"}'
-                echo '    C -->|"Yes — genuine"| D["This issue + manual-build slot notes"]'
-                echo '    C -->|"No — capacity only"| E["No issue<br/>hourly scan retries missing assets"]'
-                echo '    D --> F["Release stays live<br/>fix lands next run/scan"]'
-                echo '```'
-                echo ""
-                echo "## 🔎 What failed"
-                echo ""
-                cat failed-lines.txt
-                echo ""
-                echo "## 🧭 What this means"
-                echo ""
-                echo "- **The release is already live.** By the time a rescheduled runner runs, it cannot be withheld or deleted by this run, so it stays intact."
-                echo "- **Only the legs above failed.** Every other platform/arch is unaffected, and their assets (if built) are already attached."
-                echo "- **Capacity skips are not failures.** Legs whose runners never came online (zero steps) are noted as manual builds in the release notes and retried by the next hourly scan — they never open issues like this one."
-                echo ""
-                echo "## ✅ Next steps"
-                echo ""
-                echo "1. Open the failed run and find the first failing step for each leg above."
-                echo "2. Fix the cause on \`main\`, then re-run the release workflow for this tag:"
-                echo ""
-                echo '```bash'
-                echo "gh workflow run release.yml -f tag=$TAG"
-                echo '```'
-                echo ""
-                echo "3. Or simply wait — the hourly \`release-scan.yml\` retries any missing assets automatically until the release is complete."
-              } > .release-failure.md
+              echo "::warning::tracking issue creation failed"
             fi
-            gh issue create -R "${{ github.repository }}" --title "[release] Packaging build failed for $TAG" --body-file .release-failure.md \
-              || echo "::warning::tracking issue creation failed"
             echo "::error::genuine packaging leg failures (one tracking issue opened with only the failed parts; release left intact)"
             exit 1
           fi
           echo "No genuine packaging leg failures (capacity skips only, if any — noted in slots)."
+
+  autofix:
+    name: Attempt safe release fix PR
+    needs: [report]
+    if: always() && needs.report.outputs.issue_number != ''
+    permissions:
+      contents: write
+      actions: read
+      issues: write
+      pull-requests: write
+    uses: HELIX-Origin-Dev/helix-test-lab/.github/workflows/release-autofix.yml@main
+    with:
+      repository: ${{ github.repository }}
+      tag: ${{ needs.report.outputs.tag }}
+      run_id: ${{ github.run_id }}
+      issue_number: ${{ needs.report.outputs.issue_number }}
+      scope: packaging
+      max_attempts: 3
+    secrets: inherit

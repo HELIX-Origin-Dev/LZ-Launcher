@@ -13,6 +13,40 @@ let S = null; // get-state payload
 let current = 'welcome';
 let mode = 'install'; // install | update | repair | uninstall
 let finishedOk = false;
+let engineStatus = { state: 'ready', percent: 100, message: '' };
+
+function syncNextDisabled() {
+  if (current === 'welcome') {
+    nextBtn.disabled = engineStatus.state !== 'ready';
+  } else if (current === 'license') {
+    nextBtn.disabled = !licenseAccepted();
+  } else {
+    nextBtn.disabled = false;
+  }
+}
+
+function updateWelcomePrep() {
+  const box = $('#prepBox');
+  if (!box) return;
+  if (engineStatus.state === 'ready') {
+    box.hidden = true;
+    syncNextDisabled();
+    return;
+  }
+  box.hidden = false;
+  const pct = Math.max(0, Math.min(100, Number(engineStatus.percent || 0)));
+  const isError = engineStatus.state === 'error';
+  $('#prepText').textContent =
+    engineStatus.message ||
+    (isError ? 'Failed to prepare installation files.' : 'Preparing installation files…');
+  $('#prepPct').hidden = isError;
+  $('#prepPct').textContent = `${pct}%`;
+  $('#prepBar').hidden = isError;
+  $('#prepBar').setAttribute('aria-valuenow', String(pct));
+  $('#prepFill').style.width = `${pct}%`;
+  $('#prepRetry').hidden = !isError;
+  syncNextDisabled();
+}
 
 function setTheme(dark) {
   document.documentElement.dataset.theme = dark ? 'dark' : 'light';
@@ -91,7 +125,7 @@ function showPage(name) {
   cancelBtn.hidden = name === 'finished';
   cancelBtn.textContent = name === 'error' ? 'Exit' : 'Cancel';
   nextBtn.textContent = name === 'ready' ? 'Install' : name === 'finished' ? 'Finish' : 'Next';
-  nextBtn.disabled = name === 'license' && !licenseAccepted();
+  syncNextDisabled();
 
   if (name === 'ready') renderReady();
   if (name === 'location') updateFreeSpace();
@@ -100,6 +134,7 @@ function showPage(name) {
 
 function nextPage() {
   if (current === 'welcome') {
+    if (engineStatus.state !== 'ready') return;
     showPage(S.detected ? 'maintenance' : 'license');
   } else if (current === 'maintenance') {
     const choice = maintenanceChoice();
@@ -250,11 +285,25 @@ function wireEvents() {
     if (code === 0) showFinished(true);
     else showError('Uninstall failed', error || `The uninstaller exited with code ${code}.`, null);
   });
+  $('#prepRetry')?.addEventListener('click', () => {
+    engineStatus = { state: 'preparing', percent: 0, message: 'Preparing installation files…' };
+    updateWelcomePrep();
+    window.installerApi.retryEnginePrep();
+  });
+  window.installerApi.onEngineStatus((next) => {
+    const wasReady = engineStatus.state === 'ready';
+    engineStatus = next || { state: 'ready', percent: 100, message: '' };
+    updateWelcomePrep();
+    if (!wasReady && engineStatus.state === 'ready' && current === 'welcome' && !nextBtn.hidden && !nextBtn.disabled) {
+      nextBtn.focus({ preventScroll: true });
+    }
+  });
   window.installerApi.onTheme(({ dark }) => setTheme(dark));
 }
 
 async function init() {
   S = await window.installerApi.getState();
+  engineStatus = S.engineStatus || { state: 'ready', percent: 100, message: '' };
   setTheme(S.dark);
   $('#versionText').textContent = `Version ${S.version}`;
   $('#licenseBox').textContent = S.licenseText;
@@ -279,6 +328,7 @@ async function init() {
   }
   wireEvents();
   showPage('welcome');
+  updateWelcomePrep();
   document.body.classList.add('ready');
 }
 

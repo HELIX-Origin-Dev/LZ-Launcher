@@ -84,6 +84,16 @@ async function detectExistingInstall() {
 // ── Engine resolution ─────────────────────────────────────────────────
 function findEngineSetup() {
   const name = `LZ Launcher Setup ${app.getVersion()}.exe`;
+  const envPath = process.env.HELIX_SETUP_ENGINE_PATH;
+  const expectedStamp = (process.env.HELIX_SETUP_ENGINE_STAMP || '').trim();
+  if (envPath && fs.existsSync(envPath)) {
+    if (!expectedStamp) return envPath;
+    try {
+      if (fs.readFileSync(`${envPath}.ready`, 'utf8').trim() === expectedStamp) return envPath;
+    } catch {
+      /* treat missing/stale marker as not yet extracted */
+    }
+  }
   const packaged = path.join(process.resourcesPath || '', 'engine', name);
   if (fs.existsSync(packaged)) return packaged;
   // Dev fallback: engine built into the repo staging folder.
@@ -99,6 +109,123 @@ function findEngineSetup() {
     /* not packaged, not built — caller reports clearly */
   }
   return null;
+}
+
+let engineExtractPromise = null;
+let engineExtractProc = null;
+let engineStatus = { state: 'ready', percent: 100, message: '' };
+
+function updateEngineStatus(next) {
+  engineStatus = next;
+  win?.webContents.send('engine-status', next);
+}
+
+function getInitialEngineStatus() {
+  const envPath = process.env.HELIX_SETUP_ENGINE_PATH;
+  const launcherExe = process.env.HELIX_SETUP_LAUNCHER_EXE;
+  const expectedStamp = (process.env.HELIX_SETUP_ENGINE_STAMP || '').trim();
+  if (!envPath || !launcherExe || !fs.existsSync(launcherExe)) {
+    return findEngineSetup()
+      ? { state: 'ready', percent: 100, message: '' }
+      : { state: 'error', percent: 0, message: 'Embedded installer engine not found.' };
+  }
+  if (isEngineExtracted(envPath, expectedStamp)) {
+    return { state: 'ready', percent: 100, message: '' };
+  }
+  return { state: 'preparing', percent: 0, message: 'Preparing installation files…' };
+}
+
+function isEngineExtracted(targetPath, expectedStamp) {
+  if (!targetPath || !fs.existsSync(targetPath)) return false;
+  if (!expectedStamp) return true;
+  try {
+    return fs.readFileSync(`${targetPath}.ready`, 'utf8').trim() === expectedStamp;
+  } catch {
+    return false;
+  }
+}
+
+function cleanupEnginePart(targetPath) {
+  if (!targetPath) return;
+  try {
+    fs.rmSync(`${targetPath}.part`, { force: true });
+  } catch {
+    /* best effort */
+  }
+}
+
+function ensureEngineReady() {
+  const envPath = process.env.HELIX_SETUP_ENGINE_PATH;
+  const launcherExe = process.env.HELIX_SETUP_LAUNCHER_EXE;
+  const expectedStamp = (process.env.HELIX_SETUP_ENGINE_STAMP || '').trim();
+  if (!envPath || !launcherExe || !fs.existsSync(launcherExe)) {
+    const resolved = findEngineSetup();
+    updateEngineStatus(
+      resolved
+        ? { state: 'ready', percent: 100, message: '' }
+        : { state: 'error', percent: 0, message: 'Embedded installer engine not found.' },
+    );
+    return Promise.resolve(resolved);
+  }
+  if (isEngineExtracted(envPath, expectedStamp)) {
+    updateEngineStatus({ state: 'ready', percent: 100, message: '' });
+    return Promise.resolve(envPath);
+  }
+  if (engineExtractPromise) return engineExtractPromise;
+  updateEngineStatus({ state: 'preparing', percent: 0, message: 'Preparing installation files…' });
+  engineExtractPromise = new Promise((resolve, reject) => {
+    const proc = spawn(launcherExe, ['--extract-engine', envPath], {
+      windowsHide: true,
+      stdio: ['ignore', 'pipe', 'pipe'],
+    });
+    engineExtractProc = proc;
+    let stdoutBuf = '';
+    let stderr = '';
+    proc.stdout?.on('data', (d) => {
+      stdoutBuf += d.toString();
+      const lines = stdoutBuf.split(/\r?\n/);
+      stdoutBuf = lines.pop() || '';
+      for (const line of lines) {
+        const m = line.trim().match(/^PROGRESS\s+(\d+)$/);
+        if (m) {
+          const pct = Math.max(0, Math.min(99, Number(m[1])));
+          if (engineStatus.state === 'preparing' && pct !== engineStatus.percent) {
+            updateEngineStatus({
+              state: 'preparing',
+              percent: pct,
+              message: 'Preparing installation files…',
+            });
+          }
+        }
+      }
+    });
+    proc.stderr?.on('data', (d) => (stderr += d.toString()));
+    proc.on('error', (err) => {
+      if (engineExtractProc === proc) engineExtractProc = null;
+      engineExtractPromise = null;
+      cleanupEnginePart(envPath);
+      updateEngineStatus({
+        state: 'error',
+        percent: 0,
+        message: String(err?.message || err || 'Failed to prepare installer engine.'),
+      });
+      reject(err);
+    });
+    proc.on('close', (code) => {
+      if (engineExtractProc === proc) engineExtractProc = null;
+      if (code === 0 && isEngineExtracted(envPath, expectedStamp)) {
+        updateEngineStatus({ state: 'ready', percent: 100, message: '' });
+        resolve(envPath);
+      } else {
+        engineExtractPromise = null;
+        cleanupEnginePart(envPath);
+        const msg = stderr.trim() || `Installer engine extraction exited with code ${code}`;
+        updateEngineStatus({ state: 'error', percent: 0, message: msg });
+        reject(new Error(msg));
+      }
+    });
+  });
+  return engineExtractPromise;
 }
 
 // ── Arguments / silent mode ───────────────────────────────────────────
@@ -136,7 +263,14 @@ function translateSilentArgs(args) {
 }
 
 async function runSilentPassthrough(args) {
-  const engine = findEngineSetup();
+  let engine = null;
+  try {
+    engine = await ensureEngineReady();
+  } catch (err) {
+    console.error(`[installer] engine extraction failed: ${String(err?.message || err)}`);
+    app.exit(1);
+    return;
+  }
   if (!engine) app.exit(1);
   else {
     // NOTE: disableHardwareAcceleration() must run before app-ready —
@@ -212,6 +346,7 @@ function parseUninstallExe(uninstallString, installLocation) {
 // ── Engine driving ────────────────────────────────────────────────────
 let win = null;
 let installProc = null;
+let installCancelled = false;
 let logTimer = null;
 let logPath = null;
 let detectedCache = null;
@@ -229,8 +364,24 @@ function tailLog() {
   }
 }
 
-function startInstall({ dir, desktopIcon }) {
-  const engine = findEngineSetup();
+async function startInstall({ dir, desktopIcon }) {
+  installCancelled = false;
+  let engine = findEngineSetup();
+  if (!engine) {
+    win?.webContents.send('install-progress', { status: 'Preparing installer engine…' });
+    try {
+      engine = await ensureEngineReady();
+    } catch (err) {
+      if (!installCancelled) {
+        win?.webContents.send('install-done', {
+          code: -1,
+          error: String(err?.message || err || 'Failed to prepare installer engine.'),
+        });
+      }
+      return;
+    }
+  }
+  if (installCancelled) return;
   if (!engine) {
     win?.webContents.send('install-done', { code: -1, error: 'Embedded installer engine not found.' });
     return;
@@ -267,6 +418,19 @@ function startInstall({ dir, desktopIcon }) {
 }
 
 function cancelInstall() {
+  installCancelled = true;
+  if (engineExtractProc && !installProc) {
+    try {
+      engineExtractProc.kill();
+    } catch {
+      /* best effort */
+    }
+    engineExtractProc = null;
+    engineExtractPromise = null;
+    cleanupEnginePart(process.env.HELIX_SETUP_ENGINE_PATH);
+    win?.webContents.send('install-done', { code: -2, cancelled: true, logPath });
+    return;
+  }
   if (!installProc) return;
   clearInterval(logTimer);
   execFile('taskkill.exe', ['/PID', String(installProc.pid), '/T', '/F'], { windowsHide: true }, () => {
@@ -322,7 +486,13 @@ function createWindow() {
     console.error(`[installer] did-fail-load ${code} ${desc}`);
     win.show();
   });
-  win.once('ready-to-show', () => win.show());
+  win.once('ready-to-show', () => {
+    win.show();
+    // Unpack the embedded NSIS engine in the background once the UI window
+    // is visible so clicking Install proceeds immediately while never
+    // blocking startup UI display. Failures here are surfaced if Install runs.
+    ensureEngineReady().catch(() => {});
+  });
   win.loadFile(path.join(__dirname, 'renderer', 'index.html'));
 }
 
@@ -341,7 +511,15 @@ ipcMain.handle('get-state', async () => {
       detectedCache?.installLocation ||
       path.join(process.env.LOCALAPPDATA || os.homedir(), 'Programs', 'LZ Launcher'),
     dark: nativeTheme.shouldUseDarkColors,
+    engineStatus: engineExtractPromise ? engineStatus : getInitialEngineStatus(),
   };
+});
+
+ipcMain.handle('get-engine-status', () =>
+  engineExtractPromise ? engineStatus : getInitialEngineStatus(),
+);
+ipcMain.on('retry-engine-prep', () => {
+  ensureEngineReady().catch(() => {});
 });
 
 ipcMain.handle('browse-dir', async (_e, current) => {
@@ -354,7 +532,9 @@ ipcMain.handle('browse-dir', async (_e, current) => {
 });
 
 ipcMain.handle('free-space', (_e, dir) => freeSpaceFor(dir));
-ipcMain.on('start-install', (_e, opts) => startInstall(opts));
+ipcMain.on('start-install', (_e, opts) => {
+  void startInstall(opts);
+});
 ipcMain.on('cancel-install', () => cancelInstall());
 ipcMain.on('start-uninstall', (_e, opts) => startUninstall(opts));
 ipcMain.on('launch-app', (_e, dir) => {
@@ -397,6 +577,6 @@ app.whenReady().then(async () => {
 });
 
 app.on('window-all-closed', () => {
-  if (installProc) cancelInstall();
+  if (installProc || engineExtractProc) cancelInstall();
   app.quit();
 });

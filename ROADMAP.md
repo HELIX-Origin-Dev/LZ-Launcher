@@ -26,8 +26,10 @@ with standalone Android APK support via Capacitor (`@capacitor/android`).
 
 ## Next
 
-1. **Publish next release** (explicit user approval): commit/push the Android + Start Menu + direct-only provider update and ship the Android APK alongside Windows and Linux installers.
-2. **Release verification:** confirm Android APK artifact attachment in GitHub Releases (`android-apk` slot) and verify GitHub Pages updates for `lz-launcher.helix-origin.club`.
+1. **Split installer extraction, Welcome prep progress & Electron runtime cache (Option 1) — ✅ complete locally (2026-12-18):** updated `scripts/build/installer.mjs`, `src/installer/launcher/Launcher.cs`, `src/installer/main.cjs`, `src/installer/preload.js`, and `src/installer/renderer/*` so `embedded.zip` caches by Electron runtime stamp across releases, `app.asar` refreshes in place, `engine.exe` extracts in the background/on demand with live progress on the Welcome page gating `Next` until ready, and splash copy reflects runtime caching.
+2. **Portal table row/column wrapping fix — ✅ complete locally (2026-12-18):** updated `portal/_sass/content.scss` and `portal/scripts/build-pages.mjs` (`.prose-table-wrap`, header `nowrap`, natural word wrapping) so table rows/columns size cleanly across the portal site.
+3. **Release workflow failure-issue error logs & bounded autofix PR — ✅ complete locally (2026-12-18):** updated `.github/workflows/release.yml` and `.github/workflows/release-scan.yml` to capture actual failed job/step error snippets in tracking issues and trigger bounded safe autofix PR attempts (manual maintainer approval required; auto-merge disabled; breaking fixes auto-rejected).
+4. **Release cadence:** Android APK release (`0.9.0`) already shipped cleanly alongside Windows/Linux installers (`android-apk` slot, `HELIX Origin` Start Menu folder); queue the uncommitted installer/portal/workflow refinements above for the next release.
 
 ---
 

@@ -4,6 +4,13 @@ All notable changes to **LZ Launcher** will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.9.1] - 2026-12-18
+
+### Changed
+
+- **Split installer resources & Welcome prep progress (`scripts/build/installer.mjs`, `Launcher.cs`, `main.cjs`):** separated setup payload into `embedded.zip` (Electron runtime cached by `runtimeStamp`), standalone `app.asar` (refreshed in place by `appStamp`), and standalone `engine.exe` (`--extract-engine` with progress reporting), updated splash wording, and added Welcome-page engine-prep progress gating `Next` until ready (`/S` waits automatically).
+- **Portal & release workflow alignment:** updated shared `portal/_sass/content.scss`, `portal/scripts/build-pages.mjs` (`ASSET_VERSION = '20261218a'`), and `.github/workflows/release*.yml` with failing-step error-log extraction and bounded autofix PR chaining.
+
 ## [0.9.0] - 2026-12-18
 
 ### Added

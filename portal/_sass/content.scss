@@ -366,7 +366,8 @@
 }
 
 .ci-table td {
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
+  word-break: normal;
 }
 
 .disc-body table {
@@ -451,6 +452,8 @@
   width: 100%;
   border-collapse: collapse;
   font-size: 0.88rem;
+  overflow-wrap: normal;
+  word-break: normal;
 }
 
 .ci-table th,
@@ -468,6 +471,7 @@
   letter-spacing: 0.06em;
   color: var(--text-muted);
   background: var(--bg-elevated);
+  white-space: nowrap;
 }
 
 .ci-table tr:last-child td {
@@ -1100,11 +1104,23 @@
   color: var(--text-muted);
 }
 
+.prose-table-wrap {
+  width: 100%;
+  overflow-x: auto;
+  margin: 0 0 16px;
+}
+
+.prose-table-wrap > table {
+  margin: 0;
+}
+
 .prose table {
   width: 100%;
   margin: 0 0 16px;
   border-collapse: collapse;
   font-size: 0.9rem;
+  overflow-wrap: normal;
+  word-break: normal;
 }
 
 .prose th,
@@ -1113,6 +1129,8 @@
   border: 1px solid var(--border-subtle);
   text-align: left;
   vertical-align: top;
+  overflow-wrap: break-word;
+  word-break: normal;
 }
 
 .prose th {
@@ -1121,6 +1139,7 @@
   font-size: 0.8rem;
   text-transform: uppercase;
   letter-spacing: 0.05em;
+  white-space: nowrap;
 }
 
 .prose img {
