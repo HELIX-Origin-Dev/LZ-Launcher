@@ -110,7 +110,9 @@ function opSvg(op, defs, w, h) {
     case 'text': {
       const lines = op.lines ?? [op.content];
       const lh = op.lineHeight ?? op.size * 1.3;
-      const body = lines
+      const body = op.parts
+        ? op.parts.map((p) => `<tspan fill="${esc(p.color)}">${esc(p.text)}</tspan>`).join('')
+        : lines
         .map((line, i) => (i === 0 ? esc(line) : `<tspan x="${num(op.x)}" dy="${num(lh)}">${esc(line)}</tspan>`))
         .join('');
       const ls = op.letterSpacing ? ` letter-spacing="${num(op.letterSpacing)}"` : '';

@@ -12,6 +12,7 @@
     "LZ",
     "Launcher"
   ],
+  "titleOneLine": true,
   "tagline": "Game Storefront, Multi-Host Downloads, Profiles & Library",
   "socialLines": [
     "Clean desktop game storefront,",

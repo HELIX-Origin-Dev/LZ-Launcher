@@ -271,6 +271,17 @@ function applyOp(D, op, magick) {
       const lines = op.lines ?? [op.content];
       const lh = op.lineHeight ?? op.size * 1.3;
       D.font(op.fontFamily ?? 'Segoe UI').fontPointSize(op.size).fillColor(col(op.color));
+      if (op.parts) {
+        // Single-line multi-tone segments (align: 'start'): advance by the
+        // same per-char estimate used for centered alignment below.
+        let px = op.x;
+        for (const part of op.parts) {
+          D.fillColor(col(part.color)).text(px, op.y, part.text);
+          px += part.text.length * op.size * 0.52;
+        }
+        D.fillColor(col(op.color));
+        return;
+      }
       lines.forEach((line, i) => {
         let x = op.x;
         if (op.align === 'middle' || op.align === 'end') {

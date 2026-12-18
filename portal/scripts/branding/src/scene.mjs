@@ -403,14 +403,27 @@ export function socialScene(w, h, spec, variant = 'dark') {
     });
   }
 
-  // two-tone title (first line ink, remaining lines accent)
+  // two-tone title (first line ink, remaining lines accent). Short names
+  // stay on one line (spec.titleOneLine) with the tone split at the
+  // titleLines boundary instead of a line break.
   const titleLines = spec.titleLines ?? [spec.name];
-  titleLines.forEach((line, i) => {
+  if (spec.titleOneLine && titleLines.length > 1) {
     ops.push({
-      op: 'text', x: X(64), y: Y(194 + i * 62), size: S(42), weight: 'bold',
-      color: i === 0 ? C.title1 : C.title2, align: 'start', content: line,
+      op: 'text', x: X(64), y: Y(194), size: S(42), weight: 'bold',
+      align: 'start',
+      parts: [
+        { text: `${titleLines[0]} `, color: C.title1 },
+        { text: titleLines.slice(1).join(' '), color: C.title2 },
+      ],
     });
-  });
+  } else {
+    titleLines.forEach((line, i) => {
+      ops.push({
+        op: 'text', x: X(64), y: Y(194 + i * 62), size: S(42), weight: 'bold',
+        color: i === 0 ? C.title1 : C.title2, align: 'start', content: line,
+      });
+    });
+  }
 
   // wrapped description (pre-wrapped in the spec so every engine agrees)
   const lines = spec.socialLines ?? [spec.tagline];

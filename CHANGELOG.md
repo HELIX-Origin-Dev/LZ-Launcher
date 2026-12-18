@@ -12,6 +12,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [0.8.3] - 2026-12-18
+
+### Changed
+
+- **Branding icons regenerated (org raster standard):** new purpose-fit game-controller app icon across the full branding kit (masters, favicons, banners, social cards, platform icon bundles); `build/icons/` refreshed as an exact mirror of `branding/icons/`.
+
 ## [0.8.2] - 2026-12-17
 
 ### Fixed

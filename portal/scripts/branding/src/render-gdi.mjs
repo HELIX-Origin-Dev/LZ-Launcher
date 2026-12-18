@@ -135,6 +135,25 @@ function opPs(op, w, h) {
       return `
       $g.FillEllipse((New-Object System.Drawing.SolidBrush(${ARGB(op.fill)})), ${op.cx - op.r}, ${op.cy - op.r}, ${op.r * 2}, ${op.r * 2})`;
     case 'text': {
+      if (op.parts) {
+        // Single-line multi-tone segments (align: 'start'): draw each part
+        // at the measured advance of the previous parts.
+        const pTop = op.y - op.size * 0.78;
+        const pStyle = op.weight === 'bold' ? '[System.Drawing.FontStyle]::Bold' : '[System.Drawing.FontStyle]::Regular';
+        const pFont = `'${String(op.fontFamily ?? 'Segoe UI').replace(/'/g, "''")}'`;
+        const segs = op.parts.map((p) => {
+          const txt = String(p.text).replace(/'/g, "''");
+          return `
+      $brush = New-Object System.Drawing.SolidBrush(${ARGB(p.color)})
+      $g.DrawString('${txt}', $font, $brush, [float]$curX, [float]${pTop})
+      $brush.Dispose()
+      $curX += $g.MeasureString('${txt}', $font).Width`;
+        }).join('\n');
+        return `
+      $font = New-Object System.Drawing.Font(${pFont}, ${op.size}, ${pStyle})
+      $curX = [float]${op.x}${segs}
+      $font.Dispose()`;
+      }
       // Scene y is the baseline; GDI draws from a layout box top-left.
       const top = op.y - op.size * 0.78;
       const style = op.weight === 'bold' ? '[System.Drawing.FontStyle]::Bold' : '[System.Drawing.FontStyle]::Regular';
