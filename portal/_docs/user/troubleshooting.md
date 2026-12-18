@@ -1,5 +1,5 @@
 ---
-title: "Troubleshooting & FAQ"
+title: "Troubleshooting"
 description: "﻿ Troubleshooting & FAQ"
 slug: "user/troubleshooting"
 category: "User"

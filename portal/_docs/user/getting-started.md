@@ -1,5 +1,5 @@
 ---
-title: "Getting Started & Installation"
+title: "Getting Started"
 description: "﻿ Getting Started & Installation"
 slug: "user/getting-started"
 category: "User"
