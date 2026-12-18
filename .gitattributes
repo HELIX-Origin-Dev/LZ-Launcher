@@ -1,0 +1,42 @@
+# HELIX Origin line-ending standard: LF in the repo and on checkout,
+# independent of platform and local autocrlf settings. Renormalized
+# files are committed once; after that Git enforces LF automatically.
+* text=auto eol=lf
+
+# Windows batch files keep CRLF working copies (cmd.exe label parsing).
+*.bat text eol=crlf
+*.cmd text eol=crlf
+
+# Binary assets: never normalized.
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.gif binary
+*.ico binary
+*.pdf binary
+*.zip binary
+*.7z binary
+*.gz binary
+*.xz binary
+*.bz2 binary
+*.tar binary
+*.deb binary
+*.dmg binary
+*.msi binary
+*.exe binary
+*.dll binary
+*.jar binary
+*.woff binary
+*.woff2 binary
+*.ttf binary
+*.otf binary
+*.eot binary
+*.mp4 binary
+*.webm binary
+*.mp3 binary
+*.wav binary
+*.pfx binary
+*.p12 binary
+*.pem binary
+*.key binary
+*.enc binary
