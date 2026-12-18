@@ -108,6 +108,7 @@ jobs:
   build-windows:
     name: Build Windows
     needs: [check]
+    if: needs.check.outputs.need_windows == 'true'
     runs-on: ${{ matrix.os }}
     timeout-minutes: 120
     strategy:
@@ -254,6 +255,7 @@ jobs:
   build-linux:
     name: Build Linux
     needs: [check]
+    if: needs.check.outputs.need_linux == 'true'
     runs-on: ${{ matrix.os }}
     timeout-minutes: 120
     strategy:
@@ -336,6 +338,7 @@ jobs:
   build-macos:
     name: Build macOS
     needs: [check]
+    if: needs.check.outputs.need_macos == 'true'
     runs-on: ${{ matrix.os }}
     timeout-minutes: 120
     strategy:
