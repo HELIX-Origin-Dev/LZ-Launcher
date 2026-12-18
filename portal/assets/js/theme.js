@@ -28,14 +28,10 @@ export function getActiveTheme() {
 }
 
 export function giscusThemeFor(theme) {
-  // Custom HELIX themes (giscus base 'light' / 'dark_dimmed' + badge pill
-  // and comment-badge overrides) hosted on this origin; giscus loads the
-  // CSS URL inside its iframe and swaps it on setConfig theme changes.
-  const resolved = resolveTheme(theme);
-  const cssBase = new URL('/assets/css/', window.location.origin).href;
-  return resolved === 'light'
-    ? `${cssBase}giscus-light.css?v=20261214m`
-    : `${cssBase}giscus-dark_dimmed.css?v=20261214m`;
+  // Built-in giscus themes only (locally generated HELIX giscus CSS was
+  // removed with the discussions feature — see build-pages.mjs); giscus
+  // swaps these on setConfig theme changes.
+  return resolveTheme(theme) === 'light' ? 'light' : 'dark_dimmed';
 }
 
 export function syncGiscusTheme(theme) {

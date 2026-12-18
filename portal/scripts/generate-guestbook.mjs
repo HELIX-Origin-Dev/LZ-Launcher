@@ -61,8 +61,8 @@ if (PORTAL_CONFIG.commentBadges && PORTAL_CONFIG.commentBadges.enabled === false
   console.log('Discussion generation disabled in config (commentBadges.enabled=false).');
   process.exit(0);
 }
-if (PORTAL_CONFIG.features?.discussions === false) {
-  console.log('Discussions disabled in _config.yml (features.discussions=false). Nothing to generate.');
+if (PORTAL_CONFIG.features?.discussions === false && PORTAL_CONFIG.features?.announcements === false) {
+  console.log('Discussions and announcements disabled in _config.yml. Nothing to generate.');
   process.exit(0);
 }
 if (!TOKEN) {

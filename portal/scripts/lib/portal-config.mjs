@@ -49,7 +49,7 @@ export function applySiteConfig(rootDir) {
     domain_health: features.domain_health !== false,
   };
   PORTAL_CONFIG.releaseAnnouncements = PORTAL_CONFIG.releaseAnnouncements || {};
-  if (PORTAL_CONFIG.features.discussions === false || PORTAL_CONFIG.features.announcements === false) {
+  if (PORTAL_CONFIG.features.announcements === false) {
     PORTAL_CONFIG.releaseAnnouncements.enabled = false;
   }
 

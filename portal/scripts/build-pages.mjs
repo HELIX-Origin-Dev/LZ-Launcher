@@ -1064,7 +1064,7 @@ for (const [outRel, rec] of outputs) {
 // the entry; its @import order is cascade order. Modules resolve
 // through custom/_sass/ first (shadow overrides), then _sass/.
 // custom/_sass/custom.scss (additive layer) is appended LAST.
-// Vendor sheets (_sass/vendor/*, e.g. giscus themes loaded by URL)
+// Vendor sheets (_sass/vendor/*, loaded by URL)
 // and any remaining custom-only modules are copied individually.
 {
   const cssOutDir = path.join(OUT_DIR, 'assets/css');
@@ -1127,63 +1127,6 @@ for (const [outRel, rec] of outputs) {
       const outName = file.replace(/\.(scss|css)$/, '.css');
       fs.copyFileSync(src, path.join(cssOutDir, outName));
       console.log(`copied _sass/vendor/${file} -> assets/css/${outName}`);
-    }
-  }
-
-  // Giscus themes are GENERATED from the site tokens: the vendored
-  // Primer base (_sass/vendor/giscus-*.css) plus the override
-  // template (_sass/giscus/overrides.template.css) with %%TOKEN%%
-  // placeholders substituted from _sass/color-schemes/_dark.scss /
-  // _light.scss — the same source of truth as obsidian.css, so
-  // editing tokens re-themes the comment box automatically. (The
-  // widget iframe cannot read the parent bundle, so a separate
-  // generated stylesheet per colour scheme is unavoidable; the
-  // values themselves are no longer a separate hand-maintained copy.)
-  {
-    const parseTokens = (file) => {
-      const map = {};
-      for (const m of fs.readFileSync(path.join(ROOT_DIR, '_sass', file), 'utf8').matchAll(/--([\w-]+)\s*:\s*([^;]+);/g)) {
-        map[m[1]] = m[2].trim();
-      }
-      return map;
-    };
-    const templatePath = path.join(ROOT_DIR, '_sass/giscus/overrides.template.css');
-    if (fs.existsSync(templatePath)) {
-      const template = fs.readFileSync(templatePath, 'utf8');
-      const themes = [
-        { out: 'giscus-dark_dimmed.css', base: 'giscus-dark_dimmed.css', tokens: 'color-schemes/_dark.scss', accentActive: '#e11d48' },
-        { out: 'giscus-light.css', base: 'giscus-light.css', tokens: 'color-schemes/_light.scss', accentActive: '#9f1239' },
-      ];
-      for (const theme of themes) {
-        const baseSrc = path.join(vendorDir, theme.base);
-        if (!fs.existsSync(baseSrc)) continue;
-        used.add(path.normalize(baseSrc));
-        const t = parseTokens(theme.tokens);
-        const values = {
-          BG_SURFACE: t['bg-surface'],
-          BG_ELEVATED: t['bg-elevated'],
-          BG_INPUT: t['bg-input'],
-          TEXT_PRIMARY: t['text-primary'],
-          TEXT_SECONDARY: t['text-secondary'],
-          TEXT_MUTED: t['text-muted'],
-          BORDER_SUBTLE: t['border-subtle'],
-          BORDER_STRONG: t['border-strong'],
-          ACCENT: t['accent'],
-          ACCENT_HOVER: t['accent-hover'],
-          ACCENT_SOLID: t['accent-solid'],
-          ACCENT_SOLID_HOVER: t['accent-solid-hover'],
-          ACCENT_ACTIVE: theme.accentActive,
-          ACCENT_BORDER: t['accent-border'],
-          ACCENT_ALT: t['accent-alt'],
-        };
-        const overrides = template.replace(/%%(\w+)%%/g, (match, key) => values[key] ?? match);
-        if (overrides.includes('%%')) {
-          throw new Error(`build-pages: unresolved %%TOKEN%% in _sass/giscus/overrides.template.css for ${theme.out}`);
-        }
-        const baseCss = fs.readFileSync(baseSrc, 'utf8').replace(/\n*$/, '\n');
-        fs.writeFileSync(path.join(cssOutDir, theme.out), `${baseCss}\n${overrides}`, 'utf8');
-        console.log(`generated assets/css/${theme.out} (vendor base + color-scheme token overrides)`);
-      }
     }
   }
 
