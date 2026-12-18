@@ -22,7 +22,7 @@ lz-launcher/
 │   │   ├── ipc.ts                 # Channel registry + `window.desktop` bridge contract
 │   │   ├── lewdzoneParser.ts      # Cheerio HTML parsers (Home, Catalog, GameDetail, Tags, XSS sanitization)
 │   │   ├── transfer.ts            # /go/#t=v1 base64url decoder & revealed URL sanitizer
-│   │   ├── hosts.ts               # Cloud host registry (Native / Interactive tiers)
+│   │   ├── hosts.ts               # Cloud host registry (direct native resolvers; popup hosts excluded)
 │   │   ├── gameSummary.ts         # GameSummary normalization boundary
 │   │   ├── tags.ts                # Curated fallback catalog tags
 │   │   ├── format.ts              # Bytes, ETA, playtime, slug & date formatters
@@ -34,10 +34,12 @@ lz-launcher/
 │   │   └── services/              # store, auth, client, downloads, extractor, vault, adblocker, …
 │   ├── preload/index.ts           # Sandboxed contextBridge (inlined channel constants)
 │   └── renderer/                  # React 19 + Modular SCSS (Vite → dist/)
-│       ├── App.tsx                # Shell: titlebar, bottom bar, routing, lock screen
+│       ├── App.tsx                # Shell: titlebar, desktop dock / 5-tab mobile dock, routing, lock screen
+│       ├── platform/              # Capacitor native plugins + Android DesktopBridge implementation
 │       ├── components/            # GameCard/GameCover + ui primitives (Button/Badge/Modal/EmptyState)
 │       ├── pages/                 # Dashboard, Catalog, GameDetail, Library, Downloads, Settings, Profile
 │       └── styles/                # _tokens.scss + global.scss
+├── android/                       # Capacitor Android host (`HelixSecureStorage`, `HelixSafeBrowser`, `HelixAndroidGames`)
 ├── scripts/                       # Modular ESM build/check/dev scripts + _common.mjs kernel
 ├── portal/                        # Documentation site (this site's source)
 └── build/icons/                   # Tracked branding-kit icons stamped at packaging

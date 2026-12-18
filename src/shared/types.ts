@@ -367,6 +367,8 @@ export interface AppSettings {
   mirrorPriority: string[];
   maxConcurrentDownloads: number;
   speedLimitKBps: number; // 0 = unlimited
+  /** Opt-in Android setting: open device Hidden Apps menu after APK installs. */
+  hideInstalledGamesPrompt?: boolean;
 }
 
 export type MirrorHealthStatus = 'ok' | 'quota' | 'dead' | 'failed';

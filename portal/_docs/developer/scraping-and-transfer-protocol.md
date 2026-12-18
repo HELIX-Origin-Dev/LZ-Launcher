@@ -1,12 +1,12 @@
 ---
 title: "Scraping & Transfer Protocol"
-description: "﻿ Scraping & Transfer Protocol"
+description: "Scraping & Transfer Protocol"
 slug: "developer/scraping-and-transfer-protocol"
 category: "Developer"
 weight: 9
 ---
 
-﻿# Scraping & Transfer Protocol
+# Scraping & Transfer Protocol
 
 LewdZone runs a WordPress custom post type (`lz_games`, 24,200+ titles) served as LiteSpeed-cached HTML (`HTTP 200`). Because `/wp-json/wp/v2/posts` only exposes a handful of blog posts, the launcher parses structured storefront HTML directly through `src/shared/lewdzoneParser.ts`.
 

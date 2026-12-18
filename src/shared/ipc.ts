@@ -353,6 +353,19 @@ export interface DesktopBridge {
 
   system: {
     getHostOS: () => Promise<HostOS>;
+    openHiddenAppsMenu?: (packageName?: string) => Promise<{
+      opened: boolean;
+      target: string;
+      launcherName?: string;
+      launcherPackage?: string;
+      hint?: string;
+    }>;
+    getActiveLauncher?: () => Promise<{
+      packageName: string;
+      name: string;
+      known: boolean;
+      hint: string;
+    }>;
   };
 
   settings: {

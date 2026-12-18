@@ -668,3 +668,21 @@
     fill: currentColor;
   }
 }
+
+@media (max-width: 640px) {
+  .page {
+    padding: t.$space-4;
+  }
+
+  .banner {
+    min-height: 200px;
+  }
+
+  .bannerInner {
+    padding: t.$space-4;
+  }
+
+  .titleBlock h1 {
+    font-size: 1.4rem;
+  }
+}

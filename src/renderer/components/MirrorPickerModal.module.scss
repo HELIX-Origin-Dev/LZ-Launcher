@@ -91,3 +91,11 @@
   font-size: t.$font-size-sm;
   color: t.$color-text-subtle;
 }
+
+@media (max-width: 640px) {
+  .mirrorRow,
+  .splitCard {
+    flex-direction: column;
+    align-items: stretch;
+  }
+}

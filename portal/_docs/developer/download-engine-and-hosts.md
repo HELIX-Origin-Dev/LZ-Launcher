@@ -1,6 +1,6 @@
 ---
 title: "Download Engine & Host Resolvers"
-description: "The desktop download subsystem ( electron/services/ ) orchestrates transfer resolution, smart mirror failover, concurrent scheduling, live bandwidth throttling, pause/resume"
+description: "The desktop download subsystem (src/main/services/) orchestrates transfer resolution, smart mirror failover, concurrent scheduling, live bandwidth throttling, pause/resume"
 slug: "developer/download-engine-and-hosts"
 category: "Developer"
 weight: 10
@@ -16,19 +16,17 @@ The desktop download subsystem (`src/main/services/`) orchestrates transfer reso
 flowchart LR
     Queue["Concurrent Queue Scheduler (1-4 slots)"] --> Transfer["transferResolver.ts (/go/api.php)"]
     Transfer --> Rank["Smart Mirror Ranker + mirrorHealth.ts"]
-    Rank --> Host{"hostResolvers.ts"}
-    Host -->|"Tier 1 Native"| Stream["HTTP Range / megajs Stream"]
-    Host -->|"Tier 2 Interactive"| SafeWin["interactiveDownload.ts (will-download)"]
-    Stream --> Throttle["BandwidthThrottleStream"]
-    Throttle --> Part[".part File + SHA-256 / MD5 Check"]
-    SafeWin --> Part
-    Part --> Extract["extractor.ts (7-Zip + post-extract Zip-Slip verification)"]
-    Extract --> Target["gameLauncher.ts Target Discovery -> Library"]
+    Rank --> Host{"hostResolvers.ts (Desktop) / capacitorBridge.ts (Android)"}
+    Host -->|"Native Resolver"| Stream["HTTP Range / megajs Stream"]
+    Stream --> Throttle["BandwidthThrottleStream / Native Downloader"]
+    Throttle --> Part[".part File + Integrity Verification"]
+    Part --> Extract["extractor.ts (7-Zip Desktop) / HelixAndroidGames (APK/Split Install)"]
+    Extract --> Target["gameLauncher.ts / PackageManager -> Library"]
 ```
 
 ---
 
-## Host Registry & Adding a New Cloud Host
+## Host Registry & Supported Providers
 
 All host metadata lives in one canonical map in `src/shared/hosts.ts`:
 
@@ -36,21 +34,18 @@ All host metadata lives in one canonical map in `src/shared/hosts.ts`:
 export interface HostMeta {
   slug: string;
   label: string;
-  tier: 'native' | 'interactive' | 'dead';
-  priority: number;
+  tier: ResolverTier; // 'native' | 'dead' (popup/child-window providers excluded)
   allowedDomains?: string[];
   notes?: string;
 }
 ```
 
-### Adding a New Tier 1 Native Host
-1. Register the host with `tier: 'native'` in `src/shared/hosts.ts`.
-2. Add a resolver function in `src/main/services/hostResolvers.ts` returning a `ResolvedStreamTarget` (`kind: 'http' | 'mega' | 'interactive'`, `url`, optional `headers`/`fileName`/`totalBytes`, optional `expectedHash`).
-3. If the host supports optional user tokens/cookies, add the key to `VaultCredentialKey` in `src/main/services/credentialsVault.ts` and read it via `getVaultCredential()`.
+Third-party providers that require child popup windows or interactive human-verification modals are intentionally excluded (`isSupportedHost()` returns `false`), keeping every download automated in-app.
 
-### Adding a New Tier 2 Interactive Host
-1. Register the host with `tier: 'interactive'` and its legitimate download/CDN hostnames in `allowedDomains` inside `src/shared/hosts.ts`.
-2. `interactiveDownload.ts` automatically loads it inside the `persist:download-sandbox` session with AdShield, popup blocking, navigation domain guards, and `will-download` interception.
+### Adding a New Native Host
+1. Register the host with `tier: 'native'` in `src/shared/hosts.ts` and include it in `DEFAULT_MIRROR_PRIORITY`.
+2. Add a direct resolver function in `src/main/services/hostResolvers.ts` (and in `src/renderer/platform/capacitorBridge.ts` for Android) returning a direct stream target (`kind: 'http' | 'mega'`, `url`, optional `headers`/`fileName`/`totalBytes`, optional `expectedHash`).
+3. If the host supports optional user tokens/cookies, add the key to `VaultCredentialKey` in `src/main/services/credentialsVault.ts` and read it via `getVaultCredential()` / `HelixSecureStorage`.
 
 ---
 

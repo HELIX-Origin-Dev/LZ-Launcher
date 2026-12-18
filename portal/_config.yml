@@ -1,8 +1,7 @@
 # LZ Launcher documentation — configuration for the Obsidian theme.
-# Docs-only site: content lives in _docs/ (converted from the former
-# mdBook docs/ folder); configuration is per site, here in _config.yml.
-# Consumed at build time by scripts/build-pages.mjs and at runtime by
-# assets/js/site-config.js (hydrated from this file; no defaults elsewhere).
+# Docs-only site: content lives in _docs/; configuration is per site,
+# here in _config.yml. Consumed at build time by scripts/build-pages.mjs
+# and at runtime by assets/js/site-config.js (no defaults elsewhere).
 
 title: "LZ Launcher Documentation"
 description: "Comprehensive user and developer documentation for LZ Launcher — cross-platform desktop storefront, multi-host download manager, and game library."

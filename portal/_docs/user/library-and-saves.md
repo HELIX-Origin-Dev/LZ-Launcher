@@ -1,12 +1,12 @@
 ---
 title: "Game Library, Saves & Mods"
-description: "﻿ Game Library, Saves & Mods"
+description: "Game Library, Saves & Mods"
 slug: "user/library-and-saves"
 category: "User"
 weight: 4
 ---
 
-﻿# Game Library & Saves
+# Game Library & Saves
 
 The **Library** is your unified launcher for every game downloaded through LZ Launcher or imported locally from your disk.
 

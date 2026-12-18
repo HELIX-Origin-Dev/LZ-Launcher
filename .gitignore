@@ -81,3 +81,15 @@ desktop.ini
 *.tmp
 *.bak
 *.orig
+
+# ── Android / Capacitor ────────────────────────────────────────────────────
+android/.gradle/
+android/app/build/
+android/build/
+android/local.properties
+android/capacitor-cordova-android-plugins/
+android/app/src/main/assets/public/
+*.apk
+*.aab
+*.keystore
+*.jks

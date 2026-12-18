@@ -342,3 +342,9 @@
   font-size: t.$font-size-sm;
   cursor: pointer;
 }
+
+@media (max-width: 640px) {
+  .page {
+    padding: t.$space-4;
+  }
+}

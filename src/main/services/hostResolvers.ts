@@ -494,12 +494,8 @@ export async function resolveHostDownload(
     throw new Error(`${meta.label} is a defunct legacy host (${meta.notes})`);
   }
 
-  if (meta.tier === 'interactive') {
-    return {
-      kind: 'interactive',
-      url,
-      reason: meta.notes,
-    };
+  if (meta.tier !== 'native') {
+    throw new Error(`${meta.label} is not a supported in-app download provider.`);
   }
 
   if (slug === 'pixeldrain' || /pixeldrain\.com/i.test(url)) {

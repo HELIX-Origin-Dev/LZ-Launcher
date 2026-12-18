@@ -1,7 +1,7 @@
 {
   "name": "lz-launcher",
   "productName": "LZ Launcher",
-  "version": "0.8.4",
+  "version": "0.9.0",
   "private": true,
   "description": "Clean cross-platform game storefront, multi-host download manager, and game library launcher for LewdZone",
   "homepage": "https://lz-launcher.helix-origin.club/",
@@ -21,7 +21,8 @@
     "start": "node scripts/dev/electron.mjs --prod",
     "package": "node scripts/build/all.mjs",
     "clean": "node scripts/clean/dist.mjs",
-    "check:cdp": "node scripts/check/cdp-smoke.mjs"
+    "check:cdp": "node scripts/check/cdp-smoke.mjs",
+    "android:sync": "node scripts/build/android.mjs --sync-only"
   },
   "dependencies": {
     "@fluent/bundle": "^0.19.1",
@@ -34,6 +35,12 @@
     "react-dom": "^19.1.0"
   },
   "devDependencies": {
+    "@capacitor/android": "^9.2.0",
+    "@capacitor/app": "^9.0.2",
+    "@capacitor/browser": "^9.0.2",
+    "@capacitor/cli": "^9.2.0",
+    "@capacitor/core": "^9.2.0",
+    "@capacitor/preferences": "^9.0.2",
     "@electron/asar": "^4.3.4",
     "@electron/fuses": "^2.1.3",
     "@eslint/js": "^10.0.1",

@@ -4,13 +4,21 @@ All notable changes to **LZ Launcher** will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [0.9.0] - 2026-12-18
+
+### Added
+
+- **Standalone Android app (Capacitor):** builds standalone universal Android APKs via `@capacitor/android` with dedicated native plugins (`HelixSecureStorage` AndroidKeyStore AES-GCM, `HelixSafeBrowser` isolated WebView sessions, `HelixAndroidGames` Range-resuming APK/ZIP/APKS/XAPK downloader and `PackageInstaller` / `FileProvider` installer), a 5-tab mobile navigation layout (`Home`, `Store`, `Library`, `Queue`, `Account`), and automated unsigned/gated-signed APK release & hourly scan jobs (`android-apk`, no iOS builds).
+- **App Drawer Hidden Apps integration (opt-in):** Settings on Android displays the detected active Home Launcher (with dedicated profiles and menu paths for Smart Launcher, Nova Launcher, Lawnchair, Niagara Launcher, Microsoft Launcher, Action Launcher, Hyperion, POCO Launcher, Total Launcher, AIO Launcher, Kvaesitso, Samsung One UI Home, Pixel, OxygenOS/ColorOS, and MIUI/HyperOS) and adds an opt-in toggle to open the launcher's Hidden Apps menu automatically after game APK installation.
+
+### Changed
+
+- **Direct-only in-app download providers:** removed third-party download providers that forced child browser windows / external human-verification modals (`Buzzheavier`, `MediaFire`, `Vikingfile`, `AkiraBox`, `DataNodes`, `Workupload`, `UploadHaven`, `UploadNow`, `Mixdrop`, `Google Drive`, `KrakenFiles`, `Files.fm`), standardizing on automated in-app resolvers (`Pixeldrain`, `Gofile`, `Anonzip`, `Catbox`, `MEGA` [desktop], `FileKnot`, `Transfaze`).
+- **Start Menu shortcuts:** Windows Setup installs the Start Menu shortcut under the publisher folder (`HELIX Origin\LZ Launcher.lnk`) instead of a standalone per-app folder, and cleans up legacy per-app Start Menu shortcuts on upgrade and uninstall.
 
 ### Fixed
 
 - **Packager sign logline:** the `--sign` step no longer warns "code signing is not wired yet" — it now correctly reports that the app binary is unsigned by design and installer signing runs in the installer step (log-only; no behavior change).
-
-## [Unreleased]
 
 ## [0.8.4] - 2026-12-18
 

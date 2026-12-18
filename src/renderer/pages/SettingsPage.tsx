@@ -5,6 +5,7 @@ import {
   ArrowUp,
   Bell,
   ExternalLink,
+  EyeOff,
   FolderCog,
   KeyRound,
   Lock,
@@ -26,7 +27,7 @@ import type {
   PlatformFilter,
   TagItem,
 } from '../../shared/types';
-import { DEFAULT_MIRROR_PRIORITY, getHostMeta } from '../../shared/hosts';
+import { DEFAULT_MIRROR_PRIORITY, getHostMeta, isSupportedHost } from '../../shared/hosts';
 import { LAUNCHER_ISSUES_URL, LEWDZONE_DISCORD_DISCLAIMER, LEWDZONE_DISCORD_URL } from '../../shared/links';
 import { Button } from '../components/ui/Button';
 import { Badge } from '../components/ui/Badge';
@@ -99,12 +100,20 @@ function errorMessage(err: unknown): string {
  * community disclaimer. Account sign-in lives on Profile.
  */
 export function SettingsPage({ settings, authState, onSettingsPatch, navigate }: SettingsPageProps) {
+  const isAndroid =
+    typeof document !== 'undefined' && document.documentElement.dataset.platform === 'android';
   const [vault, setVault] = useState<HostVaultSummary | null>(null);
   const [vaultDrafts, setVaultDrafts] = useState<Partial<Record<VaultKey, string>>>({});
   const [pinDraft, setPinDraft] = useState('');
   const [notice, setNotice] = useState<string | null>(null);
   const [adblockStats, setAdblockStats] = useState<AdBlockStats | null>(null);
   const [catalogTags, setCatalogTags] = useState<TagItem[]>([]);
+  const [activeLauncher, setActiveLauncher] = useState<{
+    packageName: string;
+    name: string;
+    known: boolean;
+    hint: string;
+  } | null>(null);
 
   useEffect(() => {
     let alive = true;
@@ -112,27 +121,37 @@ export function SettingsPage({ settings, authState, onSettingsPatch, navigate }:
       .getSummary()
       .then(setVault)
       .catch(() => setVault(null));
-    void window.desktop?.adblock
-      .getStats()
-      .then((s) => {
-        if (alive) setAdblockStats(s);
-      })
-      .catch(() => undefined);
+    if (!isAndroid) {
+      void window.desktop?.adblock
+        .getStats()
+        .then((s) => {
+          if (alive) setAdblockStats(s);
+        })
+        .catch(() => undefined);
+    } else if (window.desktop?.system.getActiveLauncher) {
+      void window.desktop.system
+        .getActiveLauncher()
+        .then((info) => {
+          if (alive) setActiveLauncher(info);
+        })
+        .catch(() => undefined);
+    }
     void window.desktop?.store
       .getTags()
       .then((t) => {
         if (alive) setCatalogTags(t);
       })
       .catch(() => undefined);
-    const unsubStats = window.desktop?.adblock.onUpdated(setAdblockStats);
+    const unsubStats = isAndroid ? undefined : window.desktop?.adblock.onUpdated(setAdblockStats);
     return () => {
       alive = false;
       unsubStats?.();
     };
-  }, []);
+  }, [isAndroid]);
 
+  const supportedPriority = settings.mirrorPriority.filter((slug) => isSupportedHost(slug));
   const moveHost = (idx: number, delta: -1 | 1) => {
-    const next = [...settings.mirrorPriority];
+    const next = [...supportedPriority];
     const target = idx + delta;
     if (target < 0 || target >= next.length) return;
     [next[idx], next[target]] = [next[target], next[idx]];
@@ -182,7 +201,11 @@ export function SettingsPage({ settings, authState, onSettingsPatch, navigate }:
     <div className={styles.page}>
       <div className={styles.header}>
         <h1>Settings</h1>
-        <p>Configure game storage, Smart Install mirror ranking, AdShield, privacy, and default content filters.</p>
+        <p>
+          {isAndroid
+            ? 'Configure downloads, Smart Install mirror ranking, Android app drawer integration, privacy, and content filters.'
+            : 'Configure game storage, Smart Install mirror ranking, AdShield, privacy, and default content filters.'}
+        </p>
       </div>
 
       {notice && (
@@ -197,40 +220,44 @@ export function SettingsPage({ settings, authState, onSettingsPatch, navigate }:
       <div className={styles.cardsGrid}>
       <section className={`${styles.card} ${styles.cardWide}`}>
         <h2>
-          <FolderCog size={16} /> Storage & Extraction
+          <FolderCog size={16} /> {isAndroid ? 'Downloads & Platform Defaults' : 'Storage & Extraction'}
         </h2>
 
-        <div className={styles.row}>
-          <div className={styles.rowInfo}>
-            <strong>Game Library Directory</strong>
-            <span>Where extracted games are installed and launched from.</span>
-          </div>
-          <div className={styles.pathBox}>
-            <code title={settings.libraryDir}>{settings.libraryDir}</code>
-            <Button variant="secondary" size="sm" onClick={() => pickDirectory('libraryDir', 'Library directory')}>
-              Change
-            </Button>
-          </div>
-        </div>
+        {!isAndroid && (
+          <>
+            <div className={styles.row}>
+              <div className={styles.rowInfo}>
+                <strong>Game Library Directory</strong>
+                <span>Where extracted games are installed and launched from.</span>
+              </div>
+              <div className={styles.pathBox}>
+                <code title={settings.libraryDir}>{settings.libraryDir}</code>
+                <Button variant="secondary" size="sm" onClick={() => pickDirectory('libraryDir', 'Library directory')}>
+                  Change
+                </Button>
+              </div>
+            </div>
 
-        <div className={styles.row}>
-          <div className={styles.rowInfo}>
-            <strong>Downloads Staging Directory</strong>
-            <span>Temporary location for archives while downloading and verifying.</span>
-          </div>
-          <div className={styles.pathBox}>
-            <code title={settings.downloadsDir}>{settings.downloadsDir}</code>
-            <Button variant="secondary" size="sm" onClick={() => pickDirectory('downloadsDir', 'Downloads directory')}>
-              Change
-            </Button>
-          </div>
-        </div>
+            <div className={styles.row}>
+              <div className={styles.rowInfo}>
+                <strong>Downloads Staging Directory</strong>
+                <span>Temporary location for archives while downloading and verifying.</span>
+              </div>
+              <div className={styles.pathBox}>
+                <code title={settings.downloadsDir}>{settings.downloadsDir}</code>
+                <Button variant="secondary" size="sm" onClick={() => pickDirectory('downloadsDir', 'Downloads directory')}>
+                  Change
+                </Button>
+              </div>
+            </div>
 
-        {toggleRow(
-          'Auto-Delete Archives After Extraction',
-          'Free disk space automatically once a game is extracted into your Library.',
-          settings.autoDeleteArchives,
-          () => void onSettingsPatch({ autoDeleteArchives: !settings.autoDeleteArchives })
+            {toggleRow(
+              'Auto-Delete Archives After Extraction',
+              'Free disk space automatically once a game is extracted into your Library.',
+              settings.autoDeleteArchives,
+              () => void onSettingsPatch({ autoDeleteArchives: !settings.autoDeleteArchives })
+            )}
+          </>
         )}
 
         <div className={styles.row}>
@@ -252,24 +279,26 @@ export function SettingsPage({ settings, authState, onSettingsPatch, navigate }:
           </select>
         </div>
 
-        <div className={styles.row}>
-          <div className={styles.rowInfo}>
-            <strong>Download Bandwidth Limit</strong>
-            <span>Throttle download speed dynamically (takes effect immediately mid-download).</span>
+        {!isAndroid && (
+          <div className={styles.row}>
+            <div className={styles.rowInfo}>
+              <strong>Download Bandwidth Limit</strong>
+              <span>Throttle download speed dynamically (takes effect immediately mid-download).</span>
+            </div>
+            <select
+              className={styles.select}
+              value={settings.speedLimitKBps || 0}
+              aria-label="Download bandwidth limit"
+              onChange={(e) => void onSettingsPatch({ speedLimitKBps: Number(e.target.value) })}
+            >
+              {SPEED_OPTIONS.map((opt) => (
+                <option key={opt.kbps} value={opt.kbps}>
+                  {opt.label}
+                </option>
+              ))}
+            </select>
           </div>
-          <select
-            className={styles.select}
-            value={settings.speedLimitKBps || 0}
-            aria-label="Download bandwidth limit"
-            onChange={(e) => void onSettingsPatch({ speedLimitKBps: Number(e.target.value) })}
-          >
-            {SPEED_OPTIONS.map((opt) => (
-              <option key={opt.kbps} value={opt.kbps}>
-                {opt.label}
-              </option>
-            ))}
-          </select>
-        </div>
+        )}
 
         <div className={styles.row}>
           <div className={styles.rowInfo}>
@@ -323,28 +352,31 @@ export function SettingsPage({ settings, authState, onSettingsPatch, navigate }:
           () => void onSettingsPatch({ sfwBlurCovers: !settings.sfwBlurCovers })
         )}
 
-        {toggleRow(
-          'Minimize to System Tray',
-          'Keep downloads running silently in the system tray when closing the window.',
-          settings.minimizeToTray,
-          () => void onSettingsPatch({ minimizeToTray: !settings.minimizeToTray })
-        )}
+        {!isAndroid &&
+          toggleRow(
+            'Minimize to System Tray',
+            'Keep downloads running silently in the system tray when closing the window.',
+            settings.minimizeToTray,
+            () => void onSettingsPatch({ minimizeToTray: !settings.minimizeToTray })
+          )}
 
-        <div className={styles.row}>
-          <div className={styles.rowInfo}>
-            <strong>
-              <Bell size={13} /> Desktop Install Notifications
-            </strong>
-            <span>Show a native OS notification whenever a game finishes downloading and extracting.</span>
+        {!isAndroid && (
+          <div className={styles.row}>
+            <div className={styles.rowInfo}>
+              <strong>
+                <Bell size={13} /> Desktop Install Notifications
+              </strong>
+              <span>Show a native OS notification whenever a game finishes downloading and extracting.</span>
+            </div>
+            <Button
+              variant={settings.desktopNotifications ? 'primary' : 'secondary'}
+              size="sm"
+              onClick={() => void onSettingsPatch({ desktopNotifications: !settings.desktopNotifications })}
+            >
+              {settings.desktopNotifications ? 'Enabled' : 'Disabled'}
+            </Button>
           </div>
-          <Button
-            variant={settings.desktopNotifications ? 'primary' : 'secondary'}
-            size="sm"
-            onClick={() => void onSettingsPatch({ desktopNotifications: !settings.desktopNotifications })}
-          >
-            {settings.desktopNotifications ? 'Enabled' : 'Disabled'}
-          </Button>
-        </div>
+        )}
 
         <div className={styles.row}>
           <div className={styles.rowInfo}>
@@ -374,8 +406,14 @@ export function SettingsPage({ settings, authState, onSettingsPatch, navigate }:
               {settings.privacyPinEnabled && <Badge tone="success">Active</Badge>}
             </strong>
             <span>
-              Require a PIN (4+ digits, salted PBKDF2) on launch. Boss Key shortcut: <code>Ctrl+Shift+B</code> (instant
-              blur &amp; hide).
+              {isAndroid
+                ? 'Require a PIN (4+ digits, salted PBKDF2 in AndroidKeyStore) on launch.'
+                : 'Require a PIN (4+ digits, salted PBKDF2) on launch. Boss Key shortcut: '}
+              {!isAndroid && (
+                <>
+                  <code>Ctrl+Shift+B</code> (instant blur &amp; hide).
+                </>
+              )}
             </span>
           </div>
           <div className={styles.vaultInputRow}>
@@ -443,55 +481,110 @@ export function SettingsPage({ settings, authState, onSettingsPatch, navigate }:
         </div>
       </section>
 
-      <section className={styles.card}>
-        <h2>
-          <ShieldCheck size={16} className={styles.successIcon} /> Built-In AdShield & Popup Blocker
-        </h2>
+      {isAndroid ? (
+        <section className={styles.card}>
+          <h2>
+            <EyeOff size={16} /> Android App Drawer &amp; Hidden Apps
+          </h2>
 
-        <div className={styles.row}>
-          <div className={styles.rowInfo}>
-            <strong>AdShield Network & Popup Protection</strong>
-            <span>
-              Blocks EasyList/EasyPrivacy trackers, JuicyAds, Clickadu rotating pop-unders, and off-host redirects in
-              Safe Download View & Web Games.
-            </span>
-          </div>
-          <Button
-            variant={settings.adBlockEnabled ? 'success' : 'danger'}
-            size="sm"
-            onClick={() => void onSettingsPatch({ adBlockEnabled: !settings.adBlockEnabled })}
-          >
-            {settings.adBlockEnabled ? 'Active' : 'Disabled'}
-          </Button>
-        </div>
+          {toggleRow(
+            'Open Hidden Apps Menu After Install',
+            'Automatically open your home launcher Hidden Apps / settings screen after an APK install completes so installed games stay tucked inside LZ Launcher.',
+            Boolean(settings.hideInstalledGamesPrompt),
+            () => void onSettingsPatch({ hideInstalledGamesPrompt: !settings.hideInstalledGamesPrompt })
+          )}
 
-        <div className={styles.statsGrid}>
-          <div className={styles.statBox}>
-            <strong>{adblockStats?.blockedRequests ?? 0}</strong>
-            <span>Ad & Tracker Requests Blocked</span>
+          <div className={styles.row}>
+            <div className={styles.rowInfo}>
+              <strong>
+                Active Home Launcher: {activeLauncher?.name || 'System Launcher'}
+              </strong>
+              <span>
+                {activeLauncher?.hint ||
+                  'Supports Smart Launcher, Nova Launcher, Lawnchair, Niagara, Microsoft Launcher, Samsung One UI, and stock Android launchers.'}
+              </span>
+            </div>
+            <Button
+              variant="secondary"
+              size="sm"
+              onClick={() =>
+                void (async () => {
+                  try {
+                    const res = await window.desktop?.system.openHiddenAppsMenu?.();
+                    if (res?.opened) {
+                      setNotice(
+                        res.hint
+                          ? `Opened ${res.launcherName || 'launcher'} settings. Menu path: ${res.hint}`
+                          : `Opened ${res.launcherName || 'launcher'} Hidden Apps settings.`
+                      );
+                    } else {
+                      setNotice(
+                        res?.hint
+                          ? `Could not open automatically (${res.launcherName || 'launcher'}). Manual path: ${res.hint}`
+                          : 'Could not open launcher settings automatically.'
+                      );
+                    }
+                  } catch (err: unknown) {
+                    setNotice(errorMessage(err));
+                  }
+                })()
+              }
+            >
+              Open Hidden Apps Menu
+            </Button>
           </div>
-          <div className={styles.statBox}>
-            <strong>{adblockStats?.blockedPopups ?? 0}</strong>
-            <span>Pop-Under Windows Killed</span>
-          </div>
-          <div className={styles.statBox}>
-            <strong>{adblockStats?.blockedNavigations ?? 0}</strong>
-            <span>Shady Redirects Prevented</span>
-          </div>
-        </div>
+        </section>
+      ) : (
+        <section className={styles.card}>
+          <h2>
+            <ShieldCheck size={16} className={styles.successIcon} /> Built-In AdShield & Popup Blocker
+          </h2>
 
-        <div className={styles.resetRow}>
-          <Button
-            variant="ghost"
-            size="sm"
-            onClick={() =>
-              void window.desktop?.adblock.resetStats().then(() => setNotice('AdShield counters reset.'))
-            }
-          >
-            <RotateCcw size={13} /> Reset Counters
-          </Button>
-        </div>
-      </section>
+          <div className={styles.row}>
+            <div className={styles.rowInfo}>
+              <strong>AdShield Network & Popup Protection</strong>
+              <span>
+                Blocks EasyList/EasyPrivacy trackers, JuicyAds, Clickadu rotating pop-unders, and off-host redirects in
+                Web Games.
+              </span>
+            </div>
+            <Button
+              variant={settings.adBlockEnabled ? 'success' : 'danger'}
+              size="sm"
+              onClick={() => void onSettingsPatch({ adBlockEnabled: !settings.adBlockEnabled })}
+            >
+              {settings.adBlockEnabled ? 'Active' : 'Disabled'}
+            </Button>
+          </div>
+
+          <div className={styles.statsGrid}>
+            <div className={styles.statBox}>
+              <strong>{adblockStats?.blockedRequests ?? 0}</strong>
+              <span>Ad & Tracker Requests Blocked</span>
+            </div>
+            <div className={styles.statBox}>
+              <strong>{adblockStats?.blockedPopups ?? 0}</strong>
+              <span>Pop-Under Windows Killed</span>
+            </div>
+            <div className={styles.statBox}>
+              <strong>{adblockStats?.blockedNavigations ?? 0}</strong>
+              <span>Shady Redirects Prevented</span>
+            </div>
+          </div>
+
+          <div className={styles.resetRow}>
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={() =>
+                void window.desktop?.adblock.resetStats().then(() => setNotice('AdShield counters reset.'))
+              }
+            >
+              <RotateCcw size={13} /> Reset Counters
+            </Button>
+          </div>
+        </section>
+      )}
 
       <section className={styles.card}>
         <div className={styles.cardHeader}>
@@ -503,16 +596,14 @@ export function SettingsPage({ settings, authState, onSettingsPatch, navigate }:
           </Button>
         </div>
         <div className={styles.priorityList}>
-          {settings.mirrorPriority.slice(0, 12).map((slug, idx) => {
+          {supportedPriority.map((slug, idx) => {
             const meta = getHostMeta(slug);
             return (
               <div key={slug} className={styles.priorityRow}>
                 <div className={styles.priorityInfo}>
                   <span className={styles.priorityIndex}>#{idx + 1}</span>
                   <strong>{meta.label}</strong>
-                  <Badge tone={meta.tier === 'native' ? 'success' : 'info'}>
-                    {meta.tier === 'native' ? 'Auto' : 'Safe View'}
-                  </Badge>
+                  <Badge tone="success">Auto</Badge>
                 </div>
                 <div className={styles.priorityControls}>
                   <Button variant="ghost" size="sm" disabled={idx === 0} onClick={() => moveHost(idx, -1)} aria-label={`Move ${meta.label} up`}>
@@ -521,7 +612,7 @@ export function SettingsPage({ settings, authState, onSettingsPatch, navigate }:
                   <Button
                     variant="ghost"
                     size="sm"
-                    disabled={idx === settings.mirrorPriority.slice(0, 12).length - 1}
+                    disabled={idx === supportedPriority.length - 1}
                     onClick={() => moveHost(idx, 1)}
                     aria-label={`Move ${meta.label} down`}
                   >
@@ -541,8 +632,8 @@ export function SettingsPage({ settings, authState, onSettingsPatch, navigate }:
         <div className={styles.rowInfo}>
           <strong>OS-Encrypted Local Storage</strong>
           <span>
-            Tokens are encrypted on your machine via OS DPAPI / Keychain and never stored in plaintext or sent anywhere
-            except the selected host.
+            Credentials are encrypted on your device via AndroidKeyStore / OS DPAPI / Keychain and never stored in
+            plaintext or sent anywhere except the selected host.
           </span>
         </div>
         {VAULT_FIELDS.map((field) => {

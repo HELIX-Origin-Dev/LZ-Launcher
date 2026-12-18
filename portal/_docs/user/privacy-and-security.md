@@ -1,12 +1,12 @@
 ---
 title: "Privacy, AdShield & Customization"
-description: "﻿ Privacy, AdShield & Customization"
+description: "Privacy, AdShield & Customization"
 slug: "user/privacy-and-security"
 category: "User"
 weight: 5
 ---
 
-﻿# Privacy, AdShield & Customization
+# Privacy, AdShield & Customization
 
 LZ Launcher is designed from the ground up for privacy, safety against malicious file-host ads, and clean personalization.
 

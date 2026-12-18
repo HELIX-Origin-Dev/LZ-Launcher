@@ -61,6 +61,13 @@ function readVersion() {
   return pkg.version;
 }
 
+function readPublisher() {
+  const pkg = JSON.parse(fs.readFileSync(fromRoot('package.json'), 'utf8'));
+  const raw = typeof pkg.author === 'string' ? pkg.author : pkg.author?.name;
+  const clean = typeof raw === 'string' ? raw.trim() : '';
+  return clean || 'HELIX Origin';
+}
+
 function fourPartVersion(version) {
   const parts = version.split('-')[0].split('.').map((p) => parseInt(p, 10) || 0);
   while (parts.length < 4) parts.push(0);
@@ -278,6 +285,7 @@ function dirSizeKb(dir) {
 async function main() {
   announceMode(SCOPE);
   const version = readVersion();
+  const publisher = readPublisher();
   const wantSign = parseFlag('sign') === true;
   const winLayout = fromRoot('build', 'app', 'payload');
   // Electron-conventional artifact name, in staging only (gitignored);
@@ -337,6 +345,7 @@ async function main() {
       '/INPUTCHARSET',
       'UTF8',
       `/DVERSION=${version}`,
+      `/DAPP_PUBLISHER=${publisher}`,
       `/DWINLAYOUT=${winLayout}`,
       `/DOUTFILE=${engineOut}`,
       `/DSIZEKB=${dirSizeKb(winLayout)}`,

@@ -204,3 +204,9 @@
     transform: rotate(360deg);
   }
 }
+
+@media (max-width: 640px) {
+  .page {
+    padding: 16px;
+  }
+}

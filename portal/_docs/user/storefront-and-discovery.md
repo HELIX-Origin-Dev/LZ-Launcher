@@ -1,12 +1,12 @@
 ---
 title: "Storefront & Discovery"
-description: "﻿ Storefront & Discovery"
+description: "Storefront & Discovery"
 slug: "user/storefront-and-discovery"
 category: "User"
 weight: 2
 ---
 
-﻿# Storefront & Discovery
+# Storefront & Discovery
 
 LZ Launcher transforms LewdZone's 24,200+ title catalog into a fast, native storefront with instant filtering, high-resolution screenshot galleries, and zero site ads.
 

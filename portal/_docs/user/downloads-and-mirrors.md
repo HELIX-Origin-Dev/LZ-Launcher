@@ -1,12 +1,12 @@
 ---
 title: "Downloads, Mirrors & Cloud Hosts"
-description: "﻿ Downloads, Mirrors & Cloud Hosts"
+description: "Downloads, Mirrors & Cloud Hosts"
 slug: "user/downloads-and-mirrors"
 category: "User"
 weight: 3
 ---
 
-﻿# Downloads, Mirrors & Cloud Hosts
+# Downloads, Mirrors & Cloud Hosts
 
 LewdZone hosts all game archives on external cloud storage providers behind a `/go/` transfer interstitial. LZ Launcher automates transfer resolution, eliminates pop-under ads, ranks mirrors intelligently, and extracts archives straight into your library.
 
@@ -18,38 +18,27 @@ LewdZone hosts all game archives on external cloud storage providers behind a `/
 flowchart TD
     Click["Click Smart Install or Pick Mirror"] --> Transfer["Decode /go/#t=v1 & Resolve via /go/api.php"]
     Transfer --> Sanitize["Sanitize Revealed URL (CR & MEGA /aff/ fix)"]
-    Sanitize --> Tier{"Host Resolver Tier"}
-    Tier -->|"Tier 1: Native API / Direct"| Native["Direct Stream + Checksum + Resume"]
-    Tier -->|"Tier 2: Turnstile / Human Check"| SafeView["AdShield Safe Download View"]
-    SafeView -->|"User clicks download"| Capture["Intercept Download Stream"]
-    Native --> Extract["7-Zip Extract + Anti Zip-Slip"]
-    Capture --> Extract
+    Sanitize --> Resolve["Native API / Direct Stream Resolver"]
+    Resolve --> Stream["Download Stream + Checksum + Resume"]
+    Stream --> Extract["7-Zip Extract (Desktop) / PackageInstaller (Android)"]
     Extract --> Library["Add to Library & Ready to Launch"]
 ```
 
 ---
 
-## Two-Tier Cloud Host Support
+## Supported Automated Cloud Hosts
 
-### Tier 1 — Fully Automated Native Resolvers
-These hosts resolve and stream directly inside the launcher with zero browser pop-ups:
+All supported hosts resolve and stream **directly inside the launcher** with zero child popup windows or browser redirects. Browser-only hosts that forced manual popup windows are excluded from the mirror list.
 
-| Host | Integrity Check | Pause / Resume | Optional Vault Credential |
-| --- | --- | --- | --- |
-| **Pixeldrain** | SHA-256 verified | HTTP Range | API Key |
-| **Gofile** | MD5 verified | HTTP Range | Account Token |
-| **MEGA** | End-to-end encrypted | Byte-offset resume | — |
-| **Anonzip** | SHA-256 verified | HTTP Range | — |
-| **Catbox** | Content-Length | HTTP Range | — |
-| **FileKnot** *(Official)* | Content-Length | HTTP Range | Session Cookie |
-| **Transfaze** *(Official)* | Content-Length | HTTP Range | Session Cookie |
-
-### Tier 2 — AdShield Safe Download View
-Hosts protected by Cloudflare Turnstile or interactive human verification (**Buzzheavier**, **MediaFire**, **Vikingfile**, **AkiraBox**, **DataNodes**, **Workupload**, **UploadHaven**, **UploadNow**, **Mixdrop**) are never bypassed automatically. Instead, they open in a sandboxed, ad-blocked **Safe Download View** window:
-
-1. All ad trackers, pop-unders, and off-host redirect traps are blocked automatically.
-2. Complete any human verification prompt and click the host's download button.
-3. The launcher immediately intercepts the download stream, closes the modal, and tracks progress natively inside the **Downloads** page.
+| Host | Integrity Check | Pause / Resume | Platform Support | Optional Vault Credential |
+| --- | --- | --- | --- | --- |
+| **Pixeldrain** | SHA-256 verified | HTTP Range | Desktop & Android | API Key |
+| **Gofile** | MD5 verified | HTTP Range | Desktop & Android | Account Token |
+| **MEGA** | End-to-end encrypted | Byte-offset resume | Desktop | — |
+| **Anonzip** | SHA-256 verified | HTTP Range | Desktop & Android | — |
+| **Catbox** | Content-Length | HTTP Range | Desktop & Android | — |
+| **FileKnot** *(Official)* | Content-Length | HTTP Range | Desktop & Android | Session Cookie |
+| **Transfaze** *(Official)* | Content-Length | HTTP Range | Desktop & Android | Session Cookie |
 
 ---
 

@@ -170,13 +170,16 @@ export function initStore(): Promise<void> {
         fsp.readFile(dirs.libraryFile, 'utf8').catch(() => null),
       ]);
       const parsedSettings = settingsRaw ? (JSON.parse(settingsRaw) as Partial<AppSettings>) : {};
+      const savedPriority = Array.isArray(parsedSettings.mirrorPriority)
+        ? parsedSettings.mirrorPriority.filter((slug) => defaults.mirrorPriority.includes(slug))
+        : [];
+      for (const slug of defaults.mirrorPriority) {
+        if (!savedPriority.includes(slug)) savedPriority.push(slug);
+      }
       const mergedSettings: AppSettings = {
         ...defaults,
         ...parsedSettings,
-        mirrorPriority:
-          Array.isArray(parsedSettings.mirrorPriority) && parsedSettings.mirrorPriority.length > 0
-            ? parsedSettings.mirrorPriority
-            : defaults.mirrorPriority,
+        mirrorPriority: savedPriority.length > 0 ? savedPriority : defaults.mirrorPriority,
       };
       const parsedLibrary = libraryRaw ? (JSON.parse(libraryRaw) as Partial<LibraryState>) : {};
       state = {

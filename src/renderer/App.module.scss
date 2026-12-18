@@ -44,6 +44,42 @@
   // lives on the inset .titlebarDrag layer instead.
 }
 
+.titlebarMobile {
+  height: calc(t.$titlebar-height + var(--safe-top, 0px));
+  padding-top: var(--safe-top, 0px);
+}
+
+.mobileSubBar {
+  display: flex;
+  align-items: center;
+  gap: t.$space-2;
+  padding: t.$space-2 t.$space-3;
+  background: t.$gradient-panel;
+  border-bottom: 1px solid t.$color-border-strong;
+  box-shadow: t.$shadow-inset-bevel;
+  flex: none;
+}
+
+.mobileSubTab {
+  flex: 1 1 0;
+  padding: 6px t.$space-3;
+  border-radius: t.$radius-sm;
+  border: 1px solid t.$color-bar-edge-dark;
+  background: t.$gradient-btn;
+  box-shadow: t.$shadow-inset-bevel;
+  color: t.$color-text-muted;
+  font-size: t.$font-size-xs;
+  font-weight: t.$font-weight-semibold;
+  text-align: center;
+  white-space: nowrap;
+}
+
+.mobileSubTabActive {
+  background: t.$gradient-btn-primary;
+  border-color: t.$color-accent-deep;
+  color: t.$color-on-accent;
+}
+
 // Inset drag layer behind the titlebar content (Electron #3022
 // workaround): 6px gaps at the top/side borders stay available
 // for native edge resizing.
@@ -146,6 +182,12 @@
   flex: none;
 }
 
+.dockMobile {
+  justify-content: space-around;
+  gap: t.$space-1;
+  padding: t.$space-1 t.$space-2 calc(t.$space-1 + var(--safe-bottom, 0px));
+}
+
 .dockButton {
   position: relative;
   display: flex;
@@ -156,6 +198,16 @@
   border-radius: t.$radius-md;
   color: t.$color-text-muted;
   transition: background t.$duration-fast, color t.$duration-fast, box-shadow t.$duration-fast;
+
+  .dockMobile & {
+    flex: 1 1 0;
+    width: auto;
+    height: auto;
+    min-height: 3rem;
+    flex-direction: column;
+    gap: 2px;
+    padding: 4px 2px;
+  }
 
   &:hover {
     background: t.$gradient-btn-hover;
@@ -170,6 +222,15 @@
     fill: currentColor;
     fill-opacity: 0.18;
   }
+}
+
+.dockLabel {
+  font-size: 0.6875rem;
+  line-height: 1.1;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .dockActive {

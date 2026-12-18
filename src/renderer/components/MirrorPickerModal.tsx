@@ -1,12 +1,12 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Download, Layers, ShieldCheck, Zap } from 'lucide-react';
+import { Download, Layers, Zap } from 'lucide-react';
 import type {
   GameDetail,
   MirrorHealthRecord,
   MirrorLink,
   MirrorPlatform,
 } from '../../shared/types';
-import { getHostMeta } from '../../shared/hosts';
+import { getHostMeta, isSupportedHost } from '../../shared/hosts';
 import { getPlatformLabel } from '../../shared/format';
 import { Modal } from './ui/Modal';
 import { Button } from './ui/Button';
@@ -70,7 +70,7 @@ export function MirrorPickerModal({
   };
 
   const filtered = useMemo(
-    () => game.mirrors.filter((m) => m.platform === platform),
+    () => game.mirrors.filter((m) => m.platform === platform && isSupportedHost(m.host)),
     [game.mirrors, platform]
   );
 
@@ -99,13 +99,8 @@ export function MirrorPickerModal({
           <div className={styles.mirrorTitle}>
             <span>{mirror.hostLabel}</span>
             {mirror.tier === 'native' && (
-              <Badge tone="success" >
+              <Badge tone="success">
                 <Zap size={10} /> Auto
-              </Badge>
-            )}
-            {mirror.tier === 'interactive' && (
-              <Badge tone="info">
-                <ShieldCheck size={10} /> Safe View
               </Badge>
             )}
             {isDead && <Badge tone="danger">Legacy / Dead</Badge>}
@@ -135,7 +130,7 @@ export function MirrorPickerModal({
   return (
     <Modal open={open} title={`Select Download Mirror — ${game.title}`} onClose={onClose}>
       <p className={styles.subtitle}>
-        Transfer links are resolved automatically via API with zero pop-under ads.
+        Supported in-app download providers resolve automatically via API with zero browser popups.
       </p>
       <div className={styles.tabs}>
         {availablePlatforms.map((p) => (

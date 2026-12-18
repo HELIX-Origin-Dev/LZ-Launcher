@@ -60,6 +60,7 @@ const ACCENT_VARS: Record<string, Record<string, string>> = {
   },
 };
 import { Button } from './components/ui/Button';
+import { useIsMobile } from './app/useIsMobile';
 import type { Route } from './routes';
 import styles from './App.module.scss';
 
@@ -72,6 +73,27 @@ const NAV_ITEMS: { page: Route['page']; label: string; icon: typeof LayoutDashbo
   { page: 'requests', label: 'Requests', icon: Inbox },
   { page: 'settings', label: 'Settings', icon: SettingsIcon },
   { page: 'profile', label: 'Profile', icon: User },
+];
+
+type MobileTabId = 'home' | 'store' | 'library' | 'downloads' | 'account';
+
+const MOBILE_NAV_ITEMS: { id: MobileTabId; page: Route['page']; label: string; icon: typeof LayoutDashboard }[] = [
+  { id: 'home', page: 'dashboard', label: 'Home', icon: LayoutDashboard },
+  { id: 'store', page: 'catalog', label: 'Store', icon: Sparkles },
+  { id: 'library', page: 'library', label: 'Library', icon: LibraryBig },
+  { id: 'downloads', page: 'downloads', label: 'Queue', icon: Download },
+  { id: 'account', page: 'profile', label: 'Account', icon: User },
+];
+
+const STORE_SUB_TABS: { page: 'catalog' | 'community' | 'requests'; label: string }[] = [
+  { page: 'catalog', label: 'Catalog' },
+  { page: 'community', label: 'Community' },
+  { page: 'requests', label: 'Requests' },
+];
+
+const ACCOUNT_SUB_TABS: { page: 'profile' | 'settings'; label: string }[] = [
+  { page: 'profile', label: 'Profile' },
+  { page: 'settings', label: 'Settings' },
 ];
 
 /** Placeholder bodies land with their Phase 3 chunks (3b–3e). */
@@ -266,14 +288,19 @@ export default function App() {
     }
   };
 
-  const customControls = info?.windowControls === 'custom';
+  const isMobile = useIsMobile();
+  const customControls = info?.windowControls === 'custom' && !isMobile;
   const sfwBlur = Boolean(settings?.sfwBlurCovers) || bossBlur;
   const accentVars = ACCENT_VARS[settings?.accentPreset || 'crimson'] as CSSProperties | undefined;
 
+  const isStoreSection =
+    route.page === 'catalog' || route.page === 'community' || route.page === 'requests' || route.page === 'game';
+  const isAccountSection = route.page === 'profile' || route.page === 'settings';
+
   return (
     <div className={styles.shell} data-sfw={sfwBlur ? 'true' : 'false'} style={accentVars}>
-      <header className={styles.titlebar}>
-        <div className={styles.titlebarDrag} aria-hidden="true" />
+      <header className={`${styles.titlebar} ${isMobile ? styles.titlebarMobile : ''}`}>
+        {!isMobile && <div className={styles.titlebarDrag} aria-hidden="true" />}
         <div className={styles.brand}>
           <img src={appIcon} alt="" className={styles.brandIcon} />
           <span>LZ Launcher</span>
@@ -309,6 +336,27 @@ export default function App() {
           )}
         </div>
       </header>
+
+      {isMobile && (isStoreSection || isAccountSection) && !locked && (
+        <div className={styles.mobileSubBar} role="tablist" aria-label={isStoreSection ? 'Store sections' : 'Account sections'}>
+          {(isStoreSection ? STORE_SUB_TABS : ACCOUNT_SUB_TABS).map((tab) => {
+            const active =
+              route.page === tab.page || (tab.page === 'catalog' && route.page === 'game');
+            return (
+              <button
+                key={tab.page}
+                type="button"
+                role="tab"
+                aria-selected={active}
+                className={`${styles.mobileSubTab} ${active ? styles.mobileSubTabActive : ''}`}
+                onClick={() => navigate({ page: tab.page } as Route)}
+              >
+                {tab.label}
+              </button>
+            );
+          })}
+        </div>
+      )}
 
       <main className={styles.main}>
           {locked ? (
@@ -423,32 +471,65 @@ export default function App() {
       {/* Org-standard bottom bar (ELECTRON-STANDARDS.md §6): icon-only
           buttons, names in tooltips/aria-labels, counts as icon
           badges. In-flow below the scrolling <main> — content never
-          hides underneath it. */}
-      <nav className={styles.dock} aria-label="Primary">
-        {NAV_ITEMS.map((item) => {
-          const Icon = item.icon;
-          const active = route.page === item.page || (item.page === 'catalog' && route.page === 'game');
-          const badge =
-            item.page === 'downloads' && activeDownloadsCount > 0
-              ? activeDownloadsCount
-              : item.page === 'library'
-                ? library.filter((g) => g.hasUpdate).length || null
-                : null;
-          return (
-            <button
-              key={item.page}
-              type="button"
-              className={`${styles.dockButton} ${active ? styles.dockActive : ''}`}
-              onClick={() => navigate({ page: item.page } as Route)}
-              title={item.label}
-              aria-label={item.label}
-              aria-current={active ? 'page' : undefined}
-            >
-              <Icon size={20} aria-hidden />
-              {badge !== null && <span className={styles.dockBadge}>{badge}</span>}
-            </button>
-          );
-        })}
+          hides underneath it. On mobile/Android it compacts to 5 core tabs. */}
+      <nav className={`${styles.dock} ${isMobile ? styles.dockMobile : ''}`} aria-label="Primary">
+        {isMobile
+          ? MOBILE_NAV_ITEMS.map((item) => {
+              const Icon = item.icon;
+              const active =
+                item.id === 'home'
+                  ? route.page === 'dashboard'
+                  : item.id === 'store'
+                    ? isStoreSection
+                    : item.id === 'account'
+                      ? isAccountSection
+                      : route.page === item.page;
+              const badge =
+                item.id === 'downloads' && activeDownloadsCount > 0
+                  ? activeDownloadsCount
+                  : item.id === 'library'
+                    ? library.filter((g) => g.hasUpdate).length || null
+                    : null;
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  className={`${styles.dockButton} ${active ? styles.dockActive : ''}`}
+                  onClick={() => navigate({ page: item.page } as Route)}
+                  title={item.label}
+                  aria-label={item.label}
+                  aria-current={active ? 'page' : undefined}
+                >
+                  <Icon size={18} aria-hidden />
+                  <span className={styles.dockLabel}>{item.label}</span>
+                  {badge !== null && <span className={styles.dockBadge}>{badge}</span>}
+                </button>
+              );
+            })
+          : NAV_ITEMS.map((item) => {
+              const Icon = item.icon;
+              const active = route.page === item.page || (item.page === 'catalog' && route.page === 'game');
+              const badge =
+                item.page === 'downloads' && activeDownloadsCount > 0
+                  ? activeDownloadsCount
+                  : item.page === 'library'
+                    ? library.filter((g) => g.hasUpdate).length || null
+                    : null;
+              return (
+                <button
+                  key={item.page}
+                  type="button"
+                  className={`${styles.dockButton} ${active ? styles.dockActive : ''}`}
+                  onClick={() => navigate({ page: item.page } as Route)}
+                  title={item.label}
+                  aria-label={item.label}
+                  aria-current={active ? 'page' : undefined}
+                >
+                  <Icon size={20} aria-hidden />
+                  {badge !== null && <span className={styles.dockBadge}>{badge}</span>}
+                </button>
+              );
+            })}
       </nav>
     </div>
   );

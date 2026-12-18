@@ -56,9 +56,11 @@ jobs:
       need_windows: ${{ steps.check.outputs.need_windows }}
       need_linux: ${{ steps.check.outputs.need_linux }}
       need_macos: ${{ steps.check.outputs.need_macos }}
+      need_android: ${{ steps.check.outputs.need_android }}
       matrix_windows: ${{ steps.check.outputs.matrix_windows }}
       matrix_linux: ${{ steps.check.outputs.matrix_linux }}
       matrix_macos: ${{ steps.check.outputs.matrix_macos }}
+      matrix_android: ${{ steps.check.outputs.matrix_android }}
     steps:
       - name: Resolve target release and build missing-leg matrix
         id: check
@@ -85,11 +87,14 @@ jobs:
           # macOS: DMG per arch
           has '-macos-x64\.dmg$' || add_leg macos x64 macos-15-intel mac
           has '-macos-arm64\.dmg$' || add_leg macos arm64 macos-15 mac
+          # Android: Universal APK (only if repository tag ships Android build setup)
+          has '-android\.apk$' || add_leg android apk ubuntu-latest android
           MATRIX=$(echo "$LEGS" | jq -c '{include: .}')
           echo "matrix: $MATRIX"
           WIN=$(echo "$LEGS" | jq -r '[.[] | select(.platform=="windows")] | length > 0')
           LIN=$(echo "$LEGS" | jq -r '[.[] | select(.platform=="linux")] | length > 0')
           MAC=$(echo "$LEGS" | jq -r '[.[] | select(.platform=="macos")] | length > 0')
+          AND=$(echo "$LEGS" | jq -r '[.[] | select(.platform=="android")] | length > 0')
           if [ "$(echo "$LEGS" | jq -c '. | length')" -eq 0 ]; then
             echo "all platform assets already attached to $TAG — skipping builds."
             echo "skip=true" >> "$GITHUB_OUTPUT"
@@ -99,9 +104,11 @@ jobs:
           echo "need_windows=$WIN" >> "$GITHUB_OUTPUT"
           echo "need_linux=$LIN" >> "$GITHUB_OUTPUT"
           echo "need_macos=$MAC" >> "$GITHUB_OUTPUT"
+          echo "need_android=$AND" >> "$GITHUB_OUTPUT"
           echo "matrix_windows=$(echo "$LEGS" | jq -c '{include: [.[] | select(.platform=="windows")]}')" >> "$GITHUB_OUTPUT"
           echo "matrix_linux=$(echo "$LEGS" | jq -c '{include: [.[] | select(.platform=="linux")]}')" >> "$GITHUB_OUTPUT"
           echo "matrix_macos=$(echo "$LEGS" | jq -c '{include: [.[] | select(.platform=="macos")]}')" >> "$GITHUB_OUTPUT"
+          echo "matrix_android=$(echo "$LEGS" | jq -c '{include: [.[] | select(.platform=="android")]}')" >> "$GITHUB_OUTPUT"
           echo "matrix=$MATRIX" >> "$GITHUB_OUTPUT"
           echo "tag=$TAG" >> "$GITHUB_OUTPUT"
 
@@ -884,6 +891,9 @@ jobs:
           }
           fill_arch macos-x64 '## 🍎 macOS builds' x64 '-macos-x64\.dmg$' '' 'node scripts/build/all.mjs --target=mac'
           fill_arch macos-arm64 '## 🍎 macOS builds' arm64 '-macos-arm64\.dmg$' '' 'node scripts/build/all.mjs --target=mac'
+          if grep -q '^## 🤖 Android builds' current-notes.md; then
+            fill_arch android-apk '## 🤖 Android builds' apk '-android\.apk$' '' 'node scripts/build/android.mjs --apk'
+          fi
           gh release edit "$TAG" -R "${{ github.repository }}" --notes-file current-notes.md
           echo "release notes published (per-arch slot fills applied independently)."
           if [ -n "$FILL_FAILURES" ]; then
@@ -892,9 +902,204 @@ jobs:
           fi
 
 
+  build-android:
+    name: Build Android (${{ matrix.label }})
+    needs: [check]
+    if: needs.check.outputs.need_android == 'true'
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.check.outputs.matrix_android) }}
+    steps:
+      - name: Checkout release tag
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ needs.check.outputs.tag }}
+          token: ${{ secrets.PAT_TOKEN || secrets.GITHUB_TOKEN }}
+
+      - name: Check Android project presence on tag
+        id: has_android
+        run: |
+          if [ -d android ] && [ -f scripts/build/android.mjs ]; then
+            echo "present=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "present=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Setup Node.js
+        if: steps.has_android.outputs.present == 'true'
+        uses: actions/setup-node@v7
+        with:
+          node-version: lts/*
+          cache: npm
+
+      - name: Setup Java 21
+        if: steps.has_android.outputs.present == 'true'
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Accept Android SDK licenses
+        if: steps.has_android.outputs.present == 'true'
+        run: |
+          SDK_DIR="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
+          export ANDROID_HOME="$SDK_DIR"
+          export ANDROID_SDK_ROOT="$SDK_DIR"
+          echo "ANDROID_HOME=$SDK_DIR" >> "$GITHUB_ENV"
+          echo "ANDROID_SDK_ROOT=$SDK_DIR" >> "$GITHUB_ENV"
+          SDKMANAGER=$(find "$SDK_DIR/cmdline-tools" -name sdkmanager -type f 2>/dev/null | head -n 1 || true)
+          if [ -n "$SDKMANAGER" ]; then
+            yes | "$SDKMANAGER" --licenses >/dev/null 2>&1 || true
+          fi
+
+      - name: Install dependencies
+        if: steps.has_android.outputs.present == 'true'
+        env:
+          npm_config_cache: ${{ github.workspace }}/.npm-cache
+        run: npm ci
+
+      - name: Build & Package Android APK
+        if: steps.has_android.outputs.present == 'true'
+        env:
+          KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          HELIX_ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          HELIX_ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          HELIX_ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          KEYSTORE_FILE=""
+          cleanup() {
+            if [ -n "$KEYSTORE_FILE" ] && [ -f "$KEYSTORE_FILE" ]; then
+              rm -f "$KEYSTORE_FILE"
+            fi
+          }
+          trap cleanup EXIT
+          if [ -n "$KEYSTORE_B64" ]; then
+            KEYSTORE_FILE="$RUNNER_TEMP/helix-release.keystore"
+            printf '%s' "$KEYSTORE_B64" | base64 --decode > "$KEYSTORE_FILE"
+            export HELIX_ANDROID_KEYSTORE_PATH="$KEYSTORE_FILE"
+            node scripts/build/android.mjs --apk --release
+          else
+            echo "::warning::ANDROID_KEYSTORE_BASE64 secret is not set; Android APK will be packaged without release signing."
+            node scripts/build/android.mjs --apk
+          fi
+
+      - name: Upload Android Artifacts
+        if: steps.has_android.outputs.present == 'true'
+        uses: actions/upload-artifact@v7
+        with:
+          name: android-${{ matrix.label }}
+          path: build/app/*-android.apk
+          if-no-files-found: error
+
+  attach-android:
+    name: Attach Android assets and fill android slots
+    needs: [check, build-android]
+    if: always() && needs.check.outputs.need_android == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download Android artifacts and verify target release (attach-only)
+        env:
+          GH_TOKEN: ${{ secrets.PAT_TOKEN || github.token }}
+          TAG: ${{ needs.check.outputs.tag }}
+        run: |
+          set -uo pipefail
+          mkdir -p all-artifacts
+          gh run download "${{ github.run_id }}" -R "${{ github.repository }}" -D all-artifacts -p 'android-*' \
+            || echo "::warning::no artifacts for android-* (leg skipped or capacity-cancelled)"
+          find all-artifacts -type f | sort || true
+          if ! gh release view "$TAG" -R "${{ github.repository }}" >/dev/null 2>&1; then
+            echo "::error::release $TAG is not published — attach-only: refusing to create a packaging-only release."
+            exit 1
+          fi
+          gh release view "$TAG" -R "${{ github.repository }}" --json body --jq .body > current-notes.md
+
+      - name: Attach Android assets and recompute SHA256SUMS
+        env:
+          GH_TOKEN: ${{ secrets.PAT_TOKEN || github.token }}
+          TAG: ${{ needs.check.outputs.tag }}
+        run: |
+          set -euo pipefail
+          FILES=$(find all-artifacts -name '*.apk' | sort)
+          echo "built files:"; echo "$FILES"
+          if [ -n "$FILES" ]; then
+            mkdir -p existing-assets
+            gh release download "$TAG" -R "${{ github.repository }}" -D existing-assets --clobber || true
+            rm -f existing-assets/SHA256SUMS.txt
+            find all-artifacts -name '*.apk' -exec cp -v {} existing-assets/ \;
+            (cd existing-assets && sha256sum ./* > ../SHA256SUMS.txt)
+            # shellcheck disable=SC2046
+            gh release upload "$TAG" $FILES SHA256SUMS.txt -R "${{ github.repository }}" --clobber
+          fi
+
+      - name: Fill android notes slot and publish notes
+        env:
+          GH_TOKEN: ${{ secrets.PAT_TOKEN || github.token }}
+          TAG: ${{ needs.check.outputs.tag }}
+          RUN_URL: https://github.com/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          set -uo pipefail
+          if ! grep -q '^## 🤖 Android builds' current-notes.md; then
+            echo "::notice::Release $TAG has no Android builds section — skipping Android slot fill."
+            exit 0
+          fi
+          ASSETS_AFTER=$(gh release view "$TAG" -R "${{ github.repository }}" --json assets --jq '.assets[].name')
+          ATTACHED_CSV=$(echo "$ASSETS_AFTER" | grep -E -- '-android\.apk$' | sort | paste -sd ',' -)
+          SLOT_NAME=android-apk HEADING='## 🤖 Android builds' ARCH_LABEL=apk MATCH_REGEX='-android\.apk$' \
+          MANUAL_CMD='node scripts/build/android.mjs --apk' ATTACHED_CSV="$ATTACHED_CSV" RUN_URL="$RUN_URL" \
+          python3 - <<'PYEOF'
+          import os, re, sys
+          slot = os.environ['SLOT_NAME']
+          heading = os.environ['HEADING']
+          arch = os.environ['ARCH_LABEL']
+          attached = [a for a in os.environ.get('ATTACHED_CSV', '').split(',') if a]
+          manual = os.environ.get('MANUAL_CMD', '')
+          match_re = re.compile(os.environ['MATCH_REGEX'])
+          start_marker = f'<!-- slot:{slot} -->'
+          end_marker = f'<!-- /slot:{slot} -->'
+          lines = open('current-notes.md', encoding='utf-8').read().splitlines()
+          gen = [f"**{arch}**: `{attached[0]}`"] if attached else [f'**{arch}**: Build from source: `{manual}`']
+          try:
+              h = lines.index(heading)
+          except ValueError:
+              sys.exit(0)
+          end = len(lines)
+          for j in range(h + 1, len(lines)):
+              if lines[j].startswith('## '):
+                  end = j
+                  break
+          out = lines[:h + 1]
+          i = h + 1
+          filled = False
+          while i < end:
+              line = lines[i]
+              if line.strip() == start_marker:
+                  out.extend(gen)
+                  filled = True
+                  i += 1
+                  while i < end and lines[i].strip() != end_marker:
+                      i += 1
+                  i += 1
+                  continue
+              if not filled and (line.startswith(f'**{arch}**:') or (match_re.search(line) and line.startswith('- '))):
+                  out.extend(gen)
+                  filled = True
+                  i += 1
+                  continue
+              out.append(line)
+              i += 1
+          if filled:
+              out.extend(lines[end:])
+              open('updated-notes.md', 'w', encoding='utf-8').write('\n'.join(out).rstrip() + '\n')
+              os.replace('updated-notes.md', 'current-notes.md')
+          PYEOF
+          gh release edit "$TAG" -R "${{ github.repository }}" --notes-file current-notes.md
+
   report:
     name: Report genuine packaging failures (one issue per run)
-    needs: [check, attach-windows, attach-linux, attach-macos]
+    needs: [check, attach-windows, attach-linux, attach-macos, attach-android]
     if: always() && needs.check.outputs.skip != 'true'
     runs-on: ubuntu-latest
     steps:
@@ -1024,6 +1229,9 @@ jobs:
           fill_arch linux-arm64 '## 🐧 Linux builds' arm64 '(_arm64\.deb|aarch64\.AppImage|-linux-arm64\.tar\.gz)$' '' 'node scripts/build/all.mjs --target=linux'
           fill_arch macos-x64 '## 🍎 macOS builds' x64 '-macos-x64\.dmg$' '' 'node scripts/build/all.mjs --target=mac'
           fill_arch macos-arm64 '## 🍎 macOS builds' arm64 '-macos-arm64\.dmg$' '' 'node scripts/build/all.mjs --target=mac'
+          if grep -q '^## 🤖 Android builds' current-notes.md; then
+            fill_arch android-apk '## 🤖 Android builds' apk '-android\.apk$' '' 'node scripts/build/android.mjs --apk'
+          fi
           gh release edit "$TAG" -R "${{ github.repository }}" --notes-file current-notes.md || echo "::warning::final notes sweep publish failed"
           if [ -n "$FILL_FAILURES" ]; then echo "::warning::final notes sweep fills failed for: $FILL_FAILURES (attach jobs already reported their own fills)"; fi
       - name: Open one issue on genuine leg failures (per run, failed parts only)
@@ -1050,6 +1258,7 @@ jobs:
           check_arch Linux arm64 "Linux arm64"
           check_arch macOS x64 "macOS x64"
           check_arch macOS arm64 "macOS arm64"
+          check_arch Android apk "Android APK"
           if [ "$FAIL" -eq 1 ]; then
             printf '%s\n' "${FAILED_LINES[@]}" > failed-lines.txt
             if [ -f lab-templates/templates/release-failure-issue.md ]; then

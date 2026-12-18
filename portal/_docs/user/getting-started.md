@@ -1,12 +1,12 @@
 ---
 title: "Getting Started"
-description: "﻿ Getting Started & Installation"
+description: "Getting Started & Installation"
 slug: "user/getting-started"
 category: "User"
 weight: 1
 ---
 
-﻿# Getting Started & Installation
+# Getting Started & Installation
 
 LZ Launcher works out of the box with **no account or sign-in required**. All storefront data is fetched directly from [LewdZone.com](https://lewdzone.com/), while your library, collections, and settings stay strictly on your own device.
 
@@ -19,6 +19,7 @@ LZ Launcher works out of the box with **no account or sign-in required**. All st
 | **Windows** | Windows 10 (64-bit) or Windows 11 | Per-user installer (no Administrator UAC required) |
 | **macOS** | macOS 12 Monterey or newer | Source-build only (no prebuilt download — see below) |
 | **Linux** | Modern 64-bit distro (Ubuntu 22.04+, Fedora, Arch) | AppImage or `.deb` package |
+| **Android** | Android 8.0 (API 26)+ | Standalone Capacitor APK (sideloads game `.apk`/`.apks`/`.xapk` bundles natively; no iOS build) |
 
 ---
 
@@ -27,15 +28,20 @@ LZ Launcher works out of the box with **no account or sign-in required**. All st
 Download the latest release package for your platform from the [GitHub Releases](https://github.com/HELIX-Origin-Dev/lz-launcher/releases) page.
 
 ### Windows
-- **Setup Installer (Recommended)**: Run the `LZ-Launcher-setup.exe` installer. It installs cleanly into your per-user local directory without requiring Administrator elevation and creates Start Menu and optional Desktop shortcuts. Updates install in place over the existing copy; your settings, library, and downloads are preserved.
+- **Setup Installer (Recommended)**: Run `LZ-Launcher-setup.exe` (x64) or `LZ-Launcher-setup-arm64.exe` (arm64). It installs cleanly into your per-user local directory without requiring Administrator elevation and creates Start Menu and optional Desktop shortcuts. Updates install in place over the existing copy; your settings, library, and downloads are preserved.
 
 ### macOS
 - **Source-build only**: there is no prebuilt macOS download. Clone the repository, run `npm install`, then `npm run build` and `npm start` (or package locally with `npm run package`). The app is built from source on your own machine and runs unsigned/ad-hoc.
 
 ### Linux
-- **AppImage**: Mark executable (`chmod +x lz-launcher-*-x86_64.AppImage`) and run directly.
-- **Debian / Ubuntu (`.deb`)**: Install with `sudo apt install ./lz-launcher_*_amd64.deb`.
-- **Portable tarball**: extract `lz-launcher-*-linux-*.tar.gz` anywhere and run the `lz-launcher` binary.
+- **AppImage**: Mark executable (`chmod +x lz-launcher-x86_64.AppImage` or `lz-launcher-aarch64.AppImage`) and run directly.
+- **Debian / Ubuntu (`.deb`)**: Install with `sudo apt install ./lz-launcher_amd64.deb` (or `lz-launcher_arm64.deb`).
+- **Portable tarball**: extract `lz-launcher-linux-x64.tar.gz` (or `lz-launcher-linux-arm64.tar.gz`) anywhere and run the `lz-launcher` binary.
+
+### Android
+- **Universal APK**: Install `lz-launcher-android.apk` from GitHub Releases (grant unknown-source install permission when installing games from the launcher).
+- **App Drawer Integration (Opt-In)**: On the Settings tab under **Android App Drawer & Hidden Apps**, you can inspect your active Home Launcher (including Smart Launcher, Nova Launcher, Lawnchair, Niagara Launcher, Microsoft Launcher, Action Launcher, Samsung One UI Home, and stock Android launchers) and opt in to automatically open the launcher's Hidden Apps settings after each game APK install so installed games can be launched cleanly from inside LZ Launcher without cluttering your app drawer.
+- **Mobile Scope**: Mobile builds target **Android only** (no iOS release is produced because storefront games do not ship iOS builds).
 
 ---
 

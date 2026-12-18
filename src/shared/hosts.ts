@@ -58,118 +58,6 @@ export const HOST_REGISTRY: Record<string, HostMeta> = {
     notes: 'Official LewdZone mirror (3s transfer, free speed cap)',
     allowedDomains: ['transfaze.com'],
   },
-  buzzheavier: {
-    slug: 'buzzheavier',
-    label: 'Buzzheavier',
-    tier: 'interactive',
-    notes: 'Very fast uncapped speeds; opens in ad-blocked Safe Download View',
-    allowedDomains: ['buzzheavier.com', 'bzzhr.co'],
-  },
-  bzzhr: {
-    slug: 'buzzheavier',
-    label: 'Buzzheavier',
-    tier: 'interactive',
-    notes: 'Very fast uncapped speeds; opens in ad-blocked Safe Download View',
-    allowedDomains: ['buzzheavier.com', 'bzzhr.co'],
-  },
-  mediafire: {
-    slug: 'mediafire',
-    label: 'MediaFire',
-    tier: 'interactive',
-    notes: 'Opens in ad-blocked Safe Download View',
-    allowedDomains: ['mediafire.com', 'download*.mediafire.com'],
-  },
-  vikingfile: {
-    slug: 'vikingfile',
-    label: 'Vikingfile',
-    tier: 'interactive',
-    notes: 'Human check via ad-blocked Safe Download View',
-    allowedDomains: ['vikingfile.com', 'vik1ngf1le.online'],
-  },
-  akirabox: {
-    slug: 'akirabox',
-    label: 'AkiraBox',
-    tier: 'interactive',
-    notes: 'Human check via ad-blocked Safe Download View',
-    allowedDomains: ['akirabox.com', 'akirabox.to'],
-  },
-  datanodes: {
-    slug: 'datanodes',
-    label: 'DataNodes',
-    tier: 'interactive',
-    notes: 'Human check via ad-blocked Safe Download View',
-    allowedDomains: ['datanodes.to'],
-  },
-  workupload: {
-    slug: 'workupload',
-    label: 'Workupload',
-    tier: 'interactive',
-    notes: 'Human check via ad-blocked Safe Download View',
-    allowedDomains: ['workupload.com'],
-  },
-  uploadhaven: {
-    slug: 'uploadhaven',
-    label: 'UploadHaven',
-    tier: 'interactive',
-    notes: 'Human check + countdown via ad-blocked Safe Download View',
-    allowedDomains: ['uploadhaven.com'],
-  },
-  uploadnow: {
-    slug: 'uploadnow',
-    label: 'UploadNow',
-    tier: 'interactive',
-    notes: 'Opens in ad-blocked Safe Download View',
-    allowedDomains: ['uploadnow.io'],
-  },
-  mixdrop: {
-    slug: 'mixdrop',
-    label: 'Mixdrop',
-    tier: 'interactive',
-    notes: 'Rotating mirror domains; ad-blocked Safe Download View',
-    allowedDomains: ['mixdrop.ag', 'mixdrop.co', 'mixdrop.to', 'mxdrop.to', 'md3b0j6hj.com'],
-  },
-  mxdrop: {
-    slug: 'mxdrop',
-    label: 'Mixdrop',
-    tier: 'interactive',
-    notes: 'Mixdrop mirror domain; ad-blocked Safe Download View',
-    allowedDomains: ['mxdrop.to', 'mixdrop.ag', 'mixdrop.to'],
-  },
-  md3b0j6hj: {
-    slug: 'md3b0j6hj',
-    label: 'Mixdrop Mirror',
-    tier: 'interactive',
-    notes: 'Mixdrop mirror domain; ad-blocked Safe Download View',
-    allowedDomains: ['md3b0j6hj.com', 'mixdrop.ag', 'mxdrop.to'],
-  },
-  drive: {
-    slug: 'drive',
-    label: 'Google Drive',
-    tier: 'interactive',
-    notes: 'Google Drive mirror',
-    allowedDomains: ['drive.google.com', 'drive.usercontent.google.com', 'docs.google.com'],
-  },
-  google: {
-    slug: 'google',
-    label: 'Google Drive',
-    tier: 'interactive',
-    notes: 'Google Drive mirror',
-    allowedDomains: ['drive.google.com', 'drive.usercontent.google.com', 'docs.google.com'],
-  },
-  krakenfiles: {
-    slug: 'krakenfiles',
-    label: 'KrakenFiles',
-    tier: 'interactive',
-    notes: 'Opens in ad-blocked Safe Download View',
-    allowedDomains: ['krakenfiles.com'],
-  },
-  filesfm: {
-    slug: 'filesfm',
-    label: 'Files.fm',
-    tier: 'interactive',
-    notes: 'Opens in ad-blocked Safe Download View',
-    allowedDomains: ['files.fm'],
-  },
   terminal: {
     slug: 'terminal',
     label: 'Terminal.lc',
@@ -216,26 +104,20 @@ export const DEFAULT_MIRROR_PRIORITY: string[] = [
   'mega',
   'fileknot',
   'transfaze',
-  'buzzheavier',
-  'mediafire',
-  'vikingfile',
-  'akirabox',
-  'workupload',
-  'datanodes',
-  'uploadhaven',
-  'uploadnow',
-  'krakenfiles',
-  'mixdrop',
-  'mxdrop',
 ];
+
+export function isSupportedHost(slug: string): boolean {
+  const key = (slug || '').toLowerCase().trim();
+  return HOST_REGISTRY[key]?.tier === 'native';
+}
 
 export function getHostMeta(slug: string): HostMeta {
   const key = (slug || '').toLowerCase().trim();
   if (HOST_REGISTRY[key]) return HOST_REGISTRY[key];
   return {
     slug: key || 'unknown',
-    label: key ? key.charAt(0).toUpperCase() + key.slice(1) : 'External Host',
-    tier: 'interactive',
-    notes: 'Opens in ad-blocked Safe Download View',
+    label: key ? key.charAt(0).toUpperCase() + key.slice(1) : 'Unsupported Host',
+    tier: 'dead',
+    notes: 'Removed / unsupported browser-only host',
   };
 }

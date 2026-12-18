@@ -361,3 +361,9 @@
   overflow: hidden;
   text-overflow: ellipsis;
 }
+
+@media (max-width: 640px) {
+  .page {
+    padding: t.$space-4;
+  }
+}

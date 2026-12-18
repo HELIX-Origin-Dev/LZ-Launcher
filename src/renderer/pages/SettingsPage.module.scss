@@ -367,3 +367,13 @@
   flex: none;
   margin-top: 2px;
 }
+
+@media (max-width: 640px) {
+  .page {
+    padding: t.$space-4;
+  }
+
+  .card {
+    padding: t.$space-4;
+  }
+}

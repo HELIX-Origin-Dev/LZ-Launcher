@@ -84,3 +84,14 @@
   color: t.$color-text-muted;
   font-size: t.$font-size-sm;
 }
+
+@media (max-width: 640px) {
+  .page {
+    padding: t.$space-4;
+  }
+
+  .grid {
+    grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+    gap: t.$space-3;
+  }
+}

@@ -19,7 +19,7 @@ import type {
   ProfileListItem,
   TagItem,
 } from './types';
-import { getHostMeta } from './hosts';
+import { getHostMeta, isSupportedHost } from './hosts';
 import { normalizeGameSummaries, normalizeGameSummary } from './gameSummary';
 import { normalizeDiscordInviteUrl } from './links';
 import { decodeTransferToken, extractTokenFromHref } from './transfer';
@@ -1488,6 +1488,7 @@ export function parsePlatformsPayload(payload: unknown): MirrorLink[] {
           }
         }
         if (!hostSlug) hostSlug = 'unknown';
+        if (!isSupportedHost(hostSlug)) continue;
 
         const meta = getHostMeta(hostSlug);
         const platform = decoded?.p ? normalizePlatform(decoded.p) : platKey;
@@ -1553,8 +1554,8 @@ function parseMirrorsFromDownloadsDom($: cheerio.CheerioAPI): MirrorLink[] {
     if (!token) return;
     const decoded = decodeTransferToken(token);
     const rawHost = cleanText($a.text()) || 'unknown';
-    let hostSlug = (decoded?.h || rawHost).toLowerCase().trim();
-    if (hostSlug === 'bzzhr') hostSlug = 'buzzheavier';
+    const hostSlug = (decoded?.h || rawHost).toLowerCase().trim();
+    if (!isSupportedHost(hostSlug)) return;
     const meta = getHostMeta(hostSlug);
     const platform = decoded?.p ? normalizePlatform(decoded.p) : defaultPlat;
     const rowTitle = cleanText($a.closest('li').find('span').first().text());
