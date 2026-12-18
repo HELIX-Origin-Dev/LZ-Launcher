@@ -4,6 +4,15 @@
  *
  * Usage:
  *   node generate.mjs <repoName|repoDir> [--engine auto|magick|wasm|gdi] [--spec path]
+ *       [--only logo,banners,social,avatars,dmg,icons,dropins,readme]
+ *       [--variant dark|light|both]
+ *
+ * Targeted generation: --only restricts the run to the named sections
+ * (default: all). Dependencies are auto-included with a log note
+ * (dropins needs logo+social; icons needs the dark logo), so a targeted
+ * run never crashes on a missing intermediate. --variant restricts the
+ * per-variant asset loop (default: both). The spec opt-ins still govern:
+ * dmg requires spec.dmg, icon bundles require spec.iconBundles.
  *
  * Brand specs live with the toolkit — `specs/<repoName>.json` next to this
  * script — never inside the target repo, so the toolkit stays a single
@@ -105,16 +114,58 @@ function parseArgs(argv) {
   };
   const engine = take('--engine') ?? 'auto';
   const specOverride = take('--spec');
+  const onlyRaw = take('--only');
+  const variantRaw = take('--variant') ?? 'both';
   const target = args[0] ?? null;
   if (!target) {
-    process.stderr.write('usage: node generate.mjs <repoName|repoDir> [--engine auto|magick|wasm|gdi] [--spec path]\n');
+    process.stderr.write('usage: node generate.mjs <repoName|repoDir> [--engine auto|magick|wasm|gdi] [--spec path] [--only section,...] [--variant dark|light|both]\n');
     process.exit(2);
+  }
+
+  const ALL_SECTIONS = ['logo', 'banners', 'social', 'avatars', 'dmg', 'icons', 'dropins', 'readme'];
+  const SECTION_ALIASES = { logos: 'logo', banner: 'banners', socials: 'social', avatar: 'avatars', icon: 'icons' };
+  let sections;
+  if (onlyRaw) {
+    sections = new Set();
+    for (const part of onlyRaw.split(',').map((s) => s.trim().toLowerCase()).filter(Boolean)) {
+      const name = SECTION_ALIASES[part] ?? part;
+      if (!ALL_SECTIONS.includes(name)) {
+        process.stderr.write(`[branding] ERROR: unknown --only section "${part}" (valid: ${ALL_SECTIONS.join(', ')})\n`);
+        process.exit(2);
+      }
+      sections.add(name);
+      if (part === 'socials') sections.add('avatars');
+    }
+  } else {
+    sections = new Set(ALL_SECTIONS);
+  }
+  if (!['dark', 'light', 'both'].includes(variantRaw)) {
+    process.stderr.write(`[branding] ERROR: --variant must be dark, light, or both (got "${variantRaw}")\n`);
+    process.exit(2);
+  }
+  const variants = variantRaw === 'both' ? [...VARIANTS] : [variantRaw];
+
+  // Dependency resolution: targeted sections pull in what they consume.
+  const need = (section, why) => {
+    if (!sections.has(section)) {
+      sections.add(section);
+      process.stdout.write(`[branding] note: --only auto-includes "${section}" (${why})\n`);
+    }
+  };
+  if (sections.has('dropins')) {
+    need('logo', 'drop-ins copy the dark favicon.ico');
+    need('social', 'drop-ins copy the dark GitHub social preview');
+  }
+  if (sections.has('icons')) need('logo', 'icon bundles copy the dark logo PNG/SVG set');
+  if ((sections.has('dropins') || sections.has('icons')) && !variants.includes('dark')) {
+    variants.push('dark');
+    process.stdout.write('[branding] note: --variant auto-includes "dark" (drop-ins/icon bundles are dark-canonical)\n');
   }
   const toolkitDir = path.dirname(fileURLToPath(import.meta.url));
   const specPath = specOverride
     ? path.resolve(specOverride)
     : path.join(toolkitDir, 'specs', `${path.basename(target)}.json`);
-  return { target, toolkitDir, specPath, engine, noCopy };
+  return { target, toolkitDir, specPath, engine, noCopy, sections, variants };
 }
 
 function loadSpec(specPath) {
@@ -138,7 +189,7 @@ const copy = (src, dst) => {
 };
 
 async function main() {
-  const { target, toolkitDir, specPath, engine, noCopy } = parseArgs(process.argv.slice(2));
+  const { target, toolkitDir, specPath, engine, noCopy, sections, variants } = parseArgs(process.argv.slice(2));
   const spec = loadSpec(specPath);
 
   // brandingDir guard: each spec declares its repo's branding folder as a
@@ -189,11 +240,14 @@ async function main() {
 
   const darkPng = (size) => path.join(pngDir, `${spec.name}-${size}x${size}-dark.png`);
 
+  log(`targeted sections: ${[...sections].join(', ')} | variants: ${variants.join(', ')}`);
+
   // ── 1. variant assets: logo, banners, social cards, avatars ───────────
-  for (const variant of VARIANTS) {
+  for (const variant of variants) {
     const suffix = `-${variant}`;
     log(`── ${variant} variant ──`);
 
+    if (sections.has('logo')) {
     fs.writeFileSync(
       path.join(logoDir, `${spec.name}-logo${suffix}.svg`),
       sceneToSvg({ w: 512, h: 512, ops: logoAt(512, 0, 0, spec.logoOps[variant]) })
@@ -210,34 +264,44 @@ async function main() {
     const ico = buildIcoBuffer(frames);
     fs.writeFileSync(path.join(logoDir, `${spec.name}${suffix}.ico`), ico);
     fs.writeFileSync(path.join(logoDir, `favicon${suffix}.ico`), ico);
+    }
 
-    for (const t of BANNERS) {
+    if (sections.has('banners')) for (const t of BANNERS) {
       await rasterize(bannerScene(t.width, t.height, spec, variant), path.join(bannerDir, `${t.file}${suffix}.png`), engine);
     }
-    for (const t of SOCIALS) {
+    if (sections.has('social')) for (const t of SOCIALS) {
       await rasterize(socialScene(t.width, t.height, spec, variant), path.join(socialDir, `${t.file}${suffix}.png`), engine);
     }
-    for (const size of [512, 1024]) {
+    if (sections.has('avatars')) for (const size of [512, 1024]) {
       await rasterize(avatarScene(size, spec, variant), path.join(socialDir, `avatar-${size}x${size}${suffix}.png`), engine);
     }
     // macOS DMG background (540×380 Finder window art; consumed by the
     // packager, wired in per app at packaging time). Electron apps only:
     // specs opt in with `"dmg": true` — other projects don't ship DMGs.
-    if (spec.dmg === true) {
+    if (sections.has('dmg') && spec.dmg === true) {
       await rasterize(dmgScene(540, 380, spec, variant), path.join(dmgDir, `dmg-background${suffix}.png`), engine);
+    } else if (sections.has('dmg') && spec.dmg !== true) {
+      log(`⊘ ${variant} dmg skipped (spec.dmg not true)`);
     }
   }
   log('✓ logo / banner / social / dmg variants');
 
   // ── 2. canonical dark drop-ins ─────────────────────────────────────────
-  copy(path.join(socialDir, 'github-social-preview-1280x640-dark.png'), path.join(stageRoot, '.github', 'social-preview.png'));
-  copy(path.join(logoDir, 'favicon-dark.ico'), path.join(logoDir, 'favicon.ico'));
+  if (sections.has('dropins')) {
+    copy(path.join(socialDir, 'github-social-preview-1280x640-dark.png'), path.join(stageRoot, '.github', 'social-preview.png'));
+    copy(path.join(logoDir, 'favicon-dark.ico'), path.join(logoDir, 'favicon.ico'));
+    log('✓ drop-ins (.github/social-preview.png, logo/favicon.ico)');
+  } else {
+    log('⊘ drop-ins skipped (not in --only sections)');
+  }
 
   // ── 3. platform icon bundles (canonical dark; see header note on ICO) ──
   // Packaged apps only (Electron installers consume these): specs opt in
   // with `"iconBundles": true`. Script repos ship no installers and do
   // not need OS icon bundles — logos/banners/socials above still ship.
-  if (spec.iconBundles !== true) {
+  if (!sections.has('icons')) {
+    log('⊘ platform icon bundles skipped (not in --only sections)');
+  } else if (spec.iconBundles !== true) {
     log('⊘ platform icon bundles skipped (spec.iconBundles not true)');
   } else {
   const fullMaster = path.join(iconsDir, 'fullbleed-master-1024.png');
@@ -345,7 +409,12 @@ async function main() {
   } // end iconBundles
 
   // ── 4. generated kit README ────────────────────────────────────────────
-  fs.writeFileSync(path.join(kit, 'README.md'), kitReadme(spec));
+  if (sections.has('readme')) {
+    fs.writeFileSync(path.join(kit, 'README.md'), kitReadme(spec));
+    if (!sections.has('banners')) log('note: kit README references banners/ assets that were not generated in this targeted run');
+  } else {
+    log('⊘ kit README skipped (not in --only sections)');
+  }
 
   // ── 5. copy the finished kit into the repo (only now do we touch it) ──
   if (noCopy) {
@@ -353,10 +422,12 @@ async function main() {
   } else {
     mkdirp(path.dirname(finalKit));
     fs.cpSync(kit, finalKit, { recursive: true });
-    fs.copyFileSync(
-      path.join(stageRoot, '.github', 'social-preview.png'),
-      path.join(path.dirname(finalKit), 'social-preview.png')
-    );
+    const stagedSocial = path.join(stageRoot, '.github', 'social-preview.png');
+    if (fs.existsSync(stagedSocial)) {
+      fs.copyFileSync(stagedSocial, path.join(path.dirname(finalKit), 'social-preview.png'));
+    } else {
+      log('note: no drop-in social preview generated in this targeted run — existing repo social-preview.png untouched');
+    }
     log(`copied → ${finalKit}`);
   }
   log(`done → staging ${stageRoot}`);
