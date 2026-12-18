@@ -1163,7 +1163,7 @@ jobs:
             exit 0
           fi
           ASSETS_AFTER=$(gh release view "$TAG" -R "${{ github.repository }}" --json assets --jq '.assets[].name')
-          ATTACHED_CSV=$(echo "$ASSETS_AFTER" | grep -E -- '-android\.apk$' | sort | paste -sd ',' -)
+          ATTACHED_CSV=$(echo "$ASSETS_AFTER" | grep -E -- '-android\.apk$' | sort | paste -sd ',' - || true)
           SLOT_NAME=android-apk HEADING='## 🤖 Android builds' ARCH_LABEL=apk MATCH_REGEX='-android\.apk$' \
           MANUAL_CMD='node scripts/build/android.mjs --apk' ATTACHED_CSV="$ATTACHED_CSV" RUN_URL="$RUN_URL" \
           python3 - <<'PYEOF'

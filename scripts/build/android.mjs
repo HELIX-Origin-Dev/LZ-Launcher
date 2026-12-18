@@ -110,6 +110,13 @@ async function main() {
   const gradlew = IS_WIN ? 'cmd.exe' : './gradlew';
   const gradleArgs = IS_WIN ? ['/d', '/c', 'gradlew.bat', gradleTask] : [gradleTask];
 
+  if (!IS_WIN && !DRY_RUN) {
+    const gradlewPath = path.join(androidDir, 'gradlew');
+    if (fs.existsSync(gradlewPath)) {
+      fs.chmodSync(gradlewPath, 0o755);
+    }
+  }
+
   await timed(SCOPE, `Gradle ${gradleTask}`, async () => {
     await run(gradlew, gradleArgs, {
       cwd: androidDir,
