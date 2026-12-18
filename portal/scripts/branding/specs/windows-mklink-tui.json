@@ -1,53 +1,368 @@
 {
   "name": "windows-mklink-tui",
+  "abbreviation": "WMT",
   "brandingDir": "../../../../../repos/windows-mklink-tui/.github/branding",
-  "profile": { "name": "helix-origin" },
+  "profile": {
+    "name": "helix-origin"
+  },
   "bannerTitle": "Windows MKLink TUI",
-  "titleLines": ["Windows", "MKLink TUI"],
-  "tagline": "Safe mklink Management — Links, Junctions, Hardlinks & Manifests",
+  "titleLines": [
+    "Windows",
+    "MKLink TUI"
+  ],
+  "tagline": "Safe mklink Management \u2014 Links, Junctions, Hardlinks & Manifests",
   "socialLines": [
     "PowerShell TUI & CLI for safe",
-    "mklink management — symlinks,",
+    "mklink management \u2014 symlinks,",
     "junctions, hardlinks & manifests."
   ],
-  "platforms": ["Windows"],
+  "platforms": [
+    "Windows"
+  ],
   "panelTitle": "EVERY MKLINK FEATURE, ONE SAFE TUI",
   "features": [
-    { "title": "Symlinks", "sub": "Files & directories" },
-    { "title": "Junctions", "sub": "Directory /J" },
-    { "title": "Hardlinks", "sub": "Files & siblings" },
-    { "title": "Validation", "sub": "Pre-flight previews" },
-    { "title": "Manifests", "sub": "Export & restore" },
-    { "title": "Scanner", "sub": "Find broken links" }
+    {
+      "title": "Symlinks",
+      "sub": "Files & directories"
+    },
+    {
+      "title": "Junctions",
+      "sub": "Directory /J"
+    },
+    {
+      "title": "Hardlinks",
+      "sub": "Files & siblings"
+    },
+    {
+      "title": "Validation",
+      "sub": "Pre-flight previews"
+    },
+    {
+      "title": "Manifests",
+      "sub": "Export & restore"
+    },
+    {
+      "title": "Scanner",
+      "sub": "Find broken links"
+    }
   ],
-  "strip": "Open Source  •  Pre-flight Validation  •  JSON Manifests  •  Safe Unlink",
+  "strip": "Open Source  \u2022  Pre-flight Validation  \u2022  JSON Manifests  \u2022  Safe Unlink",
   "domain": "windows-mklink-tui.helix-origin.club",
   "footer": "HELIX Origin   |   windows-mklink-tui.helix-origin.club",
-  "glyphBox": { "x": 16, "y": 28, "w": 96, "h": 72 },
+  "glyphBox": {
+    "x": 16,
+    "y": 28,
+    "w": 96,
+    "h": 72
+  },
   "logoOps": {
     "dark": [
-      { "op": "tile", "x": 5, "y": 5, "w": 118, "h": 118, "radius": 27.5, "fillFrom": "#131627", "fillTo": "#090B12", "fillAngle": 45, "strokeFrom": "#38BDF8", "strokeMid": "#818CF8", "strokeTo": "#F43F5E", "sw": 3.5 },
-      { "op": "glow", "cx": 64, "cy": 64, "r": 30, "color": "#38BDF8", "alpha": 0.18 },
-      { "op": "ellipse", "cx": 64, "cy": 104, "rx": 34, "ry": 5, "fill": "#000000", "alpha": 0.3 },
-      { "op": "polyline", "points": [[62, 52], [80, 34], [106, 64], [80, 94], [62, 76]], "stroke": "#818CF8", "sw": 11 },
-      { "op": "polyline", "points": [[66, 52], [48, 34], [22, 64], [48, 94], [66, 76]], "stroke": "#22D3EE", "sw": 11 },
-      { "op": "polyline", "points": [[64, 49], [80, 33], [101, 58]], "stroke": "#FFFFFF", "sw": 2.5, "alpha": 0.3 },
-      { "op": "polyline", "points": [[64, 49], [48, 33], [27, 58]], "stroke": "#FFFFFF", "sw": 2.5, "alpha": 0.35 },
-      { "op": "line", "x1": 48, "y1": 64, "x2": 80, "y2": 64, "stroke": "#F8FAFC", "sw": 4, "alpha": 0.95 },
-      { "op": "ring", "cx": 48, "cy": 64, "r": 6, "stroke": "#F8FAFC", "w": 3.5 },
-      { "op": "ring", "cx": 80, "cy": 64, "r": 6, "stroke": "#F8FAFC", "w": 3.5 }
+      {
+        "op": "tile",
+        "x": 5,
+        "y": 5,
+        "w": 118,
+        "h": 118,
+        "radius": 27.5,
+        "fillFrom": "#131627",
+        "fillTo": "#090B12",
+        "fillAngle": 45,
+        "strokeFrom": "#38BDF8",
+        "strokeMid": "#818CF8",
+        "strokeTo": "#F43F5E",
+        "sw": 3.5
+      },
+      {
+        "op": "glow",
+        "cx": 64,
+        "cy": 64,
+        "r": 30,
+        "color": "#38BDF8",
+        "alpha": 0.18
+      },
+      {
+        "op": "ellipse",
+        "cx": 64,
+        "cy": 104,
+        "rx": 34,
+        "ry": 5,
+        "fill": "#000000",
+        "alpha": 0.3
+      },
+      {
+        "op": "polyline",
+        "points": [
+          [
+            62,
+            52
+          ],
+          [
+            80,
+            34
+          ],
+          [
+            106,
+            64
+          ],
+          [
+            80,
+            94
+          ],
+          [
+            62,
+            76
+          ]
+        ],
+        "stroke": "#818CF8",
+        "sw": 11
+      },
+      {
+        "op": "polyline",
+        "points": [
+          [
+            66,
+            52
+          ],
+          [
+            48,
+            34
+          ],
+          [
+            22,
+            64
+          ],
+          [
+            48,
+            94
+          ],
+          [
+            66,
+            76
+          ]
+        ],
+        "stroke": "#22D3EE",
+        "sw": 11
+      },
+      {
+        "op": "polyline",
+        "points": [
+          [
+            64,
+            49
+          ],
+          [
+            80,
+            33
+          ],
+          [
+            101,
+            58
+          ]
+        ],
+        "stroke": "#FFFFFF",
+        "sw": 2.5,
+        "alpha": 0.3
+      },
+      {
+        "op": "polyline",
+        "points": [
+          [
+            64,
+            49
+          ],
+          [
+            48,
+            33
+          ],
+          [
+            27,
+            58
+          ]
+        ],
+        "stroke": "#FFFFFF",
+        "sw": 2.5,
+        "alpha": 0.35
+      },
+      {
+        "op": "line",
+        "x1": 48,
+        "y1": 64,
+        "x2": 80,
+        "y2": 64,
+        "stroke": "#F8FAFC",
+        "sw": 4,
+        "alpha": 0.95
+      },
+      {
+        "op": "ring",
+        "cx": 48,
+        "cy": 64,
+        "r": 6,
+        "stroke": "#F8FAFC",
+        "w": 3.5
+      },
+      {
+        "op": "ring",
+        "cx": 80,
+        "cy": 64,
+        "r": 6,
+        "stroke": "#F8FAFC",
+        "w": 3.5
+      }
     ],
     "light": [
-      { "op": "tile", "x": 5, "y": 5, "w": 118, "h": 118, "radius": 27.5, "fillFrom": "#FFFFFF", "fillTo": "#E2E8F0", "fillAngle": 45, "strokeFrom": "#38BDF8", "strokeMid": "#818CF8", "strokeTo": "#F43F5E", "sw": 3.5 },
-      { "op": "glow", "cx": 64, "cy": 64, "r": 30, "color": "#38BDF8", "alpha": 0.12 },
-      { "op": "ellipse", "cx": 64, "cy": 104, "rx": 34, "ry": 5, "fill": "#0F172A", "alpha": 0.15 },
-      { "op": "polyline", "points": [[62, 52], [80, 34], [106, 64], [80, 94], [62, 76]], "stroke": "#6366F1", "sw": 11 },
-      { "op": "polyline", "points": [[66, 52], [48, 34], [22, 64], [48, 94], [66, 76]], "stroke": "#0891B2", "sw": 11 },
-      { "op": "polyline", "points": [[64, 49], [80, 33], [101, 58]], "stroke": "#FFFFFF", "sw": 2.5, "alpha": 0.45 },
-      { "op": "polyline", "points": [[64, 49], [48, 33], [27, 58]], "stroke": "#FFFFFF", "sw": 2.5, "alpha": 0.5 },
-      { "op": "line", "x1": 48, "y1": 64, "x2": 80, "y2": 64, "stroke": "#1E293B", "sw": 4, "alpha": 0.95 },
-      { "op": "ring", "cx": 48, "cy": 64, "r": 6, "stroke": "#1E293B", "w": 3.5 },
-      { "op": "ring", "cx": 80, "cy": 64, "r": 6, "stroke": "#1E293B", "w": 3.5 }
+      {
+        "op": "tile",
+        "x": 5,
+        "y": 5,
+        "w": 118,
+        "h": 118,
+        "radius": 27.5,
+        "fillFrom": "#FFFFFF",
+        "fillTo": "#E2E8F0",
+        "fillAngle": 45,
+        "strokeFrom": "#38BDF8",
+        "strokeMid": "#818CF8",
+        "strokeTo": "#F43F5E",
+        "sw": 3.5
+      },
+      {
+        "op": "glow",
+        "cx": 64,
+        "cy": 64,
+        "r": 30,
+        "color": "#38BDF8",
+        "alpha": 0.12
+      },
+      {
+        "op": "ellipse",
+        "cx": 64,
+        "cy": 104,
+        "rx": 34,
+        "ry": 5,
+        "fill": "#0F172A",
+        "alpha": 0.15
+      },
+      {
+        "op": "polyline",
+        "points": [
+          [
+            62,
+            52
+          ],
+          [
+            80,
+            34
+          ],
+          [
+            106,
+            64
+          ],
+          [
+            80,
+            94
+          ],
+          [
+            62,
+            76
+          ]
+        ],
+        "stroke": "#6366F1",
+        "sw": 11
+      },
+      {
+        "op": "polyline",
+        "points": [
+          [
+            66,
+            52
+          ],
+          [
+            48,
+            34
+          ],
+          [
+            22,
+            64
+          ],
+          [
+            48,
+            94
+          ],
+          [
+            66,
+            76
+          ]
+        ],
+        "stroke": "#0891B2",
+        "sw": 11
+      },
+      {
+        "op": "polyline",
+        "points": [
+          [
+            64,
+            49
+          ],
+          [
+            80,
+            33
+          ],
+          [
+            101,
+            58
+          ]
+        ],
+        "stroke": "#FFFFFF",
+        "sw": 2.5,
+        "alpha": 0.45
+      },
+      {
+        "op": "polyline",
+        "points": [
+          [
+            64,
+            49
+          ],
+          [
+            48,
+            33
+          ],
+          [
+            27,
+            58
+          ]
+        ],
+        "stroke": "#FFFFFF",
+        "sw": 2.5,
+        "alpha": 0.5
+      },
+      {
+        "op": "line",
+        "x1": 48,
+        "y1": 64,
+        "x2": 80,
+        "y2": 64,
+        "stroke": "#1E293B",
+        "sw": 4,
+        "alpha": 0.95
+      },
+      {
+        "op": "ring",
+        "cx": 48,
+        "cy": 64,
+        "r": 6,
+        "stroke": "#1E293B",
+        "w": 3.5
+      },
+      {
+        "op": "ring",
+        "cx": 80,
+        "cy": 64,
+        "r": 6,
+        "stroke": "#1E293B",
+        "w": 3.5
+      }
     ]
   }
 }

@@ -162,10 +162,29 @@ function parseArgs(argv) {
     process.stdout.write('[branding] note: --variant auto-includes "dark" (drop-ins/icon bundles are dark-canonical)\n');
   }
   const toolkitDir = path.dirname(fileURLToPath(import.meta.url));
-  const specPath = specOverride
-    ? path.resolve(specOverride)
-    : path.join(toolkitDir, 'specs', `${path.basename(target)}.json`);
-  return { target, toolkitDir, specPath, engine, noCopy, sections, variants };
+  // Abbreviation fetch: a bare target matching a spec's `abbreviation`
+  // (case-insensitive) resolves that spec, so projects can be fetched by
+  // shorthand (e.g. DDCM, LZL, R34VP) instead of full name or slug.
+  const defaultSpecPath = path.join(toolkitDir, 'specs', `${path.basename(target)}.json`);
+  let specByAbbreviation = false;
+  let specPath = specOverride ? path.resolve(specOverride) : defaultSpecPath;
+  if (!specOverride && !fs.existsSync(defaultSpecPath)) {
+    const specsDir = path.join(toolkitDir, 'specs');
+    if (fs.existsSync(specsDir)) {
+      const wanted = path.basename(target).toLowerCase();
+      for (const f of fs.readdirSync(specsDir).filter((f) => f.endsWith('.json'))) {
+        try {
+          const s = JSON.parse(fs.readFileSync(path.join(specsDir, f), 'utf8'));
+          if (s.abbreviation && s.abbreviation.toLowerCase() === wanted) {
+            specPath = path.join(specsDir, f);
+            specByAbbreviation = true;
+            break;
+          }
+        } catch { /* skip unreadable spec */ }
+      }
+    }
+  }
+  return { target, toolkitDir, specPath, engine, noCopy, sections, variants, specByAbbreviation };
 }
 
 function loadSpec(specPath) {
@@ -189,7 +208,7 @@ const copy = (src, dst) => {
 };
 
 async function main() {
-  const { target, toolkitDir, specPath, engine, noCopy, sections, variants } = parseArgs(process.argv.slice(2));
+  const { target, toolkitDir, specPath, engine, noCopy, sections, variants, specByAbbreviation } = parseArgs(process.argv.slice(2));
   const spec = loadSpec(specPath);
 
   // brandingDir guard: each spec declares its repo's branding folder as a
@@ -209,7 +228,9 @@ async function main() {
       ].find((p) => fs.existsSync(p)) ?? path.resolve(toolkitDir, '..', '..', 'repos', target);
   let repoDir;
   if (derivedRepoDir) {
-    if (path.resolve(targetRepoDir) !== path.resolve(derivedRepoDir)) {
+    if (specByAbbreviation) {
+      log(`note: target "${target}" resolved by abbreviation via spec "${spec.name}"`);
+    } else if (path.resolve(targetRepoDir) !== path.resolve(derivedRepoDir)) {
       throw new Error(
         `brandingDir mismatch: spec "${spec.name}" targets ${derivedRepoDir} but the argument resolved to ${targetRepoDir} — refusing to generate into the wrong repo`
       );

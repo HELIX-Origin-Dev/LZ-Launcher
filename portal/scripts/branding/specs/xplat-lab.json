@@ -1,71 +1,720 @@
 {
   "name": "xplat-lab",
+  "abbreviation": "XL",
   "brandingDir": "../../../../../repos/xplat-lab/.github/branding",
-  "profile": { "name": "helix-origin" },
+  "profile": {
+    "name": "helix-origin"
+  },
   "bannerTitle": "XPlat Lab",
-  "titleLines": ["XPlat", "Lab"],
+  "titleLines": [
+    "XPlat",
+    "Lab"
+  ],
   "tagline": "Fetchable, checksum-verified Linux test environments",
   "socialLines": [
     "Command-line & TUI tooling that fetches,",
     "checksum-verifies, and launches Linux test",
-    "environments — on Windows, macOS, and Linux."
+    "environments \u2014 on Windows, macOS, and Linux."
   ],
-  "platforms": ["Windows", "macOS", "Linux"],
+  "platforms": [
+    "Windows",
+    "macOS",
+    "Linux"
+  ],
   "panelTitle": "EVERY TEST ENVIRONMENT, ONE COMMAND",
   "features": [
-    { "title": "Images", "sub": "Ubuntu & Debian, verified" },
-    { "title": "Instances", "sub": "Named & isolated" },
-    { "title": "Backends", "sub": "QEMU or Docker" },
-    { "title": "Checksums", "sub": "Distro-verified downloads" },
-    { "title": "TUI", "sub": "Live two-pane control" },
-    { "title": "Locales", "sub": "Fluent i18n, 8 catalogs" }
+    {
+      "title": "Images",
+      "sub": "Ubuntu & Debian, verified"
+    },
+    {
+      "title": "Instances",
+      "sub": "Named & isolated"
+    },
+    {
+      "title": "Backends",
+      "sub": "QEMU or Docker"
+    },
+    {
+      "title": "Checksums",
+      "sub": "Distro-verified downloads"
+    },
+    {
+      "title": "TUI",
+      "sub": "Live two-pane control"
+    },
+    {
+      "title": "Locales",
+      "sub": "Fluent i18n, 8 catalogs"
+    }
   ],
-  "strip": "Open Source  •  Checksum-Verified  •  QEMU & Docker  •  Fluent Locales",
+  "strip": "Open Source  \u2022  Checksum-Verified  \u2022  QEMU & Docker  \u2022  Fluent Locales",
   "domain": "xplat-lab.helix-origin.club",
   "footer": "HELIX Origin   |   xplat-lab.helix-origin.club",
-  "glyphBox": { "x": 16, "y": 26, "w": 96, "h": 70 },
+  "glyphBox": {
+    "x": 16,
+    "y": 26,
+    "w": 96,
+    "h": 70
+  },
   "logoOps": {
     "dark": [
-      { "op": "tile", "x": 5, "y": 5, "w": 118, "h": 118, "radius": 27.5, "fillFrom": "#131627", "fillTo": "#090B12", "fillAngle": 45, "strokeFrom": "#38BDF8", "strokeMid": "#818CF8", "strokeTo": "#F43F5E", "sw": 3.5 },
-      { "op": "polyline", "points": [[16, 64], [22.4, 51], [40, 41.5], [64, 38], [88, 41.5], [105.6, 51], [112, 64]], "stroke": "#38BDF8", "sw": 3, "alpha": 0.85 },
-      { "op": "polyline", "points": [[112, 64], [109.1, 72.9], [94.9, 83.9], [64, 90], [33.1, 83.9], [18.9, 72.9], [16, 64]], "stroke": "#38BDF8", "sw": 3, "alpha": 0.55 },
-      { "op": "ellipse", "cx": 64, "cy": 100, "rx": 30, "ry": 6, "fill": "#000000", "alpha": 0.22 },
-      { "op": "poly", "points": [[64, 26], [94, 43], [64, 60], [34, 43]], "fillGrad": { "from": "#38BDF8", "to": "#818CF8", "angle": 45 } },
-      { "op": "poly", "points": [[34, 43], [64, 60], [64, 96], [34, 79]], "fillGrad": { "from": "#818CF8", "to": "#6366F1", "angle": 90 } },
-      { "op": "poly", "points": [[64, 60], [94, 43], [94, 79], [64, 96]], "fillGrad": { "from": "#818CF8", "to": "#F43F5E", "angle": 90 } },
-      { "op": "poly", "points": [[64, 60], [94, 79], [64, 96]], "fill": "#FFFFFF", "alpha": 0.06 },
-      { "op": "poly", "points": [[34, 43], [64, 96], [34, 79]], "fill": "#FFFFFF", "alpha": 0.05 },
-      { "op": "dot", "cx": 52, "cy": 40, "r": 2.2, "fill": "#FFFFFF" },
-      { "op": "dot", "cx": 64, "cy": 46, "r": 2.2, "fill": "#FFFFFF" },
-      { "op": "dot", "cx": 76, "cy": 40, "r": 2.2, "fill": "#FFFFFF" },
-      { "op": "line", "x1": 64, "y1": 60, "x2": 64, "y2": 96, "stroke": "#FFFFFF", "sw": 1.5, "alpha": 0.28 },
-      { "op": "polyline", "points": [[34, 43], [64, 26], [94, 43]], "stroke": "#FFFFFF", "sw": 2, "alpha": 0.8 },
-      { "op": "polyline", "points": [[44, 68], [52, 75], [44, 82]], "stroke": "#FFFFFF", "sw": 3, "alpha": 0.95 },
-      { "op": "line", "x1": 56, "y1": 82, "x2": 60, "y2": 82, "stroke": "#FFFFFF", "sw": 3, "alpha": 0.95 },
-      { "op": "polyline", "points": [[72, 68], [79, 76], [90, 62]], "stroke": "#FFFFFF", "sw": 3, "alpha": 0.95 },
-      { "op": "dot", "cx": 105.6, "cy": 51, "r": 4, "fill": "#F43F5E" },
-      { "op": "dot", "cx": 105.6, "cy": 51, "r": 1.8, "fill": "#FFFFFF" }
+      {
+        "op": "tile",
+        "x": 5,
+        "y": 5,
+        "w": 118,
+        "h": 118,
+        "radius": 27.5,
+        "fillFrom": "#131627",
+        "fillTo": "#090B12",
+        "fillAngle": 45,
+        "strokeFrom": "#38BDF8",
+        "strokeMid": "#818CF8",
+        "strokeTo": "#F43F5E",
+        "sw": 3.5
+      },
+      {
+        "op": "polyline",
+        "points": [
+          [
+            16,
+            64
+          ],
+          [
+            22.4,
+            51
+          ],
+          [
+            40,
+            41.5
+          ],
+          [
+            64,
+            38
+          ],
+          [
+            88,
+            41.5
+          ],
+          [
+            105.6,
+            51
+          ],
+          [
+            112,
+            64
+          ]
+        ],
+        "stroke": "#38BDF8",
+        "sw": 3,
+        "alpha": 0.85
+      },
+      {
+        "op": "polyline",
+        "points": [
+          [
+            112,
+            64
+          ],
+          [
+            109.1,
+            72.9
+          ],
+          [
+            94.9,
+            83.9
+          ],
+          [
+            64,
+            90
+          ],
+          [
+            33.1,
+            83.9
+          ],
+          [
+            18.9,
+            72.9
+          ],
+          [
+            16,
+            64
+          ]
+        ],
+        "stroke": "#38BDF8",
+        "sw": 3,
+        "alpha": 0.55
+      },
+      {
+        "op": "ellipse",
+        "cx": 64,
+        "cy": 100,
+        "rx": 30,
+        "ry": 6,
+        "fill": "#000000",
+        "alpha": 0.22
+      },
+      {
+        "op": "poly",
+        "points": [
+          [
+            64,
+            26
+          ],
+          [
+            94,
+            43
+          ],
+          [
+            64,
+            60
+          ],
+          [
+            34,
+            43
+          ]
+        ],
+        "fillGrad": {
+          "from": "#38BDF8",
+          "to": "#818CF8",
+          "angle": 45
+        }
+      },
+      {
+        "op": "poly",
+        "points": [
+          [
+            34,
+            43
+          ],
+          [
+            64,
+            60
+          ],
+          [
+            64,
+            96
+          ],
+          [
+            34,
+            79
+          ]
+        ],
+        "fillGrad": {
+          "from": "#818CF8",
+          "to": "#6366F1",
+          "angle": 90
+        }
+      },
+      {
+        "op": "poly",
+        "points": [
+          [
+            64,
+            60
+          ],
+          [
+            94,
+            43
+          ],
+          [
+            94,
+            79
+          ],
+          [
+            64,
+            96
+          ]
+        ],
+        "fillGrad": {
+          "from": "#818CF8",
+          "to": "#F43F5E",
+          "angle": 90
+        }
+      },
+      {
+        "op": "poly",
+        "points": [
+          [
+            64,
+            60
+          ],
+          [
+            94,
+            79
+          ],
+          [
+            64,
+            96
+          ]
+        ],
+        "fill": "#FFFFFF",
+        "alpha": 0.06
+      },
+      {
+        "op": "poly",
+        "points": [
+          [
+            34,
+            43
+          ],
+          [
+            64,
+            96
+          ],
+          [
+            34,
+            79
+          ]
+        ],
+        "fill": "#FFFFFF",
+        "alpha": 0.05
+      },
+      {
+        "op": "dot",
+        "cx": 52,
+        "cy": 40,
+        "r": 2.2,
+        "fill": "#FFFFFF"
+      },
+      {
+        "op": "dot",
+        "cx": 64,
+        "cy": 46,
+        "r": 2.2,
+        "fill": "#FFFFFF"
+      },
+      {
+        "op": "dot",
+        "cx": 76,
+        "cy": 40,
+        "r": 2.2,
+        "fill": "#FFFFFF"
+      },
+      {
+        "op": "line",
+        "x1": 64,
+        "y1": 60,
+        "x2": 64,
+        "y2": 96,
+        "stroke": "#FFFFFF",
+        "sw": 1.5,
+        "alpha": 0.28
+      },
+      {
+        "op": "polyline",
+        "points": [
+          [
+            34,
+            43
+          ],
+          [
+            64,
+            26
+          ],
+          [
+            94,
+            43
+          ]
+        ],
+        "stroke": "#FFFFFF",
+        "sw": 2,
+        "alpha": 0.8
+      },
+      {
+        "op": "polyline",
+        "points": [
+          [
+            44,
+            68
+          ],
+          [
+            52,
+            75
+          ],
+          [
+            44,
+            82
+          ]
+        ],
+        "stroke": "#FFFFFF",
+        "sw": 3,
+        "alpha": 0.95
+      },
+      {
+        "op": "line",
+        "x1": 56,
+        "y1": 82,
+        "x2": 60,
+        "y2": 82,
+        "stroke": "#FFFFFF",
+        "sw": 3,
+        "alpha": 0.95
+      },
+      {
+        "op": "polyline",
+        "points": [
+          [
+            72,
+            68
+          ],
+          [
+            79,
+            76
+          ],
+          [
+            90,
+            62
+          ]
+        ],
+        "stroke": "#FFFFFF",
+        "sw": 3,
+        "alpha": 0.95
+      },
+      {
+        "op": "dot",
+        "cx": 105.6,
+        "cy": 51,
+        "r": 4,
+        "fill": "#F43F5E"
+      },
+      {
+        "op": "dot",
+        "cx": 105.6,
+        "cy": 51,
+        "r": 1.8,
+        "fill": "#FFFFFF"
+      }
     ],
     "light": [
-      { "op": "tile", "x": 5, "y": 5, "w": 118, "h": 118, "radius": 27.5, "fillFrom": "#FFFFFF", "fillTo": "#E2E8F0", "fillAngle": 45, "strokeFrom": "#38BDF8", "strokeMid": "#818CF8", "strokeTo": "#F43F5E", "sw": 3.5 },
-      { "op": "polyline", "points": [[16, 64], [22.4, 51], [40, 41.5], [64, 38], [88, 41.5], [105.6, 51], [112, 64]], "stroke": "#0284C7", "sw": 3, "alpha": 0.85 },
-      { "op": "polyline", "points": [[112, 64], [109.1, 72.9], [94.9, 83.9], [64, 90], [33.1, 83.9], [18.9, 72.9], [16, 64]], "stroke": "#0284C7", "sw": 3, "alpha": 0.6 },
-      { "op": "ellipse", "cx": 64, "cy": 100, "rx": 30, "ry": 6, "fill": "#0F172A", "alpha": 0.12 },
-      { "op": "poly", "points": [[64, 26], [94, 43], [64, 60], [34, 43]], "fillGrad": { "from": "#38BDF8", "to": "#818CF8", "angle": 45 } },
-      { "op": "poly", "points": [[34, 43], [64, 60], [64, 96], [34, 79]], "fillGrad": { "from": "#818CF8", "to": "#6366F1", "angle": 90 } },
-      { "op": "poly", "points": [[64, 60], [94, 43], [94, 79], [64, 96]], "fillGrad": { "from": "#E11D48", "to": "#F43F5E", "angle": 90 } },
-      { "op": "poly", "points": [[64, 60], [94, 79], [64, 96]], "fill": "#FFFFFF", "alpha": 0.07 },
-      { "op": "poly", "points": [[34, 43], [64, 96], [34, 79]], "fill": "#FFFFFF", "alpha": 0.06 },
-      { "op": "dot", "cx": 52, "cy": 40, "r": 2.2, "fill": "#FFFFFF" },
-      { "op": "dot", "cx": 64, "cy": 46, "r": 2.2, "fill": "#FFFFFF" },
-      { "op": "dot", "cx": 76, "cy": 40, "r": 2.2, "fill": "#FFFFFF" },
-      { "op": "line", "x1": 64, "y1": 60, "x2": 64, "y2": 96, "stroke": "#FFFFFF", "sw": 1.5, "alpha": 0.35 },
-      { "op": "polyline", "points": [[34, 43], [64, 26], [94, 43]], "stroke": "#FFFFFF", "sw": 2, "alpha": 0.9 },
-      { "op": "polyline", "points": [[44, 68], [52, 75], [44, 82]], "stroke": "#FFFFFF", "sw": 3, "alpha": 0.98 },
-      { "op": "line", "x1": 56, "y1": 82, "x2": 60, "y2": 82, "stroke": "#FFFFFF", "sw": 3, "alpha": 0.98 },
-      { "op": "polyline", "points": [[72, 68], [79, 76], [90, 62]], "stroke": "#FFFFFF", "sw": 3, "alpha": 0.98 },
-      { "op": "dot", "cx": 105.6, "cy": 51, "r": 4, "fill": "#E11D48" },
-      { "op": "dot", "cx": 105.6, "cy": 51, "r": 1.8, "fill": "#FFFFFF" }
+      {
+        "op": "tile",
+        "x": 5,
+        "y": 5,
+        "w": 118,
+        "h": 118,
+        "radius": 27.5,
+        "fillFrom": "#FFFFFF",
+        "fillTo": "#E2E8F0",
+        "fillAngle": 45,
+        "strokeFrom": "#38BDF8",
+        "strokeMid": "#818CF8",
+        "strokeTo": "#F43F5E",
+        "sw": 3.5
+      },
+      {
+        "op": "polyline",
+        "points": [
+          [
+            16,
+            64
+          ],
+          [
+            22.4,
+            51
+          ],
+          [
+            40,
+            41.5
+          ],
+          [
+            64,
+            38
+          ],
+          [
+            88,
+            41.5
+          ],
+          [
+            105.6,
+            51
+          ],
+          [
+            112,
+            64
+          ]
+        ],
+        "stroke": "#0284C7",
+        "sw": 3,
+        "alpha": 0.85
+      },
+      {
+        "op": "polyline",
+        "points": [
+          [
+            112,
+            64
+          ],
+          [
+            109.1,
+            72.9
+          ],
+          [
+            94.9,
+            83.9
+          ],
+          [
+            64,
+            90
+          ],
+          [
+            33.1,
+            83.9
+          ],
+          [
+            18.9,
+            72.9
+          ],
+          [
+            16,
+            64
+          ]
+        ],
+        "stroke": "#0284C7",
+        "sw": 3,
+        "alpha": 0.6
+      },
+      {
+        "op": "ellipse",
+        "cx": 64,
+        "cy": 100,
+        "rx": 30,
+        "ry": 6,
+        "fill": "#0F172A",
+        "alpha": 0.12
+      },
+      {
+        "op": "poly",
+        "points": [
+          [
+            64,
+            26
+          ],
+          [
+            94,
+            43
+          ],
+          [
+            64,
+            60
+          ],
+          [
+            34,
+            43
+          ]
+        ],
+        "fillGrad": {
+          "from": "#38BDF8",
+          "to": "#818CF8",
+          "angle": 45
+        }
+      },
+      {
+        "op": "poly",
+        "points": [
+          [
+            34,
+            43
+          ],
+          [
+            64,
+            60
+          ],
+          [
+            64,
+            96
+          ],
+          [
+            34,
+            79
+          ]
+        ],
+        "fillGrad": {
+          "from": "#818CF8",
+          "to": "#6366F1",
+          "angle": 90
+        }
+      },
+      {
+        "op": "poly",
+        "points": [
+          [
+            64,
+            60
+          ],
+          [
+            94,
+            43
+          ],
+          [
+            94,
+            79
+          ],
+          [
+            64,
+            96
+          ]
+        ],
+        "fillGrad": {
+          "from": "#E11D48",
+          "to": "#F43F5E",
+          "angle": 90
+        }
+      },
+      {
+        "op": "poly",
+        "points": [
+          [
+            64,
+            60
+          ],
+          [
+            94,
+            79
+          ],
+          [
+            64,
+            96
+          ]
+        ],
+        "fill": "#FFFFFF",
+        "alpha": 0.07
+      },
+      {
+        "op": "poly",
+        "points": [
+          [
+            34,
+            43
+          ],
+          [
+            64,
+            96
+          ],
+          [
+            34,
+            79
+          ]
+        ],
+        "fill": "#FFFFFF",
+        "alpha": 0.06
+      },
+      {
+        "op": "dot",
+        "cx": 52,
+        "cy": 40,
+        "r": 2.2,
+        "fill": "#FFFFFF"
+      },
+      {
+        "op": "dot",
+        "cx": 64,
+        "cy": 46,
+        "r": 2.2,
+        "fill": "#FFFFFF"
+      },
+      {
+        "op": "dot",
+        "cx": 76,
+        "cy": 40,
+        "r": 2.2,
+        "fill": "#FFFFFF"
+      },
+      {
+        "op": "line",
+        "x1": 64,
+        "y1": 60,
+        "x2": 64,
+        "y2": 96,
+        "stroke": "#FFFFFF",
+        "sw": 1.5,
+        "alpha": 0.35
+      },
+      {
+        "op": "polyline",
+        "points": [
+          [
+            34,
+            43
+          ],
+          [
+            64,
+            26
+          ],
+          [
+            94,
+            43
+          ]
+        ],
+        "stroke": "#FFFFFF",
+        "sw": 2,
+        "alpha": 0.9
+      },
+      {
+        "op": "polyline",
+        "points": [
+          [
+            44,
+            68
+          ],
+          [
+            52,
+            75
+          ],
+          [
+            44,
+            82
+          ]
+        ],
+        "stroke": "#FFFFFF",
+        "sw": 3,
+        "alpha": 0.98
+      },
+      {
+        "op": "line",
+        "x1": 56,
+        "y1": 82,
+        "x2": 60,
+        "y2": 82,
+        "stroke": "#FFFFFF",
+        "sw": 3,
+        "alpha": 0.98
+      },
+      {
+        "op": "polyline",
+        "points": [
+          [
+            72,
+            68
+          ],
+          [
+            79,
+            76
+          ],
+          [
+            90,
+            62
+          ]
+        ],
+        "stroke": "#FFFFFF",
+        "sw": 3,
+        "alpha": 0.98
+      },
+      {
+        "op": "dot",
+        "cx": 105.6,
+        "cy": 51,
+        "r": 4,
+        "fill": "#E11D48"
+      },
+      {
+        "op": "dot",
+        "cx": 105.6,
+        "cy": 51,
+        "r": 1.8,
+        "fill": "#FFFFFF"
+      }
     ]
   }
 }

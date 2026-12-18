@@ -1,43 +1,188 @@
 {
   "name": "helix-test-lab",
+  "abbreviation": "HTL",
   "brandingDir": "../../../../../repos/helix-test-lab/.github/branding",
-  "profile": { "name": "helix-origin" },
+  "profile": {
+    "name": "helix-origin"
+  },
   "bannerTitle": "HELIX Test Lab",
-  "titleLines": ["HELIX", "Test Lab"],
+  "titleLines": [
+    "HELIX",
+    "Test Lab"
+  ],
   "tagline": "Cross-Platform Test Gate for Every HELIX Origin App",
   "socialLines": [
-    "One workflow, three operating systems —",
+    "One workflow, three operating systems \u2014",
     "the same suite on Windows, macOS and",
     "Linux. A green run on one OS is never enough."
   ],
-  "platforms": ["Windows", "macOS", "Linux"],
+  "platforms": [
+    "Windows",
+    "macOS",
+    "Linux"
+  ],
   "panelTitle": "EVERY RUN, EVERY OS",
   "features": [
-    { "title": "Windows", "sub": "Local dev-host gate" },
-    { "title": "Linux", "sub": "Test VM & CI runner" },
-    { "title": "macOS", "sub": "CI-only leg" },
-    { "title": "Matrix", "sub": "Reusable workflow" },
-    { "title": "Secrets", "sub": "Org-wide, synced" },
-    { "title": "Gate", "sub": "One command, both executors" }
+    {
+      "title": "Windows",
+      "sub": "Local dev-host gate"
+    },
+    {
+      "title": "Linux",
+      "sub": "Test VM & CI runner"
+    },
+    {
+      "title": "macOS",
+      "sub": "CI-only leg"
+    },
+    {
+      "title": "Matrix",
+      "sub": "Reusable workflow"
+    },
+    {
+      "title": "Secrets",
+      "sub": "Org-wide, synced"
+    },
+    {
+      "title": "Gate",
+      "sub": "One command, both executors"
+    }
   ],
-  "strip": "Open Source  •  3-OS Matrix  •  Local VM Gate  •  Org Secrets",
+  "strip": "Open Source  \u2022  3-OS Matrix  \u2022  Local VM Gate  \u2022  Org Secrets",
   "domain": "github.com/HELIX-Origin-Dev/helix-test-lab",
   "footer": "HELIX Origin   |   github.com/HELIX-Origin-Dev/helix-test-lab",
-  "glyphBox": { "x": 38, "y": 48, "w": 52, "h": 46 },
+  "glyphBox": {
+    "x": 38,
+    "y": 48,
+    "w": 52,
+    "h": 46
+  },
   "logoOps": {
     "dark": [
-      { "op": "tile", "x": 5, "y": 5, "w": 118, "h": 118, "radius": 27.5, "fillFrom": "#131627", "fillTo": "#090B12", "fillAngle": 45, "strokeFrom": "#38BDF8", "strokeMid": "#818CF8", "strokeTo": "#F43F5E", "sw": 3.5 },
-      { "op": "tile", "x": 40, "y": 58, "w": 9, "h": 34, "radius": 4, "fill": "#38BDF8" },
-      { "op": "tile", "x": 59, "y": 54, "w": 9, "h": 38, "radius": 4, "fill": "#818CF8" },
-      { "op": "tile", "x": 78, "y": 50, "w": 9, "h": 42, "radius": 4, "fill": "#F43F5E" },
-      { "op": "polyline", "points": [[42, 72], [60, 88], [88, 52]], "stroke": "#F8FAFC", "sw": 7 }
+      {
+        "op": "tile",
+        "x": 5,
+        "y": 5,
+        "w": 118,
+        "h": 118,
+        "radius": 27.5,
+        "fillFrom": "#131627",
+        "fillTo": "#090B12",
+        "fillAngle": 45,
+        "strokeFrom": "#38BDF8",
+        "strokeMid": "#818CF8",
+        "strokeTo": "#F43F5E",
+        "sw": 3.5
+      },
+      {
+        "op": "tile",
+        "x": 40,
+        "y": 58,
+        "w": 9,
+        "h": 34,
+        "radius": 4,
+        "fill": "#38BDF8"
+      },
+      {
+        "op": "tile",
+        "x": 59,
+        "y": 54,
+        "w": 9,
+        "h": 38,
+        "radius": 4,
+        "fill": "#818CF8"
+      },
+      {
+        "op": "tile",
+        "x": 78,
+        "y": 50,
+        "w": 9,
+        "h": 42,
+        "radius": 4,
+        "fill": "#F43F5E"
+      },
+      {
+        "op": "polyline",
+        "points": [
+          [
+            42,
+            72
+          ],
+          [
+            60,
+            88
+          ],
+          [
+            88,
+            52
+          ]
+        ],
+        "stroke": "#F8FAFC",
+        "sw": 7
+      }
     ],
     "light": [
-      { "op": "tile", "x": 5, "y": 5, "w": 118, "h": 118, "radius": 27.5, "fillFrom": "#FFFFFF", "fillTo": "#E2E8F0", "fillAngle": 45, "strokeFrom": "#38BDF8", "strokeMid": "#818CF8", "strokeTo": "#F43F5E", "sw": 3.5 },
-      { "op": "tile", "x": 40, "y": 58, "w": 9, "h": 34, "radius": 4, "fill": "#0284C7" },
-      { "op": "tile", "x": 59, "y": 54, "w": 9, "h": 38, "radius": 4, "fill": "#4F46E5" },
-      { "op": "tile", "x": 78, "y": 50, "w": 9, "h": 42, "radius": 4, "fill": "#E11D48" },
-      { "op": "polyline", "points": [[42, 72], [60, 88], [88, 52]], "stroke": "#0F172A", "sw": 7 }
+      {
+        "op": "tile",
+        "x": 5,
+        "y": 5,
+        "w": 118,
+        "h": 118,
+        "radius": 27.5,
+        "fillFrom": "#FFFFFF",
+        "fillTo": "#E2E8F0",
+        "fillAngle": 45,
+        "strokeFrom": "#38BDF8",
+        "strokeMid": "#818CF8",
+        "strokeTo": "#F43F5E",
+        "sw": 3.5
+      },
+      {
+        "op": "tile",
+        "x": 40,
+        "y": 58,
+        "w": 9,
+        "h": 34,
+        "radius": 4,
+        "fill": "#0284C7"
+      },
+      {
+        "op": "tile",
+        "x": 59,
+        "y": 54,
+        "w": 9,
+        "h": 38,
+        "radius": 4,
+        "fill": "#4F46E5"
+      },
+      {
+        "op": "tile",
+        "x": 78,
+        "y": 50,
+        "w": 9,
+        "h": 42,
+        "radius": 4,
+        "fill": "#E11D48"
+      },
+      {
+        "op": "polyline",
+        "points": [
+          [
+            42,
+            72
+          ],
+          [
+            60,
+            88
+          ],
+          [
+            88,
+            52
+          ]
+        ],
+        "stroke": "#0F172A",
+        "sw": 7
+      }
     ]
   }
 }

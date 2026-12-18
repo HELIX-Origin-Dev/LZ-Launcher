@@ -1,6 +1,7 @@
 {
   "exclude": false,
   "display_name": "LZ Launcher",
+  "abbreviation": "LZL",
   "category": "Apps",
   "fallback_description": "Clean, account-free cross-platform desktop storefront, two-tier multi-host download manager, and game library for LewdZone.",
   "featured": true,

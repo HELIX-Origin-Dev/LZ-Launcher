@@ -1,5 +1,6 @@
 {
   "name": "lz-launcher",
+  "abbreviation": "LZL",
   "brandingDir": "../../../../../repos/lz-launcher/.github/branding",
   "dmg": true,
   "iconBundles": true,
@@ -49,7 +50,7 @@
       "sub": "Ad & popup blocking"
     }
   ],
-  "strip": "Open Source  •  Smart Install  •  Safe Download View  •  AdShield",
+  "strip": "Open Source  \u2022  Smart Install  \u2022  Safe Download View  \u2022  AdShield",
   "domain": "lz-launcher.helix-origin.club",
   "footer": "HELIX Origin   |   lz-launcher.helix-origin.club",
   "glyphBox": {
