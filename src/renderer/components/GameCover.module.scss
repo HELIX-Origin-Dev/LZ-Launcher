@@ -37,6 +37,7 @@
   right: t.$space-2;
   display: flex;
   justify-content: space-between;
+  align-items: flex-start;
   gap: t.$space-2;
   pointer-events: none;
 }
@@ -44,6 +45,7 @@
 .topLeft,
 .topRight {
   display: flex;
+  align-items: flex-start;
   gap: t.$space-2;
   flex-wrap: wrap;
 }

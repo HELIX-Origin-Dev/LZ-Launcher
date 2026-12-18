@@ -16,6 +16,7 @@ import {
 } from 'lucide-react';
 import type { AppSettings, DownloadStage, DownloadTask } from '../../shared/types';
 import { formatBytes, formatEta, formatSpeed, type BadgeTone } from '../../shared/format';
+import { SafeImage } from '../components/SafeImage';
 import { Button } from '../components/ui/Button';
 import { Badge } from '../components/ui/Badge';
 import { EmptyState } from '../components/ui/EmptyState';
@@ -215,7 +216,7 @@ export function DownloadsPage({ downloads, settings, navigate, openGame }: Downl
                 <div className={styles.top}>
                   <div className={styles.left}>
                     {task.gameCover && (
-                      <img src={task.gameCover} alt={task.gameTitle} data-thumb="" className={styles.thumb} />
+                      <SafeImage src={task.gameCover} alt={task.gameTitle} thumb className={styles.thumb} />
                     )}
                     <div className={styles.titleGroup}>
                       <h3 onClick={() => openGame(task.gameSlug)}>{task.gameTitle}</h3>

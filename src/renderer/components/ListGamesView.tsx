@@ -15,6 +15,7 @@ import {
 import type { GameSummary, ProfileListItem } from '../../shared/types';
 import { isSlugTitle, normalizeGameSummary } from '../../shared/gameSummary';
 import { GameCover } from './GameCover';
+import { SafeImage } from './SafeImage';
 import { Button } from './ui/Button';
 import { EmptyState } from './ui/EmptyState';
 import styles from './ListGamesView.module.scss';
@@ -296,18 +297,16 @@ export function ListGamesView({
                     aria-label={`Preview ${game.title}`}
                     aria-pressed={active}
                   >
-                    {game.coverUrl ? (
-                      <img
-                        className={`${styles.rowThumb} ${blur ? styles.blurred : ''}`}
-                        src={game.coverUrl}
-                        alt=""
-                        loading="lazy"
-                      />
-                    ) : (
-                      <span className={styles.rowThumbFallback}>
-                        <Gamepad2 size={20} />
-                      </span>
-                    )}
+                    <SafeImage
+                      src={game.coverUrl}
+                      loading="lazy"
+                      className={`${styles.rowThumb} ${blur ? styles.blurred : ''}`}
+                      fallback={
+                        <span className={styles.rowThumbFallback}>
+                          <Gamepad2 size={20} />
+                        </span>
+                      }
+                    />
                     <span className={styles.rowBody}>
                       <strong>{game.title}</strong>
                       {meta && <span className={styles.rowMeta}>{meta}</span>}
@@ -364,12 +363,11 @@ export function ListGamesView({
               {previewShots.length > 0 && (
                 <div className={styles.previewThumbs} aria-hidden="true">
                   {previewShots.slice(0, 4).map((src, i) => (
-                    <img
+                    <SafeImage
                       key={`${src}-${i}`}
-                      className={`${styles.previewThumb} ${blur ? styles.blurred : ''}`}
                       src={src}
-                      alt=""
                       loading="lazy"
+                      className={`${styles.previewThumb} ${blur ? styles.blurred : ''}`}
                     />
                   ))}
                 </div>

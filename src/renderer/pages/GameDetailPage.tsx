@@ -33,6 +33,7 @@ import type {
 import { getGameStateTone, getPlatformLabel } from '../../shared/format';
 import { LEWDZONE_BASE_URL } from '../../shared/lewdzoneParser';
 import { GameCard } from '../components/GameCard';
+import { SafeImage } from '../components/SafeImage';
 import { MirrorPickerModal } from '../components/MirrorPickerModal';
 import { Button } from '../components/ui/Button';
 import { Badge } from '../components/ui/Badge';
@@ -422,7 +423,9 @@ export function GameDetailPage({
   return (
     <div className={styles.page}>
       <section className={styles.banner}>
-        {game.coverUrl && <img src={game.coverUrl} alt={game.title} data-thumb="" className={styles.bannerImg} />}
+        {game.coverUrl && (
+          <SafeImage src={game.coverUrl} alt={game.title} thumb className={styles.bannerImg} />
+        )}
         <div className={styles.bannerOverlay} />
 
         <div className={styles.bannerInner}>
@@ -589,7 +592,7 @@ export function GameDetailPage({
               <div className={styles.gallery}>
                 {game.screenshots.map((src) => (
                   <button key={src} type="button" className={styles.shotBtn} onClick={() => setLightboxImg(src)}>
-                    <img src={src} alt={`${game.title} screenshot`} loading="lazy" data-thumb="" />
+                    <SafeImage src={src} alt={`${game.title} screenshot`} loading="lazy" thumb />
                   </button>
                 ))}
               </div>
@@ -1125,7 +1128,7 @@ export function GameDetailPage({
 
       {lightboxImg && (
         <div className={styles.lightbox} onClick={() => setLightboxImg(null)} role="presentation">
-          <img src={lightboxImg} alt="Full resolution preview" />
+          <SafeImage src={lightboxImg} alt="Full resolution preview" />
         </div>
       )}
     </div>

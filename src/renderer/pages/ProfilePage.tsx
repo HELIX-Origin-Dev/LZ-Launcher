@@ -22,6 +22,7 @@ import type {
 import { formatPlaytime, getPlatformLabel } from '../../shared/format';
 import { isSlugTitle, normalizeGameSummary } from '../../shared/gameSummary';
 import { GameCard } from '../components/GameCard';
+import { SafeImage } from '../components/SafeImage';
 import { ListGamesView, profileListViewProps } from '../components/ListGamesView';
 import { Button } from '../components/ui/Button';
 import { Badge } from '../components/ui/Badge';
@@ -423,13 +424,16 @@ export function ProfilePage({ authState, library, navigate, openGame }: ProfileP
                   onClick={() => setSelectedList(item)}
                   aria-label={`Open list ${item.title}`}
                 >
-                  {item.coverUrl ? (
-                    <img className={styles.listThumb} src={item.coverUrl} alt="" loading="lazy" />
-                  ) : (
-                    <span className={styles.listIcon}>
-                      {item.visibility === 'System' ? <Clock size={18} /> : <List size={18} />}
-                    </span>
-                  )}
+                  <SafeImage
+                    src={item.coverUrl}
+                    loading="lazy"
+                    className={styles.listThumb}
+                    fallback={
+                      <span className={styles.listIcon}>
+                        {item.visibility === 'System' ? <Clock size={18} /> : <List size={18} />}
+                      </span>
+                    }
+                  />
                   <span className={styles.listBody}>
                     <span className={styles.listTitleRow}>
                       <strong>{item.title}</strong>
@@ -492,13 +496,17 @@ export function ProfilePage({ authState, library, navigate, openGame }: ProfileP
               {favorites.map((game) => (
                 <div key={game.slug} className={styles.gameRow}>
                   <button type="button" className={styles.gameMain} onClick={() => openGame(game.slug)}>
-                    {game.coverUrl ? (
-                      <img src={game.coverUrl} alt="" loading="lazy" data-thumb="" className={styles.cover} />
-                    ) : (
-                      <span className={styles.coverFallback}>
-                        <Gamepad2 size={16} />
-                      </span>
-                    )}
+                    <SafeImage
+                      src={game.coverUrl}
+                      loading="lazy"
+                      thumb
+                      className={styles.cover}
+                      fallback={
+                        <span className={styles.coverFallback}>
+                          <Gamepad2 size={16} />
+                        </span>
+                      }
+                    />
                     <span className={styles.gameMeta}>
                       <strong>{game.title}</strong>
                       <span>
@@ -535,13 +543,17 @@ export function ProfilePage({ authState, library, navigate, openGame }: ProfileP
               {recent.map((game) => (
                 <div key={game.slug} className={styles.gameRow}>
                   <button type="button" className={styles.gameMain} onClick={() => openGame(game.slug)}>
-                    {game.coverUrl ? (
-                      <img src={game.coverUrl} alt="" loading="lazy" data-thumb="" className={styles.cover} />
-                    ) : (
-                      <span className={styles.coverFallback}>
-                        <Gamepad2 size={16} />
-                      </span>
-                    )}
+                    <SafeImage
+                      src={game.coverUrl}
+                      loading="lazy"
+                      thumb
+                      className={styles.cover}
+                      fallback={
+                        <span className={styles.coverFallback}>
+                          <Gamepad2 size={16} />
+                        </span>
+                      }
+                    />
                     <span className={styles.gameMeta}>
                       <strong>{game.title}</strong>
                       <span>{formatPlaytime(game.playtimeSeconds)} played</span>

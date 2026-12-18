@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { ArrowUp, ExternalLink, Inbox, RefreshCw } from 'lucide-react';
 import type { GameRequestItem, GameRequestStatus, LewdZoneAuthState } from '../../shared/types';
+import { SafeImage } from '../components/SafeImage';
 import { Button } from '../components/ui/Button';
 import { EmptyState } from '../components/ui/EmptyState';
 import styles from './RequestsPage.module.scss';
@@ -215,13 +216,16 @@ export function RequestsPage({ authState, navigate, notify }: RequestsPageProps)
                   {voting ? <RefreshCw size={15} className={styles.spinning} /> : <ArrowUp size={16} />}
                   <span>{request.votes.toLocaleString()}</span>
                 </button>
-                {request.coverUrl ? (
-                  <img className={styles.cover} src={request.coverUrl} alt="" loading="lazy" />
-                ) : (
-                  <div className={styles.coverPlaceholder}>
-                    <Inbox size={20} />
-                  </div>
-                )}
+                <SafeImage
+                  src={request.coverUrl}
+                  loading="lazy"
+                  className={styles.cover}
+                  fallback={
+                    <div className={styles.coverPlaceholder}>
+                      <Inbox size={20} />
+                    </div>
+                  }
+                />
                 <div className={styles.requestDetails}>
                   <a
                     className={styles.requestTitle}

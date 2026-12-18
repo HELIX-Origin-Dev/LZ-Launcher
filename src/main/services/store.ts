@@ -67,6 +67,45 @@ function getDefaultSettings(): AppSettings {
   };
 }
 
+/**
+ * Legacy path migration: installs from before the LewdZone Launcher →
+ * LZ Launcher rename persisted library/downloads/install paths containing
+ * the old app-name segment (e.g. `<Local>\LewdZone Launcher\Games\<slug>`),
+ * and merged settings keep winning over current defaults forever. Remap
+ * that exact segment to the current app name in persisted paths so those
+ * libraries resolve under `LZ Launcher` again. Only the segment is
+ * rewritten — parent roots and tails are user data layout, left untouched.
+ * Returns true when anything changed (caller persists the migration).
+ */
+function migrateLegacyPaths(settings: AppSettings, library: Record<string, LibraryGame>): boolean {
+  const LEGACY_SEGMENT = 'LewdZone Launcher';
+  const CURRENT_SEGMENT = 'LZ Launcher';
+  const remap = (value: string | undefined): string | undefined => {
+    if (!value) return value;
+    if (!value.split(/[\\/]/).includes(LEGACY_SEGMENT)) return value;
+    return value
+      .split(/[\\/]/)
+      .map((seg) => (seg === LEGACY_SEGMENT ? CURRENT_SEGMENT : seg))
+      .join(path.sep);
+  };
+  let changed = false;
+  for (const key of ['libraryDir', 'downloadsDir'] as const) {
+    const next = remap(settings[key]);
+    if (next !== undefined && next !== settings[key]) {
+      settings[key] = next;
+      changed = true;
+    }
+  }
+  for (const game of Object.values(library)) {
+    const next = remap(game.installDir);
+    if (next !== undefined && next !== game.installDir) {
+      game.installDir = next;
+      changed = true;
+    }
+  }
+  return changed;
+}
+
 function createInitialState(): StoreState {
   return {
     settings: getDefaultSettings(),
@@ -151,6 +190,13 @@ export function initStore(): Promise<void> {
       };
     } catch {
       // First run or unreadable store: keep in-memory defaults
+    }
+
+    // Legacy-name path migration (see migrateLegacyPaths): rewrite any
+    // persisted LewdZone Launcher segments to LZ Launcher and persist the
+    // corrected settings/library once.
+    if (state && migrateLegacyPaths(state.settings, state.library)) {
+      persist();
     }
 
     const s = ensureMemoryState();

@@ -3,17 +3,19 @@
 // The packaged Electron distribution (exe + DLLs + app.asar + embedded
 // NSIS engine) is zipped into this exe as the "embedded.zip" resource,
 // with a "stamp.txt" build marker. On run, the payload is extracted to
-// %TEMP%\HELIX-Origin\LZ Launcher Setup\<stamp>\ (reused when the stamp
-// matches), the real installer exe is started with the original arguments,
-// and its exit code is propagated. Extraction cache lives in temp and
-// is left for the OS to clean; the deliverable the user carries is
-// this one exe only.
+// %LOCALAPPDATA%\HELIX-Origin\LZ Launcher Setup\<stamp>\ (persistent cache —
+// survives temp cleanup; reused when the stamp matches), a splash is
+// shown while a first-time extraction runs (so the wait never looks
+// like a hang), the real installer exe is started with the original
+// arguments, and its exit code is propagated.
 using System;
 using System.Diagnostics;
+using System.Drawing;
 using System.IO;
 using System.IO.Compression;
 using System.Reflection;
 using System.Text;
+using System.Threading;
 using System.Windows.Forms;
 
 internal static class Program
@@ -69,14 +71,42 @@ internal static class Program
         }
     }
 
+    /// <summary>
+    /// First-run extraction (~hundreds of MB) behind a small splash, so
+    /// the one-time wait reads as progress instead of a silent hang.
+    /// Extraction runs on a worker thread while the splash pumps messages.
+    /// </summary>
+    private static void ExtractWithSplash(string root)
+    {
+        Exception error = null;
+        var splash = new SplashForm("LZ Launcher Setup");
+        var worker = new Thread(() =>
+        {
+            try { ExtractPayload(root); }
+            catch (Exception ex) { error = ex; }
+            finally
+            {
+                try { splash.BeginInvoke((Action)(() => splash.Close())); }
+                catch { /* splash handle may already be gone */ }
+            }
+        });
+        splash.Load += (s, e) => worker.Start();
+        Application.Run(splash);
+        worker.Join();
+        if (error != null) throw error;
+    }
+
     [STAThread]
     private static int Main(string[] args)
     {
         try
         {
             string stamp = ReadStamp();
+            string baseDir = Environment.GetFolderPath(
+                Environment.SpecialFolder.LocalApplicationData);
+            if (string.IsNullOrEmpty(baseDir)) baseDir = Path.GetTempPath();
             string root = Path.Combine(
-                Path.GetTempPath(), "HELIX-Origin", "LZ Launcher Setup", stamp);
+                baseDir, "HELIX-Origin", "LZ Launcher Setup", stamp);
             string exe = Path.Combine(root, "LZ Launcher Setup.exe");
             string marker = Path.Combine(root, ".stamp");
             bool fresh =
@@ -85,7 +115,7 @@ internal static class Program
                 File.ReadAllText(marker).Trim() != stamp;
             if (fresh)
             {
-                ExtractPayload(root);
+                ExtractWithSplash(root);
                 File.WriteAllText(marker, stamp);
             }
 
@@ -116,5 +146,39 @@ internal static class Program
                 MessageBoxIcon.Error);
             return 1;
         }
+    }
+}
+
+/// <summary>Minimal borderless splash shown during first-run extraction.</summary>
+internal sealed class SplashForm : Form
+{
+    public SplashForm(string appName)
+    {
+        Text = appName;
+        FormBorderStyle = FormBorderStyle.None;
+        StartPosition = FormStartPosition.CenterScreen;
+        ShowInTaskbar = true;
+        BackColor = Color.FromArgb(11, 13, 20);
+        ClientSize = new Size(380, 130);
+
+        var title = new Label
+        {
+            AutoSize = true,
+            ForeColor = Color.White,
+            Font = new Font("Segoe UI", 13f, FontStyle.Bold),
+            Text = appName,
+            Location = new Point(24, 22),
+        };
+        var sub = new Label
+        {
+            AutoSize = true,
+            ForeColor = Color.FromArgb(182, 190, 206),
+            Font = new Font("Segoe UI", 9f),
+            Text = "Preparing installer — first launch extracts the built-in files (one-time only).",
+            Location = new Point(24, 54),
+            MaximumSize = new Size(332, 0),
+        };
+        Controls.Add(title);
+        Controls.Add(sub);
     }
 }

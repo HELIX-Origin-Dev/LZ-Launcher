@@ -23,6 +23,7 @@ import type {
 } from '../../shared/types';
 import { formatBytes, formatPlaytime, getGameStateTone } from '../../shared/format';
 import { GameCard } from '../components/GameCard';
+import { SafeImage } from '../components/SafeImage';
 import { Button } from '../components/ui/Button';
 import { Badge } from '../components/ui/Badge';
 import { EmptyState } from '../components/ui/EmptyState';
@@ -174,7 +175,7 @@ export function DashboardPage({
       {spotlight && (
         <section className={styles.hero}>
           {spotlight.coverUrl && (
-            <img src={spotlight.coverUrl} alt={spotlight.title} data-thumb="" className={styles.heroBg} />
+            <SafeImage src={spotlight.coverUrl} alt={spotlight.title} thumb className={styles.heroBg} />
           )}
           <div className={styles.heroGradient} />
           <div className={styles.heroContent}>
@@ -322,13 +323,17 @@ export function DashboardPage({
                     className={styles.continueMain}
                     onClick={() => openGame(game.slug)}
                   >
-                    {game.coverUrl ? (
-                      <img src={game.coverUrl} alt="" loading="lazy" data-thumb="" className={styles.cover} />
-                    ) : (
-                      <span className={styles.coverFallback}>
-                        <Gamepad2 size={18} />
-                      </span>
-                    )}
+                    <SafeImage
+                      src={game.coverUrl}
+                      loading="lazy"
+                      thumb
+                      className={styles.cover}
+                      fallback={
+                        <span className={styles.coverFallback}>
+                          <Gamepad2 size={18} />
+                        </span>
+                      }
+                    />
                     <span className={styles.continueMeta}>
                       <strong>{game.title}</strong>
                       <span>
@@ -385,13 +390,17 @@ export function DashboardPage({
                     className={styles.continueMain}
                     onClick={() => navigate({ page: 'downloads' })}
                   >
-                    {task.gameCover ? (
-                      <img src={task.gameCover} alt="" loading="lazy" data-thumb="" className={styles.cover} />
-                    ) : (
-                      <span className={styles.coverFallback}>
-                        <Download size={18} />
-                      </span>
-                    )}
+                    <SafeImage
+                      src={task.gameCover}
+                      loading="lazy"
+                      thumb
+                      className={styles.cover}
+                      fallback={
+                        <span className={styles.coverFallback}>
+                          <Download size={18} />
+                        </span>
+                      }
+                    />
                     <span className={styles.continueMeta}>
                       <strong>{task.gameTitle}</strong>
                       <span>

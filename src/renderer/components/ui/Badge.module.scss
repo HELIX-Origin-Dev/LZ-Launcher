@@ -2,6 +2,7 @@
 
 .badge {
   display: inline-flex;
+  flex: none;
   align-items: center;
   gap: t.$space-1;
   padding: 2px t.$space-2;

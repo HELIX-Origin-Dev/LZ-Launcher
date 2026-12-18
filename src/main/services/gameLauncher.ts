@@ -289,7 +289,7 @@ export function openAdBlockedWebGame(title: string, url: string, slug?: string):
   const win = new BrowserWindow({
     width: 1280,
     height: 820,
-    title: `${title} — LewdZone Launcher (Ad-Blocked)`,
+    title: `${title} — LZ Launcher (Ad-Blocked)`,
     backgroundColor: '#09090d',
     autoHideMenuBar: true,
     webPreferences: {
@@ -385,7 +385,7 @@ export async function launchLibraryGame(slug: string): Promise<{ ok: boolean; er
     const win = new BrowserWindow({
       width: 1280,
       height: 820,
-      title: `${game.title} — LewdZone Launcher`,
+      title: `${game.title} — LZ Launcher`,
       backgroundColor: '#09090d',
       autoHideMenuBar: true,
       webPreferences: {

@@ -12,6 +12,17 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [0.8.4] - 2026-12-18
+
+### Fixed
+
+- **Card status pills no longer stretch:** cover overlay badges (`Installed`/`Finished`/`Ongoing`) rendered as oversized blobs when the opposite corner wrapped to two rows — the overlay row now top-aligns and badges never stretch (`align-items: flex-start`, badge `flex: none`).
+- **Broken thumbnails fixed (shared SafeImage handler):** every remote cover/art surface now renders through one handler — load failures after a src change reset state and degrade to the themed fallback (or a transparent pixel) instead of the browser broken-image glyph; `GameCover` refactored onto it (its failed state no longer sticks across hover-cycled previews).
+- **Title-bar icon refreshed:** `src/renderer/assets/app-icon.png` was the pre-regeneration mark — re-copied from the current branding kit (256px dark) so the title bar shows the new game-controller artwork.
+- **Legacy default-path migration:** persisted settings/library paths containing the old `LewdZone Launcher` segment (pre-rename installs) are remapped to `LZ Launcher` on load — affected libraries resolve again instead of pointing at dead folders; launched-game window titles and install toasts also drop the old name.
+- **Exit can no longer hang on background flushes:** the quit-time store/download-queue/vault flush is bounded by a 3s deadline, so tray Quit exits on the first attempt even if a background writer stalls (previously a stalled flush left the app alive until Quit was clicked again).
+- **Installer first launch:** the single-file setup stub now shows a splash while the one-time payload extraction runs and keeps the extraction cache under `%LOCALAPPDATA%\HELIX-Origin\` instead of `%TEMP%` (survives temp cleanup, so repeat launches stay instant).
+
 ## [0.8.3] - 2026-12-18
 
 ### Changed

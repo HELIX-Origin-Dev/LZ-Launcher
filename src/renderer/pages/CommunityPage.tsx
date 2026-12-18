@@ -22,6 +22,7 @@ import type {
   ProfileListItem,
 } from '../../shared/types';
 import { ListGamesView, profileListViewProps } from '../components/ListGamesView';
+import { SafeImage } from '../components/SafeImage';
 import { Badge } from '../components/ui/Badge';
 import { Button } from '../components/ui/Button';
 import { EmptyState } from '../components/ui/EmptyState';
@@ -161,10 +162,9 @@ export function CommunityPage({ openGame, blur, notify }: CommunityPageProps) {
                 {dev.covers.length > 0 ? (
                   <span className={styles.devCovers}>
                     {dev.covers.map((src, i) => (
-                      <img
-                        key={i}
+                      <SafeImage
+                        key={`${src}-${i}`}
                         src={src}
-                        alt=""
                         loading="lazy"
                         className={blur ? styles.blurred : ''}
                       />
@@ -207,18 +207,16 @@ export function CommunityPage({ openGame, blur, notify }: CommunityPageProps) {
                 onClick={() => setSelectedList(item)}
                 aria-label={`Open list ${item.title}`}
               >
-                {item.coverUrl ? (
-                  <img
-                    className={`${styles.listCover} ${blur ? styles.blurred : ''}`}
-                    src={item.coverUrl}
-                    alt=""
-                    loading="lazy"
-                  />
-                ) : (
-                  <div className={styles.listCoverPlaceholder}>
-                    <List size={22} />
-                  </div>
-                )}
+                <SafeImage
+                  src={item.coverUrl}
+                  loading="lazy"
+                  className={`${styles.listCover} ${blur ? styles.blurred : ''}`}
+                  fallback={
+                    <div className={styles.listCoverPlaceholder}>
+                      <List size={22} />
+                    </div>
+                  }
+                />
                 <span className={styles.listDetails}>
                   <strong>{item.title}</strong>
                   {item.description && <span>{item.description}</span>}

@@ -1022,7 +1022,7 @@ async function finalizeInstall(
         title: existing ? `${game.title} Updated` : `${game.title} Ready to Play`,
         body: existing
           ? `Updated in-place to v${game.version || 'latest'} with saves preserved.`
-          : `Installed to your Library. Click to open LewdZone Launcher.`,
+          : `Installed to your Library. Click to open LZ Launcher.`,
       });
       n.on('click', () => {
         if (mainWindowRef && !mainWindowRef.isDestroyed()) {

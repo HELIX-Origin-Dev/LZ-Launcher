@@ -455,7 +455,13 @@ function beginLifecycle(): void {
     if (cleanedUpOnQuit) return;
     event.preventDefault();
     cleanedUpOnQuit = true;
-    void Promise.allSettled([flushStore(), flushDownloadQueue(), flushCredentialsVault()]).finally(() => {
+    // Bound the flush: background writers (download queue, vault, store)
+    // must never be able to hang exit — tray Quit used to need a second
+    // attempt when a flush stalled. Whichever settles first wins; the
+    // cleanedUpOnQuit bypass above remains as the manual escape hatch.
+    const flushed = Promise.allSettled([flushStore(), flushDownloadQueue(), flushCredentialsVault()]);
+    const flushDeadline = new Promise((resolve) => setTimeout(resolve, 3000));
+    void Promise.race([flushed, flushDeadline]).finally(() => {
       app.quit();
     });
   });
