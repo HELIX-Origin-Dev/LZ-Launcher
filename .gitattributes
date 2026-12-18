@@ -1,13 +1,22 @@
-# HELIX Origin line-ending standard: LF in the repo and on checkout,
-# independent of platform and local autocrlf settings. Renormalized
-# files are committed once; after that Git enforces LF automatically.
+# ════════════════════════════════════════════════════════════════════════════
+#  Git attributes
+#
+#  Grouped by purpose (HELIX Origin grouped format). Line endings are
+#  normalized to LF in the repo and on checkout, independent of
+#  platform and local autocrlf settings. Renormalized files are
+#  committed once; after that Git enforces LF automatically.
+# ════════════════════════════════════════════════════════════════════════════
+
+# ── Text normalization ───────────────────────────────────────────────────────
 * text=auto eol=lf
 
-# Windows batch files keep CRLF working copies (cmd.exe label parsing).
+# ── Windows batch ────────────────────────────────────────────────────────────
+# cmd.exe label parsing needs CRLF working copies; the repo stores LF.
 *.bat text eol=crlf
 *.cmd text eol=crlf
 
-# Binary assets: never normalized.
+# ── Binary assets ────────────────────────────────────────────────────────────
+# Never normalized.
 *.png binary
 *.jpg binary
 *.jpeg binary
