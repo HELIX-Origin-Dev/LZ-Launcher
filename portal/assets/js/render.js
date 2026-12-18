@@ -382,7 +382,7 @@ export function renderFeaturedSpotlight(repos, onOpenRelease) {
     }
     const titleCol = el('div');
     titleCol.appendChild(el('div', 'repo-category', `Flagship • ${item.category}`));
-    titleCol.appendChild(el('h3', 'repo-name', item.displayName));
+    titleCol.appendChild(el('h3', 'repo-name', item.displayName + (item.abbreviation ? ' (' + item.abbreviation + ')' : '')));
     head.appendChild(titleCol);
     body.appendChild(head);
 
@@ -494,7 +494,7 @@ export function renderRepoGrid(repos, onOpenRelease) {
       );
     }
     const nameWrap = el('div');
-    nameWrap.appendChild(el('h3', 'repo-name', repo.displayName));
+    nameWrap.appendChild(el('h3', 'repo-name', repo.displayName + (repo.abbreviation ? ' (' + repo.abbreviation + ')' : '')));
     nameWrap.appendChild(el('div', 'repo-category', repo.category));
     ident.appendChild(nameWrap);
     top.appendChild(ident);

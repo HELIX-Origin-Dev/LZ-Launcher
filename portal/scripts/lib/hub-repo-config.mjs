@@ -36,6 +36,7 @@ const META_FIELDS = [
   ['docs_title', 'docsTitle'],
   ['docs_url', 'docsUrl'],
   ['category', 'category'],
+  ['abbreviation', 'abbreviation'],
 ];
 
 function authHeaders(token, accept) {

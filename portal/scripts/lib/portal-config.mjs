@@ -119,6 +119,7 @@ export function applySiteConfig(rootDir) {
       str('previewImage', 'preview_image');
       str('previewImageLight', 'preview_image_light');
       str('category', 'category');
+      str('abbreviation', 'abbreviation');
       if (typeof meta.featured === 'boolean') out.featured = meta.featured;
       if (Array.isArray(meta.platforms)) out.platforms = meta.platforms.map(String);
       if (Array.isArray(meta.topics)) out.topics = meta.topics.map(String);
