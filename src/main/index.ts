@@ -46,8 +46,10 @@ import { hardenSessionPermissions } from './services/security';
 import log, { initAppLogger } from './services/appLogger';
 import { clampWindowGeometry } from './services/windowSizing';
 import { GAME_METADATA_ZIP, scanConfiguredFolders } from './services/libraryScan';
-import { getWindowIconImage } from './services/appIcon';
-import { readZipEntryMatching } from './services/sidecarZip';
+import { applyWindowIcon, getWindowIconImage } from './services/appIcon';
+import { readZipEntryMatchingAsync } from './services/sidecarZip';
+import { disposeParseWorker } from './services/parseWorkerClient';
+import { disposeBrowserApiEngine } from './services/lewdzoneClient';
 
 /**
  * Compiled layout, relative to `dist-electron/main/`:
@@ -123,9 +125,9 @@ function registerSidecarProtocol(): void {
       const zipPath = path.join(installDir, GAME_METADATA_ZIP);
       const hit =
         kind === 'cover'
-          ? readZipEntryMatching(zipPath, (n) => n.startsWith('images/cover.'))
+          ? await readZipEntryMatchingAsync(zipPath, (n) => n.startsWith('images/cover.'))
           : kind === 'shot'
-            ? readZipEntryMatching(zipPath, (n) => n.startsWith(`images/screenshots/${parts[2]}.`))
+            ? await readZipEntryMatchingAsync(zipPath, (n) => n.startsWith(`images/screenshots/${parts[2]}.`))
             : null;
       if (!hit) return new Response('not found', { status: 404 });
       const ext = hit.name.split('.').pop()?.toLowerCase() || '';
@@ -298,9 +300,11 @@ function createWindow(): BrowserWindow {
     },
   });
 
-  // Belt and braces (NH-reader pattern): the `icon` option is honoured
-  // inconsistently across platforms/dev launches, so apply it explicitly.
-  if (winIcon) win.setIcon(winIcon);
+  // Belt and braces: the `icon` option is honoured inconsistently
+  // across platforms/dev launches, so apply it explicitly (and fall
+  // back to the app executable's embedded icon if no branding file was
+  // found).
+  applyWindowIcon(win, winIcon);
 
   // Navigation policy: the window may only ever show app surface
   // (dev server / packaged renderer). Anything else is blocked;
@@ -333,13 +337,22 @@ function createWindow(): BrowserWindow {
     return { action: 'deny' };
   });
 
-  win.once('ready-to-show', () => win.show());
+  win.once('ready-to-show', () => {
+    applyWindowIcon(win, winIcon);
+    win.show();
+  });
 
   const devUrl = rendererUrl();
   if (devUrl) {
-    void win.loadURL(devUrl);
+    void win.loadURL(devUrl).then(() => {
+      if (!win.isDestroyed()) win.webContents.openDevTools({ mode: 'detach' });
+    });
   } else {
-    void win.loadFile(RENDERER_HTML);
+    void win.loadFile(RENDERER_HTML).then(() => {
+      if (process.env.NODE_ENV === 'development' && !win.isDestroyed()) {
+        win.webContents.openDevTools({ mode: 'detach' });
+      }
+    });
   }
 
   mainWindow = win;
@@ -448,6 +461,8 @@ function beginLifecycle(): void {
   app.on('before-quit', () => {
     isQuitting = true;
     globalShortcut.unregisterAll();
+    disposeParseWorker();
+    disposeBrowserApiEngine();
   });
 
   let cleanedUpOnQuit = false;

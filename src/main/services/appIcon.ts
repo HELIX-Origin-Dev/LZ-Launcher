@@ -5,7 +5,7 @@
  * (repo layout in dev; `app.asar.unpacked` in packaged builds — the
  * packager ships build/icons unpacked alongside the asar).
  */
-import { app, nativeImage, type NativeImage } from 'electron';
+import { app, type BrowserWindow, nativeImage, type NativeImage } from 'electron';
 import fs from 'node:fs';
 import path from 'node:path';
 import { getPlatform } from '../platform';
@@ -61,17 +61,64 @@ export function getWindowIconImage(): NativeImage | undefined {
       dir = parent;
     }
   }
-  // Prefer the .ico itself on Windows; PNG sibling only as fallback.
+  // Prefer the .ico itself on Windows; PNG sibling only as fallback if
+  // absent or if .ico decodes empty.
   const pngCandidates = candidates.map((c) => c.replace(/\.ico$/i, '.png'));
-  const iconPath = [...candidates, ...pngCandidates].find((candidate) => fs.existsSync(candidate));
-  if (!iconPath) {
-    log.warn(`[main] no window icon found (${rel}) — falling back to the Electron default`);
-    return undefined;
+  const seen = new Set<string>();
+  const existing: string[] = [];
+  for (const candidate of [...candidates, ...pngCandidates]) {
+    if (seen.has(candidate)) continue;
+    seen.add(candidate);
+    if (!fs.existsSync(candidate)) continue;
+    existing.push(candidate);
+    const image = nativeImage.createFromPath(candidate);
+    if (!image.isEmpty()) return image;
   }
-  const image = nativeImage.createFromPath(iconPath);
-  if (image.isEmpty()) {
-    log.warn(`[main] window icon at ${iconPath} decoded empty — falling back to the Electron default`);
-    return undefined;
+  if (existing.length === 0) {
+    log.warn(`[main] no window icon found (${rel}) — falling back to the app executable icon`);
+  } else {
+    log.warn(
+      `[main] window icon(s) decoded empty (${existing.join(', ')}) — falling back to the app executable icon`
+    );
   }
-  return image;
+  return undefined;
+}
+
+/**
+ * Apply the resolved branding icon to a BrowserWindow. On Windows,
+ * passing the verified `.ico` file path lets Electron load the true
+ * multi-resolution Win32 HICON (16/24/32/48/256) directly via
+ * `LoadImageW` for sharp taskbar/Alt-Tab rendering. When packaged and
+ * no icon file is found under `build/icons/`, extract the embedded icon
+ * from the packaged app executable (`process.execPath`, e.g.
+ * `LZ Launcher.exe`) — never fall back to the stock Electron framework exe.
+ */
+export function applyWindowIcon(win: BrowserWindow, preloaded?: NativeImage): void {
+  const iconPath = resolveAppIconPath();
+  const img = preloaded ?? getWindowIconImage();
+  if (iconPath && img && !img.isEmpty()) {
+    win.setIcon(getPlatform().id === 'windows' && /\.ico$/i.test(iconPath) ? iconPath : img);
+    return;
+  }
+  if (img && !img.isEmpty()) {
+    win.setIcon(img);
+    return;
+  }
+  const execBase = path.basename(process.execPath).toLowerCase();
+  if (!app.isPackaged || execBase === 'electron.exe' || execBase === 'electron') {
+    log.error('[main] window icon missing — refusing to fall back to framework electron binary');
+    return;
+  }
+  void app
+    .getFileIcon(process.execPath, { size: 'large' })
+    .then((exeIcon) => {
+      if (!exeIcon.isEmpty() && !win.isDestroyed()) {
+        win.setIcon(exeIcon);
+      }
+    })
+    .catch((err) => {
+      log.warn(
+        `[main] failed to extract app executable icon from ${process.execPath}: ${err instanceof Error ? err.message : String(err)}`
+      );
+    });
 }

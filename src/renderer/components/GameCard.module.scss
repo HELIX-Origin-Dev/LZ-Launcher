@@ -3,16 +3,19 @@
 .card {
   display: flex;
   flex-direction: column;
+  align-items: stretch;
+  width: 100%;
+  padding: 0;
+  min-width: 0;
   text-align: left;
   background: t.$gradient-panel;
   border: 1px solid t.$color-border-strong;
   border-radius: t.$radius-lg;
   box-shadow: t.$shadow-inset-bevel;
   overflow: hidden;
-  transition: transform t.$duration-base, border-color t.$duration-base;
+  transition: border-color t.$duration-base;
 
   &:hover {
-    transform: translateY(-2px);
     border-color: t.$color-accent;
   }
 }
@@ -30,33 +33,40 @@
 .body {
   display: flex;
   flex-direction: column;
-  gap: t.$space-1;
-  padding: t.$space-3;
+  gap: 0.25rem;
+  padding: 0.45rem 0.5rem;
 }
 
 .titleRow {
   display: flex;
   align-items: baseline;
-  gap: t.$space-2;
+  gap: 0.3rem;
 }
 
 .title {
-  font-size: t.$font-size-md;
-  white-space: nowrap;
+  font-size: 0.78rem;
+  line-height: 1.25;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  -webkit-box-orient: vertical;
   overflow: hidden;
-  text-overflow: ellipsis;
+  word-break: break-word;
 }
 
 .version {
-  font-size: t.$font-size-xs;
+  font-size: 0.65rem;
   color: t.$color-accent-text;
   font-weight: t.$font-weight-semibold;
   flex: none;
 }
 
 .developer {
-  font-size: t.$font-size-sm;
+  font-size: 0.68rem;
   color: t.$color-text-subtle;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .excerpt {

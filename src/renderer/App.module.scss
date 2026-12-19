@@ -93,6 +93,41 @@
   -webkit-app-region: drag;
 }
 
+.titlebarLeft {
+  display: flex;
+  align-items: center;
+  gap: t.$space-2;
+}
+
+.backButton {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border-radius: t.$radius-sm;
+  border: 1px solid t.$color-bar-edge-dark;
+  background: t.$gradient-btn;
+  box-shadow: t.$shadow-inset-bevel;
+  color: t.$color-text;
+  cursor: pointer;
+  -webkit-app-region: no-drag;
+
+  &:hover:not(:disabled) {
+    background: t.$gradient-btn-hover;
+  }
+
+  &:active:not(:disabled) {
+    background: t.$gradient-btn-pressed;
+    box-shadow: t.$shadow-inset-pressed;
+  }
+
+  &:disabled {
+    opacity: 0.4;
+    cursor: default;
+  }
+}
+
 .brand {
   display: flex;
   align-items: center;

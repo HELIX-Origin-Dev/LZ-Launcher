@@ -67,6 +67,27 @@ export interface CatalogResult {
   games: GameSummary[];
 }
 
+export interface LzFeedPageRequest {
+  query: CatalogQuery;
+  /** 1-based UI page number. */
+  page: number;
+  /** Exact UI slot count (32 = 4 rows × 8 cols on desktop, 10 on mobile). */
+  pageSize: number;
+  /** True only on explicit user Refresh to drop the local pool for this scope. */
+  forceRefresh?: boolean;
+}
+
+export interface LzFeedPageResponse {
+  games: GameSummary[];
+  page: number;
+  pageSize: number;
+  totalPages: number;
+  hasNext: boolean;
+  title: string;
+  /** Number of upstream catalog pages fetched to satisfy this request (0 on pool hit). */
+  fetchedUpstreamPages: number;
+}
+
 export interface HomeData {
   featured: GameSummary[];
   popular: GameSummary[];

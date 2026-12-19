@@ -34,6 +34,7 @@ function bundleOptions() {
   return {
     entryPoints: [
       { in: path.join(ROOT_DIR, 'src/main/index.ts'), out: 'main/index' },
+      { in: path.join(ROOT_DIR, 'src/main/workers/parseWorker.ts'), out: 'main/workers/parseWorker' },
       { in: path.join(ROOT_DIR, 'src/preload/index.ts'), out: 'preload/index' },
     ],
     outdir: path.join(ROOT_DIR, 'dist-electron'),

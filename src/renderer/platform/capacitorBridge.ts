@@ -1132,8 +1132,50 @@ export function installCapacitorBridge(): boolean {
         if (hit) return hit;
         const html = await fetchHtml(url);
         const res = parseCatalogHtml(html, page);
-        memSet(key, res, 3 * 60 * 1000);
+        memSet(key, res, 10 * 60 * 1000);
         return res;
+      },
+      getFeedPage: async (req) => {
+        const page = Math.max(1, Math.floor(req.page || 1));
+        const pageSize = Math.max(1, Math.min(64, Math.floor(req.pageSize || 8)));
+        const query = req.query ?? {};
+        const start = (page - 1) * pageSize;
+        const end = page * pageSize;
+        const seen = new Set<string>();
+        const pool: ReturnType<typeof parseCatalogHtml>['games'] = [];
+        let upstreamPage = 1;
+        let totalUpstreamPages = 1;
+        let upstreamPerPage = 24;
+        let title = 'Browse Catalog';
+        let fetchedUpstreamPages = 0;
+        while (pool.length < end && upstreamPage <= totalUpstreamPages && fetchedUpstreamPages < 4) {
+          const { url } = buildCatalogUrl({ ...query, page: upstreamPage });
+          const cacheKey = `catalog:${url}`;
+          let res = !req.forceRefresh ? memGet<ReturnType<typeof parseCatalogHtml>>(cacheKey) : null;
+          if (!res) {
+            const html = await fetchHtml(url);
+            res = parseCatalogHtml(html, upstreamPage);
+            memSet(cacheKey, res, 10 * 60 * 1000);
+            fetchedUpstreamPages += 1;
+          }
+          totalUpstreamPages = Math.max(totalUpstreamPages, res.totalPages || upstreamPage);
+          if (res.games.length > 0) upstreamPerPage = res.games.length;
+          if (res.title) title = res.title;
+          if (res.games.length === 0) break;
+          for (const g of res.games) {
+            if (!g.slug || seen.has(g.slug)) continue;
+            seen.add(g.slug);
+            pool.push(g);
+          }
+          upstreamPage += 1;
+        }
+        const games = pool.slice(start, end);
+        const exhausted = upstreamPage > totalUpstreamPages;
+        const hasNext = pool.length > end || !exhausted;
+        const totalPages = exhausted
+          ? Math.max(1, Math.ceil(pool.length / pageSize))
+          : Math.max(page + (hasNext ? 1 : 0), Math.ceil((totalUpstreamPages * upstreamPerPage) / pageSize));
+        return { games, page, pageSize, totalPages, hasNext, title, fetchedUpstreamPages };
       },
       getGameDetail: async (slug, forceRefresh = false, version) => {
         const ver = (version || '').trim();

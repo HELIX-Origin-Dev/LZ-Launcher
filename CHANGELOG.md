@@ -4,6 +4,24 @@ All notable changes to **LZ Launcher** will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.10.0] - 2026-12-18
+
+### Added
+
+- **Dual-Phase API Engine (`BrowserAPIEngine` + `LewdzoneFeedEngine`):** introduced an event-driven, zero-polling hidden Chromium browser-session background service (`src/main/services/browserApiEngine.ts`, `images: false`, persistent `persist:lz` session, genuine desktop Chrome UA, disposed on `before-quit`) wired into `lewdzoneClient.ts`, coupled to a main-process deterministic disjoint slug-slot engine (`src/main/services/lewdzoneFeedEngine.ts`, `store:getFeedPage`) backed by extended encrypted in-memory + disk cache TTLs (`10m` / `6h`).
+- **Background worker & async archive I/O (`src/main/workers/parseWorker.ts`, `parseWorkerClient.ts`, `sidecarZip.ts`):** offloaded catalog/detail/home HTML parsing to a dedicated worker thread and switched `lzsidecar://` ZIP reads to async libuv I/O so main-thread IPC never stalls.
+- **Owned Back navigation (`src/renderer/App.tsx`):** added a deterministic non-looping history stack and titlebar Back button.
+
+### Changed
+
+- **Strict 4×8 desktop / 1×8 mobile grid, flush covers, & DPI-scaled controls (`CatalogPage.tsx`, `CatalogPage.module.scss`, `GameCard.module.scss`, `GameCover.module.scss`, `Button.module.scss`, `Badge.module.scss`):** standardized desktop grids to strictly **4 rows × 8 cols (32 slots)** and mobile to single-column max-8, locked edge-to-edge `object-fit: cover` covers inside zero-padding stretched cards, removed card hover translate, and converted buttons/badges to DPI-aware `rem` sizing.
+- **Strict packaging icon checks (`scripts/build/package.mjs`):** packaging now fails fast if required platform icons (`windows/icon.ico`, `macos/icon.icns`, Linux AppImage icon, or `build/icons/`) are missing.
+
+### Fixed
+
+- **Icon fallback & dev DevTools (`src/main/services/appIcon.ts`, `src/main/index.ts`):** passed native `.ico` paths to `win.setIcon()` at creation and `ready-to-show`, restricted runtime fallback strictly to the packaged app executable (never framework `electron.exe`), and enabled detached DevTools in dev mode.
+- **Catalog refresh & detail hygiene (`lewdzoneClient.ts`, `GameDetailPage.tsx`):** wired real `forceRefresh` + in-flight request deduplication, stale detail state reset, and on-demand comments.
+
 ## [0.9.1] - 2026-12-18
 
 ### Changed

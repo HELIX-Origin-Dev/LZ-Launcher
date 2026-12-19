@@ -23,15 +23,10 @@ import {
   buildCatalogUrl,
   LEWDZONE_BASE_URL,
   mergeMirrorLists,
-  parseAzGamesHtml,
-  parseBlogHtml,
   parseBlogPostHtml,
   parseCatalogHtml,
   parseCatalogTagsHtml,
-  parseDevelopersHtml,
-  parseGameDetailHtml,
   parseHomeFeaturedHtml,
-  parseHomeRailsHtml,
   parseLeaderboardHtml,
   parsePlatformsPayload,
   parseProfileCollectionHtml,
@@ -39,8 +34,17 @@ import {
   parseSiteDiscordUrl,
   resolveLewdZoneUrl,
 } from '../../shared/lewdzoneParser';
-import { safeStorage } from 'electron';
-import { fetchWithLzSession, getAuthState, userAgent } from './authService';
+import {
+  parseAzGamesOffThread,
+  parseBlogOffThread,
+  parseCatalogOffThread,
+  parseDevelopersOffThread,
+  parseGameDetailOffThread,
+  parseHomeRailsOffThread,
+} from './parseWorkerClient';
+import { safeStorage, session } from 'electron';
+import { fetchWithLzSession, getAuthState, LZ_PARTITION, userAgent } from './authService';
+import { BrowserAPIEngine } from './browserApiEngine';
 import { getAppDirectories } from './appDirectories';
 import { getPlatform } from '../platform';
 
@@ -102,6 +106,11 @@ class TtlCache {
   delete(key: string): void {
     this.map.delete(key);
   }
+  deleteByPrefix(prefix: string): void {
+    for (const key of this.map.keys()) {
+      if (key.startsWith(prefix)) this.map.delete(key);
+    }
+  }
   clear(): void {
     this.map.clear();
   }
@@ -122,6 +131,17 @@ class TtlCache {
 }
 
 const cache = new TtlCache();
+const inFlight = new Map<string, Promise<unknown>>();
+
+function dedupeInFlight<T>(key: string, fn: () => Promise<T>): Promise<T> {
+  const existing = inFlight.get(key) as Promise<T> | undefined;
+  if (existing) return existing;
+  const p = fn().finally(() => {
+    if (inFlight.get(key) === p) inFlight.delete(key);
+  });
+  inFlight.set(key, p);
+  return p;
+}
 
 const DISK_CACHE_FILE = 'storefront-cache.json';
 // v3 = encrypted payload with separate memory/disk expiries + access order.
@@ -289,7 +309,46 @@ function authCacheScope(): 'auth' | 'guest' {
   return getAuthState().isAuthenticated ? 'auth' : 'guest';
 }
 
+let browserEngine: BrowserAPIEngine | null = null;
+
+function getBrowserEngine(): BrowserAPIEngine {
+  if (!browserEngine) {
+    browserEngine = new BrowserAPIEngine({
+      origin: LEWDZONE_BASE_URL,
+      session: session.fromPartition(LZ_PARTITION),
+      label: 'lz-browser-api',
+    });
+  }
+  return browserEngine;
+}
+
+export function disposeBrowserApiEngine(): void {
+  browserEngine?.dispose();
+  browserEngine = null;
+}
+
+export function invalidateCatalogCache(): void {
+  cache.deleteByPrefix('catalog:');
+  schedulePersist();
+}
+
 async function performFetch(url: string, accept = 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8'): Promise<Response> {
+  if (url.startsWith(LEWDZONE_BASE_URL)) {
+    const res = await getBrowserEngine().request(url, {
+      method: 'GET',
+      headers: {
+        Accept: accept,
+        'Accept-Language': 'en-US,en;q=0.9',
+      },
+    });
+    const status = res.status >= 200 && res.status <= 599 ? res.status : 502;
+    return new Response(status === 204 ? null : res.body, {
+      status,
+      statusText: res.statusText,
+      headers: res.headers,
+    });
+  }
+
   const headers: Record<string, string> = {
     'User-Agent': userAgent(),
     Accept: accept,
@@ -314,45 +373,51 @@ export async function getHomeData(forceRefresh = false): Promise<HomeData> {
     if (hit) return hit;
   }
 
-  const homeHtml = await fetchHtml(`${LEWDZONE_BASE_URL}/`);
-  const rails = parseHomeRailsHtml(homeHtml);
+  return dedupeInFlight(`fetch:${key}:${forceRefresh ? '1' : '0'}`, async () => {
+    const homeHtml = await fetchHtml(`${LEWDZONE_BASE_URL}/`);
+    const rails = await parseHomeRailsOffThread(homeHtml);
 
-  const [popFallback, recentFallback, newFallback] = await Promise.all([
-    rails.popular.length >= 6 ? Promise.resolve(null) : getCatalog({ sort: 'Popularity', page: 1 }),
-    rails.recentlyUpdated.length >= 6 ? Promise.resolve(null) : getCatalog({ sort: 'Last Update', page: 1 }),
-    rails.newGames.length >= 6 ? Promise.resolve(null) : getCatalog({ sort: 'New to Old', page: 1 }),
-  ]);
+    const [popFallback, recentFallback, newFallback] = await Promise.all([
+      rails.popular.length >= 6 ? Promise.resolve(null) : getCatalog({ sort: 'Popularity', page: 1 }),
+      rails.recentlyUpdated.length >= 6 ? Promise.resolve(null) : getCatalog({ sort: 'Last Update', page: 1 }),
+      rails.newGames.length >= 6 ? Promise.resolve(null) : getCatalog({ sort: 'New to Old', page: 1 }),
+    ]);
 
-  const popular = (rails.popular.length >= 6 ? rails.popular : popFallback?.games || []).slice(0, 12);
-  const recentlyUpdated = (
-    rails.recentlyUpdated.length >= 6 ? rails.recentlyUpdated : recentFallback?.games || []
-  ).slice(0, 12);
-  const newGames = (rails.newGames.length >= 6 ? rails.newGames : newFallback?.games || []).slice(0, 12);
+    const popular = (rails.popular.length >= 6 ? rails.popular : popFallback?.games || []).slice(0, 12);
+    const recentlyUpdated = (
+      rails.recentlyUpdated.length >= 6 ? rails.recentlyUpdated : recentFallback?.games || []
+    ).slice(0, 12);
+    const newGames = (rails.newGames.length >= 6 ? rails.newGames : newFallback?.games || []).slice(0, 12);
 
-  const data: HomeData = {
-    featured: parseHomeFeaturedHtml(homeHtml, popular),
-    popular,
-    recentlyUpdated,
-    newGames,
-    topRated: rails.topRated.slice(0, 12),
-    completed: rails.completed.slice(0, 12),
-    discordUrl: parseSiteDiscordUrl(homeHtml),
-  };
+    const data: HomeData = {
+      featured: parseHomeFeaturedHtml(homeHtml, popular),
+      popular,
+      recentlyUpdated,
+      newGames,
+      topRated: rails.topRated.slice(0, 12),
+      completed: rails.completed.slice(0, 12),
+      discordUrl: parseSiteDiscordUrl(homeHtml),
+    };
 
-  cacheSet(key, data, 5 * 60 * 1000, 60 * 60 * 1000);
-  return data;
+    cacheSet(key, data, 10 * 60 * 1000, 6 * 60 * 60 * 1000);
+    return data;
+  });
 }
 
-export async function getCatalog(query: CatalogQuery): Promise<CatalogResult> {
+export async function getCatalog(query: CatalogQuery, forceRefresh = false): Promise<CatalogResult> {
   const { page, url } = buildCatalogUrl(query);
   const cacheKey = `catalog:${url}`;
-  const hit = await cacheGet<CatalogResult>(cacheKey);
-  if (hit) return hit;
+  if (!forceRefresh) {
+    const hit = await cacheGet<CatalogResult>(cacheKey);
+    if (hit) return hit;
+  }
 
-  const html = await fetchHtml(url);
-  const result = parseCatalogHtml(html, page);
-  cacheSet(cacheKey, result, 3 * 60 * 1000, 60 * 60 * 1000);
-  return result;
+  return dedupeInFlight(`fetch:${cacheKey}:${forceRefresh ? '1' : '0'}`, async () => {
+    const html = await fetchHtml(url);
+    const result = await parseCatalogOffThread(html, page);
+    cacheSet(cacheKey, result, 10 * 60 * 1000, 6 * 60 * 60 * 1000);
+    return result;
+  });
 }
 
 export async function getGameDetail(
@@ -367,43 +432,45 @@ export async function getGameDetail(
     if (hit) return hit;
   }
 
-  const baseUrl = `${LEWDZONE_BASE_URL}/game/${encodeURIComponent(slug)}/`;
-  const url = verKey ? `${baseUrl}?ver=${encodeURIComponent(verKey)}` : baseUrl;
-  const html = await fetchHtml(url);
-  let detail = parseGameDetailHtml(html, slug, url);
+  return dedupeInFlight(`fetch:${key}:${forceRefresh ? '1' : '0'}`, async () => {
+    const baseUrl = `${LEWDZONE_BASE_URL}/game/${encodeURIComponent(slug)}/`;
+    const url = verKey ? `${baseUrl}?ver=${encodeURIComponent(verKey)}` : baseUrl;
+    const html = await fetchHtml(url);
+    let detail = await parseGameDetailOffThread(html, slug, url);
 
-  // When authenticated, unlock community mirrors via /api/lz/more-hosts
-  {
-    try {
-      if (getAuthState().isAuthenticated) {
-        const params = new URLSearchParams({ slug });
-        if (verKey) params.set('ver', verKey);
-        const mhRes = await performFetch(
-          `${LEWDZONE_BASE_URL}/api/lz/more-hosts?${params.toString()}`,
-          'application/json'
-        );
-        if (mhRes.ok) {
-          const mhJson = await mhRes.json();
-          const unlockedMirrors = parsePlatformsPayload(mhJson);
-          if (unlockedMirrors.length > 0) {
-            detail = {
-              ...detail,
-              mirrors: mergeMirrorLists(detail.mirrors, unlockedMirrors),
-              lockedMirrorsCount: 0,
-              lockedMirrorsSummary: undefined,
-            };
+    // When authenticated, unlock community mirrors via /api/lz/more-hosts
+    {
+      try {
+        if (getAuthState().isAuthenticated) {
+          const params = new URLSearchParams({ slug });
+          if (verKey) params.set('ver', verKey);
+          const mhRes = await performFetch(
+            `${LEWDZONE_BASE_URL}/api/lz/more-hosts?${params.toString()}`,
+            'application/json'
+          );
+          if (mhRes.ok) {
+            const mhJson = await mhRes.json();
+            const unlockedMirrors = parsePlatformsPayload(mhJson);
+            if (unlockedMirrors.length > 0) {
+              detail = {
+                ...detail,
+                mirrors: mergeMirrorLists(detail.mirrors, unlockedMirrors),
+                lockedMirrorsCount: 0,
+                lockedMirrorsSummary: undefined,
+              };
+            }
           }
         }
+      } catch {
+        // keep official mirrors if /api/lz/more-hosts is temporarily unavailable
       }
-    } catch {
-      // keep official mirrors if /api/lz/more-hosts is temporarily unavailable
     }
-  }
 
-  // Disk window capped at 1h: detail pages carry signed mirror URLs that
-  // can expire, so longer persistence risks stale links after restart.
-  cacheSet(key, detail, 10 * 60 * 1000, 60 * 60 * 1000);
-  return detail;
+    // Disk window capped at 1h: detail pages carry signed mirror URLs that
+    // can expire, so longer persistence risks stale links after restart.
+    cacheSet(key, detail, 10 * 60 * 1000, 60 * 60 * 1000);
+    return detail;
+  });
 }
 
 export async function clearStoreCache(): Promise<void> {
@@ -430,7 +497,7 @@ export function clearGameCommentsCache(gameId: number): void {
 async function fetchCommunity<T>(
   key: string,
   path: string,
-  parse: (html: string) => T,
+  parse: (html: string) => T | Promise<T>,
   ttlMs: number,
   forceRefresh: boolean,
   diskTtlMs: number = ttlMs
@@ -440,22 +507,24 @@ async function fetchCommunity<T>(
     const hit = await cacheGet<T>(cacheKey);
     if (hit) return hit;
   }
-  const html = await fetchHtml(`${LEWDZONE_BASE_URL}${path}`);
-  const data = parse(html);
-  cacheSet(cacheKey, data, ttlMs, diskTtlMs);
-  return data;
+  return dedupeInFlight(`fetch:${cacheKey}:${forceRefresh ? '1' : '0'}`, async () => {
+    const html = await fetchHtml(`${LEWDZONE_BASE_URL}${path}`);
+    const data = await parse(html);
+    cacheSet(cacheKey, data, ttlMs, diskTtlMs);
+    return data;
+  });
 }
 
 export function getDevelopers(forceRefresh = false): Promise<DeveloperItem[]> {
-  return fetchCommunity('developers', '/developers/', parseDevelopersHtml, 30 * 60 * 1000, forceRefresh, 24 * 60 * 60 * 1000);
+  return fetchCommunity('developers', '/developers/', parseDevelopersOffThread, 30 * 60 * 1000, forceRefresh, 24 * 60 * 60 * 1000);
 }
 
 export function getBlogPosts(forceRefresh = false): Promise<BlogPostItem[]> {
-  return fetchCommunity('blog', '/blog/', parseBlogHtml, 30 * 60 * 1000, forceRefresh, 24 * 60 * 60 * 1000);
+  return fetchCommunity('blog', '/blog/', parseBlogOffThread, 30 * 60 * 1000, forceRefresh, 24 * 60 * 60 * 1000);
 }
 
 export function getAzGames(forceRefresh = false): Promise<AzGameEntry[]> {
-  return fetchCommunity('az', '/a-z-games/', parseAzGamesHtml, 60 * 60 * 1000, forceRefresh, 7 * 24 * 60 * 60 * 1000);
+  return fetchCommunity('az', '/a-z-games/', parseAzGamesOffThread, 60 * 60 * 1000, forceRefresh, 7 * 24 * 60 * 60 * 1000);
 }
 
 export function getLeaderboard(forceRefresh = false): Promise<LeaderboardData> {

@@ -462,8 +462,7 @@ async function buildLinuxAppImage({ outDir, productName, appVersion }) {
       fromRoot('build', 'icons', 'linux', 'hicolor', '512x512', 'apps', 'lz-launcher.png'),
     ].find((p) => exists(p));
     if (!iconSrc) {
-      log.warn(SCOPE, 'skipping AppImage creation (no Linux icon found under build/icons/)');
-      return;
+      throw new Error('Required Linux app icon missing under build/icons/linux/ — cannot build AppImage');
     }
     fs.copyFileSync(iconSrc, path.join(appDir, 'lz-launcher.png'));
     removePath(outPath);
@@ -763,9 +762,10 @@ async function main() {
         path.join(electronDist, 'Electron.app', 'Contents', 'MacOS', 'Electron'),
         binaryPath
       );
-      if (exists('build/icons/macos/icon.icns')) {
-        fs.copyFileSync(fromRoot('build/icons/macos/icon.icns'), path.join(resourcesDir, 'icon.icns'));
+      if (!exists('build/icons/macos/icon.icns')) {
+        throw new Error('Required macOS app icon missing: build/icons/macos/icon.icns');
       }
+      fs.copyFileSync(fromRoot('build/icons/macos/icon.icns'), path.join(resourcesDir, 'icon.icns'));
       fs.writeFileSync(
         path.join(contents, 'Info.plist'),
         [
@@ -808,7 +808,10 @@ async function main() {
       const stockExe = path.join(outDir, platform === 'win' ? 'electron.exe' : 'electron');
       fs.renameSync(stockExe, binaryPath);
       if (platform !== 'win') fs.chmodSync(binaryPath, 0o755);
-      if (platform === 'win' && exists('build/icons/windows/icon.ico')) {
+      if (platform === 'win') {
+        if (!exists('build/icons/windows/icon.ico')) {
+          throw new Error('Required Windows app icon missing: build/icons/windows/icon.ico');
+        }
         // Stamp the branding-kit icon + version metadata onto the exe
         // (Explorer/taskbar icon, file Properties). Windows-only step;
         // packaging already refuses cross-platform targets.
@@ -837,11 +840,12 @@ async function main() {
     // '**/*.node' does not match backslash Windows paths. Note:
     // createPackage() silently drops options — must use WithOptions.)
     await asar.createPackageWithOptions(stagingApp, asarPath, { unpack: '*.node' });
-    if (exists('build/icons')) {
-      const unpackedIcons = path.join(resourcesDir, 'app.asar.unpacked', 'build', 'icons');
-      fs.mkdirSync(path.dirname(unpackedIcons), { recursive: true });
-      copyTree('build/icons', unpackedIcons);
+    if (!exists('build/icons')) {
+      throw new Error('Required branding icons directory missing: build/icons');
     }
+    const unpackedIcons = path.join(resourcesDir, 'app.asar.unpacked', 'build', 'icons');
+    fs.mkdirSync(path.dirname(unpackedIcons), { recursive: true });
+    copyTree('build/icons', unpackedIcons);
     removePath(path.join('build', 'app', '.staging'));
   }
 

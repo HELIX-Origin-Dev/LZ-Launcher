@@ -2,6 +2,7 @@
 
 .cover {
   position: relative;
+  width: 100%;
   aspect-ratio: 16 / 9;
   overflow: hidden;
   background: t.$color-surface-active;
@@ -15,6 +16,9 @@
 }
 
 .image {
+  position: absolute;
+  inset: 0;
+  display: block;
   width: 100%;
   height: 100%;
   object-fit: cover;
@@ -32,13 +36,13 @@
 
 .topRow {
   position: absolute;
-  top: t.$space-2;
-  left: t.$space-2;
-  right: t.$space-2;
+  top: 0.25rem;
+  left: 0.25rem;
+  right: 0.25rem;
   display: flex;
   justify-content: space-between;
   align-items: flex-start;
-  gap: t.$space-2;
+  gap: 0.2rem;
   pointer-events: none;
 }
 
@@ -46,20 +50,20 @@
 .topRight {
   display: flex;
   align-items: flex-start;
-  gap: t.$space-2;
+  gap: 0.2rem;
   flex-wrap: wrap;
 }
 
 .bottomRow {
   position: absolute;
-  left: t.$space-2;
-  right: t.$space-2;
-  bottom: t.$space-2;
+  left: 0.3rem;
+  right: 0.3rem;
+  bottom: 0.25rem;
   display: flex;
   justify-content: space-between;
   align-items: center;
   color: #f8fafc;
-  font-size: t.$font-size-xs;
-  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.8);
+  font-size: 0.65rem;
+  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.85);
   pointer-events: none;
 }

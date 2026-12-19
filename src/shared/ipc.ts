@@ -28,6 +28,8 @@ import type {
   CacheStats,
   CatalogQuery,
   CatalogResult,
+  LzFeedPageRequest,
+  LzFeedPageResponse,
   DeveloperItem,
   DownloadTask,
   ExtraLink,
@@ -84,6 +86,7 @@ export const IpcChannel = {
   store: {
     getHome: 'store:getHome',
     getCatalog: 'store:getCatalog',
+    getFeedPage: 'store:getFeedPage',
     getGameDetail: 'store:getGameDetail',
     getTags: 'store:getTags',
     searchQuick: 'store:searchQuick',
@@ -248,7 +251,8 @@ export interface DesktopBridge {
 
   store: {
     getHome: (forceRefresh?: boolean) => Promise<HomeData>;
-    getCatalog: (query: CatalogQuery) => Promise<CatalogResult>;
+    getCatalog: (query: CatalogQuery, forceRefresh?: boolean) => Promise<CatalogResult>;
+    getFeedPage: (req: LzFeedPageRequest) => Promise<LzFeedPageResponse>;
     getGameDetail: (slug: string, forceRefresh?: boolean, version?: string) => Promise<GameDetail>;
     getTags: (forceRefresh?: boolean) => Promise<TagItem[]>;
     searchQuick: (query: string) => Promise<QuickSearchItem[]>;

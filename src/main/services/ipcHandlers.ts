@@ -18,6 +18,7 @@ import type {
   GameDetail,
   GameRequestStatus,
   LibraryGame,
+  LzFeedPageRequest,
   MirrorLink,
   MirrorPlatform,
 } from '../../shared/types';
@@ -46,6 +47,7 @@ import {
   hydrateStoreCache,
   searchQuick,
 } from './lewdzoneClient';
+import { clearFeedPools, getFeedPage } from './lewdzoneFeedEngine';
 import {
   getAuthState,
   loginWithCredentials,
@@ -237,7 +239,12 @@ export function registerIpcHandlers(deps: IpcHandlerDeps): void {
 
   // --- Storefront ---
   ipcMain.handle(IpcChannel.store.getHome, (_e, forceRefresh?: boolean) => getHomeData(Boolean(forceRefresh)));
-  ipcMain.handle(IpcChannel.store.getCatalog, (_e, query: CatalogQuery) => getCatalog(query || ({} as CatalogQuery)));
+  ipcMain.handle(IpcChannel.store.getCatalog, (_e, query: CatalogQuery, forceRefresh?: boolean) =>
+    getCatalog(query || ({} as CatalogQuery), Boolean(forceRefresh))
+  );
+  ipcMain.handle(IpcChannel.store.getFeedPage, (_e, req: LzFeedPageRequest) =>
+    getFeedPage(req || { query: {}, page: 1, pageSize: 32 })
+  );
   ipcMain.handle(IpcChannel.store.getGameDetail, (_e, slug: string, forceRefresh?: boolean, version?: string) =>
     getGameDetail(slug, Boolean(forceRefresh), version)
   );
@@ -270,7 +277,10 @@ export function registerIpcHandlers(deps: IpcHandlerDeps): void {
     getDeveloperGames(String(devRef || ''))
   );
   ipcMain.handle(IpcChannel.store.getBlogPost, (_e, postRef?: string) => getBlogPost(String(postRef || '')));
-  ipcMain.handle(IpcChannel.store.clearCache, () => clearStoreCache());
+  ipcMain.handle(IpcChannel.store.clearCache, () => {
+    clearFeedPools();
+    return clearStoreCache();
+  });
   ipcMain.handle(IpcChannel.store.getCacheStats, async () => {
     await hydrateStoreCache().catch(() => undefined);
     return getStoreCacheStats();

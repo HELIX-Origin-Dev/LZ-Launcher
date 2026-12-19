@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   BookOpen,
   Download,
@@ -100,6 +100,8 @@ export function GameDetailPage({
   const [stats, setStats] = useState<GameStatsSummary | null>(null);
   const [comments, setComments] = useState<GameCommentItem[]>([]);
   const [commentsTotal, setCommentsTotal] = useState(0);
+  const [commentsLoaded, setCommentsLoaded] = useState(false);
+  const [commentsLoading, setCommentsLoading] = useState(false);
   const [commentDraft, setCommentDraft] = useState('');
   const [commentBusy, setCommentBusy] = useState(false);
   const [reviewSummary, setReviewSummary] = useState<GameReviewSummary | null>(null);
@@ -109,13 +111,42 @@ export function GameDetailPage({
   const [reviewBusy, setReviewBusy] = useState(false);
   const [reviewError, setReviewError] = useState<string | null>(null);
   const [remoteFav, setRemoteFav] = useState(false);
+  const loadReqIdRef = useRef(0);
+
+  const loadComments = useCallback(async (postId: number) => {
+    if (!postId || postId <= 0) return;
+    const reqId = loadReqIdRef.current;
+    setCommentsLoading(true);
+    try {
+      const res = await window.desktop?.store.getGameComments(postId);
+      if (reqId !== loadReqIdRef.current) return;
+      setComments(res?.comments ?? []);
+      setCommentsTotal(res?.totalCount ?? 0);
+      setCommentsLoaded(true);
+    } catch {
+      if (reqId !== loadReqIdRef.current) return;
+      setComments([]);
+      setCommentsTotal(0);
+      setCommentsLoaded(true);
+    } finally {
+      if (reqId === loadReqIdRef.current) setCommentsLoading(false);
+    }
+  }, []);
 
   const load = useCallback(
     async (force = false, ver?: string, versionId?: number) => {
+      const reqId = ++loadReqIdRef.current;
       setLoading(true);
       setError(null);
+      setNotice(null);
+      setStats(null);
+      setComments([]);
+      setCommentsTotal(0);
+      setCommentsLoaded(false);
+      setVersionNotesHtml(null);
       try {
         const detail = await window.desktop?.store.getGameDetail(slug, force, ver);
+        if (reqId !== loadReqIdRef.current) return;
         if (!detail) throw new Error('The game page could not be parsed.');
         setGame(detail);
         const plats = [...new Set(detail.mirrors.filter((m) => m.tier !== 'dead').map((m) => m.platform))];
@@ -125,31 +156,26 @@ export function GameDetailPage({
         if (versionId) {
           void window.desktop?.store
             .getVersionNotes(slug, versionId)
-            .then((html) => setVersionNotesHtml(html || null))
-            .catch(() => setVersionNotesHtml(null));
-        } else {
-          setVersionNotesHtml(null);
+            .then((html) => {
+              if (reqId === loadReqIdRef.current) setVersionNotesHtml(html || null);
+            })
+            .catch(() => {
+              if (reqId === loadReqIdRef.current) setVersionNotesHtml(null);
+            });
         }
         void window.desktop?.store
           .getGameStats(slug)
-          .then(setStats)
-          .catch(() => setStats(null));
-        if (detail.postId > 0) {
-          void window.desktop?.store
-            .getGameComments(detail.postId)
-            .then((res) => {
-              setComments(res.comments);
-              setCommentsTotal(res.totalCount);
-            })
-            .catch(() => {
-              setComments([]);
-              setCommentsTotal(0);
-            });
-        }
+          .then((nextStats) => {
+            if (reqId === loadReqIdRef.current) setStats(nextStats);
+          })
+          .catch(() => {
+            if (reqId === loadReqIdRef.current) setStats(null);
+          });
       } catch (err: unknown) {
+        if (reqId !== loadReqIdRef.current) return;
         setError(errorMessage(err));
       } finally {
-        setLoading(false);
+        if (reqId === loadReqIdRef.current) setLoading(false);
       }
     },
     [slug, preferredPlatform]
@@ -328,6 +354,7 @@ export function GameDetailPage({
       };
       setComments((current) => [comment, ...current].slice(0, 12));
       setCommentsTotal((total) => total + 1);
+      setCommentsLoaded(true);
       report(result.message || 'Comment posted.');
     } catch (err: unknown) {
       report(errorMessage(err));
@@ -758,7 +785,7 @@ export function GameDetailPage({
           {game.postId > 0 && (
             <section className={styles.panel}>
               <h2>
-                <MessageSquare size={16} /> Community Comments ({commentsTotal})
+                <MessageSquare size={16} /> Community Comments{commentsLoaded ? ` (${commentsTotal})` : ''}
               </h2>
               {authState.isAuthenticated ? (
                 <details className={styles.commentDisclosure}>
@@ -798,7 +825,16 @@ export function GameDetailPage({
                   </Button>
                 </div>
               )}
-              {comments.length > 0 ? (
+              {!commentsLoaded ? (
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  disabled={commentsLoading}
+                  onClick={() => void loadComments(game.postId)}
+                >
+                  {commentsLoading ? 'Loading comments…' : 'Load Comments'}
+                </Button>
+              ) : comments.length > 0 ? (
                 <div className={styles.commentList}>
                   {comments.slice(0, 12).map((c) => (
                     <div key={c.id} className={styles.commentItem}>

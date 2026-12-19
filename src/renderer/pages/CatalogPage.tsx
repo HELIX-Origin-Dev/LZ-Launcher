@@ -1,6 +1,7 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { ChevronLeft, ChevronRight, LayoutGrid, List, RefreshCw, SearchX } from 'lucide-react';
-import type { AppSettings, CatalogQuery, CatalogResult, TagItem } from '../../shared/types';
+import type { AppSettings, CatalogQuery, LzFeedPageResponse, TagItem } from '../../shared/types';
+import { useIsMobile } from '../app/useIsMobile';
 import { FilterBar } from '../components/FilterBar';
 import { GameCard } from '../components/GameCard';
 import { Button } from '../components/ui/Button';
@@ -24,9 +25,12 @@ function errorMessage(err: unknown): string {
 /**
  * Live LewdZone catalog: keyword/platform/engine/status/sort/tag
  * filters (FilterBar), persisted grid/list view mode, and
- * pagination. The query lives in App state so Dashboard rails can
- * deep-link into a pre-filtered catalog.
+ * pagination backed by the main-process Dual-Phase API Engine
+ * (4×8 = 32 slots on desktop; single column × 8 items on mobile).
  */
+const DESKTOP_PAGE_SIZE = 32;
+const MOBILE_PAGE_SIZE = 8;
+
 export function CatalogPage({
   query,
   onQueryChange,
@@ -35,7 +39,9 @@ export function CatalogPage({
   installedSlugs,
   openGame,
 }: CatalogPageProps) {
-  const [result, setResult] = useState<CatalogResult | null>(null);
+  const isMobile = useIsMobile();
+  const pageSize = isMobile ? MOBILE_PAGE_SIZE : DESKTOP_PAGE_SIZE;
+  const [result, setResult] = useState<LzFeedPageResponse | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [tags, setTags] = useState<TagItem[]>([]);
@@ -54,24 +60,37 @@ export function CatalogPage({
     };
   }, []);
 
-  const fetchPage = useCallback(async () => {
-    setLoading(true);
-    setError(null);
-    try {
-      const res = await window.desktop?.store.getCatalog(query);
-      setResult(res ?? null);
-    } catch (err: unknown) {
-      setError(errorMessage(err));
-    } finally {
-      setLoading(false);
-    }
-  }, [query]);
+  const reqIdRef = useRef(0);
+  const page = Math.max(1, query.page || 1);
+
+  const fetchPage = useCallback(
+    async (forceRefresh = false) => {
+      const reqId = ++reqIdRef.current;
+      setLoading(true);
+      setError(null);
+      try {
+        const res = await window.desktop?.store.getFeedPage({
+          query,
+          page,
+          pageSize,
+          forceRefresh,
+        });
+        if (reqId !== reqIdRef.current) return;
+        setResult(res ?? null);
+      } catch (err: unknown) {
+        if (reqId !== reqIdRef.current) return;
+        setError(errorMessage(err));
+      } finally {
+        if (reqId === reqIdRef.current) setLoading(false);
+      }
+    },
+    [query, page, pageSize]
+  );
 
   useEffect(() => {
-    void fetchPage();
+    void fetchPage(false);
   }, [fetchPage]);
 
-  const page = query.page || 1;
   const totalPages = result?.totalPages || 1;
 
   return (
@@ -104,7 +123,7 @@ export function CatalogPage({
           >
             <List size={13} />
           </Button>
-          <Button variant="secondary" size="sm" onClick={() => void fetchPage()} disabled={loading}>
+          <Button variant="secondary" size="sm" onClick={() => void fetchPage(true)} disabled={loading}>
             <RefreshCw size={13} /> Refresh
           </Button>
         </div>
@@ -124,7 +143,7 @@ export function CatalogPage({
           title="Catalog request failed"
           description={error}
           action={
-            <Button variant="primary" onClick={() => void fetchPage()}>
+            <Button variant="primary" onClick={() => void fetchPage(true)}>
               Try Again
             </Button>
           }
@@ -146,20 +165,22 @@ export function CatalogPage({
           <div className={styles.pagination}>
             <Button
               variant="secondary"
+              size="sm"
               disabled={page <= 1}
               onClick={() => onQueryChange({ ...query, page: page - 1 })}
             >
-              <ChevronLeft size={15} /> Previous
+              <ChevronLeft size={14} /> Previous
             </Button>
             <span className={styles.pageInfo}>
               Page {page} / {totalPages.toLocaleString()}
             </span>
             <Button
               variant="secondary"
+              size="sm"
               disabled={page >= totalPages}
               onClick={() => onQueryChange({ ...query, page: page + 1 })}
             >
-              Next <ChevronRight size={15} />
+              Next <ChevronRight size={14} />
             </Button>
           </div>
         </>

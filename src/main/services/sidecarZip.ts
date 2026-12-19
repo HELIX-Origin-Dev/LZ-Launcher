@@ -6,7 +6,12 @@
  * dependency-free — the format surface here is small and fixed.
  */
 import fs from 'node:fs';
+import fsp from 'node:fs/promises';
+import { promisify } from 'node:util';
 import zlib from 'node:zlib';
+
+const inflateRawAsync = promisify(zlib.inflateRaw);
+const deflateRawAsync = promisify(zlib.deflateRaw);
 
 const CRC_TABLE = (() => {
   const table = new Uint32Array(256);
@@ -178,4 +183,88 @@ export function readZipEntryMatching(
   } catch {
     return null;
   }
+}
+
+/**
+ * Non-blocking async variant of `readZipEntryMatching`: reads the archive via
+ * `fs/promises` and inflates on libuv's background worker threadpool so
+ * `lzsidecar://` protocol requests never stall the Electron main thread.
+ */
+export async function readZipEntryMatchingAsync(
+  zipPath: string,
+  predicate: (name: string) => boolean
+): Promise<{ name: string; data: Buffer } | null> {
+  try {
+    const buf = await fsp.readFile(zipPath);
+    const record = readCentralDirectory(buf).find((r) => predicate(r.name));
+    if (!record) return null;
+    const pos = record.localHeaderOffset;
+    if (pos + 30 > buf.length || buf.readUInt32LE(pos) !== LFH_SIG) {
+      throw new Error(`corrupt zip local header for ${record.name}`);
+    }
+    const nameLen = buf.readUInt16LE(pos + 26);
+    const extraLen = buf.readUInt16LE(pos + 28);
+    const start = pos + 30 + nameLen + extraLen;
+    const stored = buf.subarray(start, start + record.compressedSize);
+    const data = record.method === 8 ? await inflateRawAsync(stored) : Buffer.from(stored);
+    if (data.length !== record.uncompressedSize) {
+      throw new Error(`zip entry size mismatch for ${record.name}`);
+    }
+    return { name: record.name, data };
+  } catch {
+    return null;
+  }
+}
+
+/** Non-blocking async variant of `buildZip` (deflates on libuv's worker pool). */
+export async function buildZipAsync(entries: ZipEntryData[]): Promise<Buffer> {
+  const localChunks: Buffer[] = [];
+  const centralChunks: Buffer[] = [];
+  let offset = 0;
+  for (const entry of entries) {
+    const nameBuf = Buffer.from(entry.name, 'utf8');
+    const crc = crc32(entry.data);
+    const useDeflate = entry.data.length >= 64;
+    const stored = useDeflate ? await deflateRawAsync(entry.data) : entry.data;
+    const method = useDeflate ? 8 : 0;
+
+    const local = Buffer.alloc(30);
+    local.writeUInt32LE(LFH_SIG, 0);
+    local.writeUInt16LE(20, 4);
+    local.writeUInt16LE(0x0800, 6);
+    local.writeUInt16LE(method, 8);
+    local.writeUInt16LE(0, 10);
+    local.writeUInt16LE(0x21, 12);
+    local.writeUInt32LE(crc, 14);
+    local.writeUInt32LE(stored.length, 18);
+    local.writeUInt32LE(entry.data.length, 22);
+    local.writeUInt16LE(nameBuf.length, 26);
+    local.writeUInt16LE(0, 28);
+    localChunks.push(local, nameBuf, stored);
+
+    const central = Buffer.alloc(46);
+    central.writeUInt32LE(CD_SIG, 0);
+    central.writeUInt16LE(20, 4);
+    central.writeUInt16LE(20, 6);
+    central.writeUInt16LE(0x0800, 8);
+    central.writeUInt16LE(method, 10);
+    central.writeUInt16LE(0, 12);
+    central.writeUInt16LE(0x21, 14);
+    central.writeUInt32LE(crc, 16);
+    central.writeUInt32LE(stored.length, 20);
+    central.writeUInt32LE(entry.data.length, 24);
+    central.writeUInt16LE(nameBuf.length, 28);
+    central.writeUInt32LE(offset, 42);
+    centralChunks.push(central, nameBuf);
+
+    offset += local.length + nameBuf.length + stored.length;
+  }
+  const centralSize = centralChunks.reduce((sum, b) => sum + b.length, 0);
+  const eocd = Buffer.alloc(22);
+  eocd.writeUInt32LE(EOCD_SIG, 0);
+  eocd.writeUInt16LE(entries.length, 8);
+  eocd.writeUInt16LE(entries.length, 10);
+  eocd.writeUInt32LE(centralSize, 12);
+  eocd.writeUInt32LE(offset, 16);
+  return Buffer.concat([...localChunks, ...centralChunks, eocd]);
 }

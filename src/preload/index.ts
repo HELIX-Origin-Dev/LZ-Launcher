@@ -36,6 +36,7 @@ const IpcChannel = {
   store: {
     getHome: 'store:getHome',
     getCatalog: 'store:getCatalog',
+    getFeedPage: 'store:getFeedPage',
     getGameDetail: 'store:getGameDetail',
     getTags: 'store:getTags',
     searchQuick: 'store:searchQuick',
@@ -170,7 +171,8 @@ const bridge: DesktopBridge = {
   },
   store: {
     getHome: (forceRefresh) => ipcRenderer.invoke(IpcChannel.store.getHome, forceRefresh),
-    getCatalog: (query) => ipcRenderer.invoke(IpcChannel.store.getCatalog, query),
+    getCatalog: (query, forceRefresh) => ipcRenderer.invoke(IpcChannel.store.getCatalog, query, forceRefresh),
+    getFeedPage: (req) => ipcRenderer.invoke(IpcChannel.store.getFeedPage, req),
     getGameDetail: (slug, forceRefresh, version) =>
       ipcRenderer.invoke(IpcChannel.store.getGameDetail, slug, forceRefresh, version),
     getTags: (forceRefresh) => ipcRenderer.invoke(IpcChannel.store.getTags, forceRefresh),

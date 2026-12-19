@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import {
+  ArrowLeft,
   Download,
   Inbox,
   LayoutDashboard,
@@ -96,12 +97,17 @@ const ACCOUNT_SUB_TABS: { page: 'profile' | 'settings'; label: string }[] = [
   { page: 'settings', label: 'Settings' },
 ];
 
-/** Placeholder bodies land with their Phase 3 chunks (3b–3e). */
-function PlaceholderPage({ title }: { title: string }) {
+function routeKey(r: Route): string {
+  if (r.page === 'game') return `game:${r.slug}:${r.version ?? ''}`;
+  if (r.page === 'catalog') return `catalog:${JSON.stringify(r.query ?? {})}`;
+  return r.page;
+}
+
+function LoadingPage({ title }: { title: string }) {
   return (
     <div className={styles.placeholder}>
       <h1>{title}</h1>
-      <p>This page arrives in the next Phase 3 chunk. The service bridge behind it is live — check the Dashboard.</p>
+      <p>Loading…</p>
     </div>
   );
 }
@@ -114,7 +120,9 @@ export default function App() {
   const [authState, setAuthState] = useState<LewdZoneAuthState>({ isAuthenticated: false, user: null });
   const [runningSlugs, setRunningSlugs] = useState<Set<string>>(new Set());
   const [collections, setCollections] = useState<LibraryCollection[]>([]);
-  const [route, setRoute] = useState<Route>({ page: 'dashboard' });
+  const [routeStack, setRouteStack] = useState<Route[]>([{ page: 'dashboard' }]);
+  const route = routeStack[routeStack.length - 1];
+  const canBack = routeStack.length > 1;
   const [catalogQuery, setCatalogQuery] = useState<CatalogQuery>({ page: 1, sort: 'Last Update' });
   const [bossBlur, setBossBlur] = useState(false);
   const [locked, setLocked] = useState(false);
@@ -256,12 +264,22 @@ export default function App() {
     if (next.page === 'catalog' && next.query) {
       setCatalogQuery((prev) => ({ ...prev, ...next.query }));
     }
-    setRoute(next);
+    setRouteStack((prev) => {
+      if (routeKey(prev[prev.length - 1]) === routeKey(next)) return prev;
+      return [...prev.slice(-49), next];
+    });
   }, []);
 
-  const openGame = useCallback((slug: string, version?: string) => {
-    setRoute({ page: 'game', slug, version });
+  const goBack = useCallback(() => {
+    setRouteStack((prev) => (prev.length > 1 ? prev.slice(0, -1) : prev));
   }, []);
+
+  const openGame = useCallback(
+    (slug: string, version?: string) => {
+      navigate({ page: 'game', slug, version });
+    },
+    [navigate]
+  );
 
   const installedSlugs = useMemo(() => new Set(library.map((g) => g.slug)), [library]);
 
@@ -301,9 +319,21 @@ export default function App() {
     <div className={styles.shell} data-sfw={sfwBlur ? 'true' : 'false'} style={accentVars}>
       <header className={`${styles.titlebar} ${isMobile ? styles.titlebarMobile : ''}`}>
         {!isMobile && <div className={styles.titlebarDrag} aria-hidden="true" />}
-        <div className={styles.brand}>
-          <img src={appIcon} alt="" className={styles.brandIcon} />
-          <span>LZ Launcher</span>
+        <div className={styles.titlebarLeft}>
+          <button
+            type="button"
+            className={styles.backButton}
+            aria-label="Back"
+            title="Back"
+            disabled={!canBack}
+            onClick={goBack}
+          >
+            <ArrowLeft size={16} aria-hidden />
+          </button>
+          <div className={styles.brand}>
+            <img src={appIcon} alt="" className={styles.brandIcon} />
+            <span>LZ Launcher</span>
+          </div>
         </div>
         <div className={styles.titlebarRight}>
           {customControls && (
@@ -442,7 +472,7 @@ export default function App() {
                 navigate={navigate}
               />
             ) : (
-              <PlaceholderPage title="Settings" />
+              <LoadingPage title="Settings" />
             )
           ) : route.page === 'community' ? (
             <CommunityPage
