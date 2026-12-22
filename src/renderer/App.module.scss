@@ -278,6 +278,24 @@
   }
 }
 
+// Pagination segment living INSIDE the dock frame: pinned to the
+// right edge (no separator) so the nav buttons stay properly
+// centered — compact, same bar, never a floating/sticky bar.
+.dock {
+  position: relative;
+}
+
+.dockPagination {
+  position: absolute;
+  inset-inline-end: t.$space-2;
+  top: 50%;
+  transform: translateY(-50%);
+  display: flex;
+  align-items: center;
+  gap: t.$space-2;
+  height: 2.25rem;
+}
+
 .dockBadge {
   position: absolute;
   top: t.$space-1;

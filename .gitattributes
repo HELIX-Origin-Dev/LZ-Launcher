@@ -29,10 +29,6 @@
 *.key binary
 *.enc binary
 
-# ── Android Capacitor build ──────────────────────────────────────────────────
-android/gradlew text eol=lf
-android/gradle/wrapper/gradle-wrapper.jar binary -filter -diff -merge
-
 # ── Git LFS ──────────────────────────────────────────────────────────────────
 # Anything stored in the remote that needs tracking at deliverable size
 # goes through Git LFS — never as a regular blob. Requires git-lfs
@@ -43,8 +39,6 @@ android/gradle/wrapper/gradle-wrapper.jar binary -filter -diff -merge
 *.msi filter=lfs diff=lfs merge=lfs -text
 *.dmg filter=lfs diff=lfs merge=lfs -text
 *.deb filter=lfs diff=lfs merge=lfs -text
-*.apk filter=lfs diff=lfs merge=lfs -text
-*.aab filter=lfs diff=lfs merge=lfs -text
 *.jar filter=lfs diff=lfs merge=lfs -text
 # Archives:
 *.zip filter=lfs diff=lfs merge=lfs -text

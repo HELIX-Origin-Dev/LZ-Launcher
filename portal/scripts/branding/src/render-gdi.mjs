@@ -171,6 +171,8 @@ function opPs(op, w, h) {
         (New-Object System.Drawing.RectangleF(${op.x - (op.align === 'middle' ? 2000 : op.align === 'end' ? 4000 : 0)}, ${top}, 4000, ${boxH})), $sf)
       $font.Dispose(); $sf.Dispose()`;
     }
+    case 'image':
+      throw new Error('image op requires the magick (SVG) engine — raster artwork cannot be drawn at this tier');
     default:
       throw new Error(`unknown scene op: ${op.op}`);
   }

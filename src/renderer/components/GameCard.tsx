@@ -1,8 +1,9 @@
 import { useEffect, useMemo, useState } from 'react';
-import { CheckCircle2, Eye } from 'lucide-react';
+import { Bookmark, BookmarkCheck, CheckCircle2, Eye } from 'lucide-react';
 import type { GameSummary } from '../../shared/types';
 import { normalizeGameSummary } from '../../shared/gameSummary';
 import { getGameStateTone } from '../../shared/format';
+import { AddToLibraryModal } from './AddToLibraryModal';
 import { GameCover } from './GameCover';
 import { Badge } from './ui/Badge';
 import styles from './GameCard.module.scss';
@@ -12,6 +13,7 @@ interface GameCardProps {
   compact?: boolean;
   listMode?: boolean;
   installed?: boolean;
+  bookmarked?: boolean;
   onOpen: (slug: string) => void;
 }
 
@@ -21,9 +23,10 @@ interface GameCardProps {
  * installed-first convention). SFW blur is handled globally via
  * `data-thumb` + the shell's `data-sfw` attribute.
  */
-export function GameCard({ game, compact = false, listMode = false, installed = false, onOpen }: GameCardProps) {
+export function GameCard({ game, compact = false, listMode = false, installed = false, bookmarked = false, onOpen }: GameCardProps) {
   const [hovered, setHovered] = useState(false);
   const [imgIdx, setImgIdx] = useState(0);
+  const [libraryOpen, setLibraryOpen] = useState(false);
 
   const display = useMemo(() => normalizeGameSummary(game), [game]);
   const images = display.previewImages;
@@ -42,6 +45,7 @@ export function GameCard({ game, compact = false, listMode = false, installed = 
   const activeSrc = images[imgIdx] || display.coverUrl;
 
   return (
+    <>
     <button
       type="button"
       className={`${styles.card} ${listMode ? styles.listRow : ''}`}
@@ -113,9 +117,43 @@ export function GameCard({ game, compact = false, listMode = false, installed = 
               </span>
             ))}
           </div>
-          {display.updatedAt && <span className={styles.updatedAt}>{display.updatedAt}</span>}
+          <span className={styles.footerRight}>
+            {!installed && (
+              <button
+                type="button"
+                className={styles.bookmarkButton}
+                title={bookmarked ? 'In Library — manage collections' : 'Add to Library'}
+                aria-label={bookmarked ? `${display.title} is in your library — manage collections` : `Add ${display.title} to library`}
+                onClick={(e) => {
+                  e.preventDefault();
+                  e.stopPropagation();
+                  setLibraryOpen(true);
+                }}
+              >
+                {bookmarked ? <BookmarkCheck size={14} /> : <Bookmark size={14} />}
+              </button>
+            )}
+            {display.updatedAt && <span className={styles.updatedAt}>{display.updatedAt}</span>}
+          </span>
         </div>
       </div>
     </button>
+    {libraryOpen && (
+      <AddToLibraryModal
+        open={libraryOpen}
+        payload={{
+          slug: display.slug,
+          title: display.title,
+          developer: display.developer || '',
+          engine: display.engine || '',
+          coverUrl: display.coverUrl || '',
+          version: display.version || '',
+          tags: display.tags.map((t) => t.label),
+          platform: display.platforms?.[0],
+        }}
+        onClose={() => setLibraryOpen(false)}
+      />
+    )}
+    </>
   );
 }

@@ -1,6 +1,6 @@
 ---
-title: "Local Setup & Modular Scripts"
-description: "Local Setup & Modular Scripts"
+title: "Local Setup & Scripts"
+description: "Local Setup & Scripts"
 slug: "developer/setup-and-scripts"
 category: "Developer"
 weight: 8
@@ -8,66 +8,51 @@ weight: 8
 
 ## Prerequisites
 
-- **Node.js LTS** (CI runs `lts/*`; local dev on any current LTS works)
-- **npm** (use `npm.cmd` in Windows PowerShell if script execution policy restricts `npm.ps1`)
+- **Node.js LTS** (CI runs `lts/*`; local dev on any current LTS works) and **npm** (use `npm.cmd` in Windows PowerShell if script execution policy restricts `npm.ps1`).
+- **Rust stable** (only for standalone `tauri build`/`tauri dev` runs — the Taurifier CLI bootstraps and manages its own toolchain in its shared cache, so end-user wraps never need a system Rust install).
+- **Tauri v2 system prerequisites** on Linux: `libwebkit2gtk-4.1-dev`, `libgtk-3-dev`, `libayatana-appindicator3-dev`, `librsvg2-dev`, `patchelf` (plus `rpm` when building the `.rpm` bundle).
 
 ---
 
 ## Quick Start
 
 ```bash
-# 1. Install dependencies (executes the committed lockfile)
-npm install
+# 1. Install frontend dependencies (executes the committed lockfile)
+npm ci
 
-# 2. Electron 45+ no longer downloads its binary on install:
-npx install-electron
+# 2. Typecheck + production frontend build
+npm run typecheck
+npm run build
 
-# 3. Start the dev stack (Vite renderer + Electron, HMR)
-npm run dev
+# 3. Run the Tauri shell in dev mode (Vite HMR + native window)
+npm run tauri dev
 ```
 
 On an already-open shell where stale npm env vars break per-project caches, prefix npm commands with `set NPM_CONFIG_CACHE= && set NPM_CONFIG_PREFIX= &&` (cmd) or the PowerShell equivalent.
 
----
-
-## Modular `scripts/` Architecture
-
-Every `package.json` command is a thin alias over a focused ESM module under `scripts/`, sharing scoped logging, timing, and direct JS-bin resolution in `scripts/_common.mjs` (never `shell: true`):
-
-```text
-scripts/
-├── _common.mjs                 # Logger, phase banners, dry-run, bin resolution, runPhaseScript
-├── build/
-│   ├── all.mjs                 # renderer → electron → package → installer (guarded order)
-│   ├── renderer.mjs            # Vite production renderer bundle → dist/
-│   ├── electron.mjs            # esbuild bundle main+preload → dist-electron/
-│   ├── package.mjs             # Custom packager (asar + Electron binary, resedit icon stamp, fuses)
-│   └── installer.mjs           # NSIS engine + Setup shell + single-file launcher exe
-├── check/
-│   ├── typecheck.mjs           # Both tsconfigs (renderer+shared, electron+shared)
-│   ├── lint.mjs                # ESLint over src + scripts, --max-warnings=0
-│   ├── parser-fixtures.mjs     # Manual lane: parser vs gzipped live-site captures
-│   └── cdp-smoke.mjs           # Local CDP lane: boots the app, walks all pages (npm run check:cdp)
-├── dev/
-│   ├── start.mjs               # Dev stack orchestration
-│   └── electron.mjs            # Launch Electron (dev server or --prod)
-└── clean/
-    └── dist.mjs                # Remove generated output only (dist/, dist-electron/, build/app, build/installer)
-```
+The `@helix-origin-dev/taurifier` devDependency resolves from GitHub Packages (repo `.npmrc` scope mapping), which requires a token with `read:packages` in `NODE_AUTH_TOKEN` — org maintainers and CI (org secret, all repos) have one; normal users do not. Tokenless paths: `npm ci --omit=dev` skips the Taurifier dependency entirely (frontend dev/build only), and the full app build runs from the version-free `taurifier.tgz` release asset (`npm install -g ./taurifier.tgz` from the Taurifier v53.0.0 GitHub Release, then `npm run build:app` — the build script falls back to the global install, or set `TAURIFIER_CLI`).
 
 ---
 
 ## Command Reference
 
-| Command | Script Target | Purpose |
-| --- | --- | --- |
-| `npm run dev` | `scripts/dev/start.mjs` | Full dev stack (Vite HMR + Electron) |
-| `npm run build` | `scripts/build/all.mjs --no-package` | Renderer + Electron bundles only |
-| `npm run start` | `scripts/dev/electron.mjs --prod` | Launch the built (unpacked) app |
-| `npm run package` | `scripts/build/all.mjs` | Full pipeline: build → package → signed-capable Windows installer |
-| `npm run clean` | `scripts/clean/dist.mjs` | Remove generated outputs |
-| `npm run check:cdp` | `scripts/check/cdp-smoke.mjs` | Boot + walk every page over CDP (local only, needs a display) |
+| Command | Purpose |
+| --- | --- |
+| `npm run dev` | Vite renderer dev server (HMR) on its own — renderer preview only, no native shell |
+| `npm run build` | Vite production frontend build → `dist/` |
+| `npm run preview` | Serve the production frontend build locally |
+| `npm run typecheck` | `tsc --noEmit` over renderer + shared types |
+| `npm run tauri dev` | Full dev stack: native Tauri window + Vite HMR |
+| `npm run tauri build` | Standalone release build from the graduated `src-tauri/` app (add `--bundles nsis,msi` / `deb,appimage,rpm` / `dmg` per platform) |
+| `npm run build:app` | Full template build via Taurifier (`scripts/build-app.mjs`): stamps this repo as the custom template (adguard on, external URLs blocked) and bundles installers into `LZ_BUILD_OUT` or `../profile-test/LZLauncherApp` |
+| `npx tauri android build --apk --aab` | Android release bundles (initializes `src-tauri/gen/android` on first run) |
 
-Direct lanes: `node scripts/check/typecheck.mjs`, `node scripts/check/lint.mjs`, `node scripts/build/package.mjs --target=win|mac|linux`, `node scripts/build/installer.mjs [--sign]`.
+There is no `scripts/` build system anymore — the Electron-era modular scripts (`scripts/build/*`, `scripts/check/*`, `scripts/dev/*`) were removed with the engine swap. Packaging is **host-native only** (no cross-packaging): Tauri builds produce the current platform's bundles on that platform's machine/runner.
 
-Packaging is **host-native only** (no cross-packaging): Windows builds produce the unpacked payload + Setup installer; Linux builds add `.deb`/AppImage/tarball; macOS builds produce the `.app` bundle + DMG when run on a Mac (releases are source-build only there). Pass `--dry-run` to any build script to print its plan without changing anything.
+To build through Taurifier instead (the template path this repo is developed with), run the Taurifier CLI with this repo as the user template:
+
+```bash
+taurifier https://lewdzone.com --template . --icon src-tauri/icons/source.png --adguard-enabled --block-external-urls --internal-urls ".*?(lewdzone\.com|google\.com|discord\.com|cloudflare\.com|gofile\.io|pixeldrain\.com|fileknot\.io|transfaze\.com|anonzip\.com|mega\.nz|mega\.co\.nz|catbox\.moe).*?"
+```
+
+The builder stamps product name/version/identifier and generates the icon set from `src-tauri/icons/source.png`; committed `src-tauri/tauri.conf.json` values are the defaults underneath those stamps.

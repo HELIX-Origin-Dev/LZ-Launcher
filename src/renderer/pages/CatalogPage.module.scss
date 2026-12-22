@@ -35,9 +35,11 @@
 
 .grid {
   display: grid;
-  /* Strict org standard on desktop: 8 columns × 4 rows = 32 slots per page. */
-  grid-template-columns: repeat(8, minmax(0, 1fr));
-  gap: 0.6rem;
+  /* Smart grid (org standard, NH Reader pattern): auto-fill by actual
+     content width; useGridColumns mirrors this in JS so pageSize
+     (cols × 4 rows) always matches the rendered columns. */
+  grid-template-columns: repeat(auto-fill, minmax(min(10rem, 100%), 1fr));
+  gap: 0.65rem;
 }
 
 .listLayout {
@@ -65,20 +67,12 @@
   }
 }
 
-// Fixed-position pagination (org pattern): sticks to the bottom of
-// the scroll viewport so the arrows never reposition between full
-// and short last pages.
+// Pagination controls render inside the shell dock (bottom-bar
+// frame), directly attached — compact inline row, no own bar.
 .pagination {
-  position: sticky;
-  bottom: 0;
-  z-index: 5;
   display: flex;
   align-items: center;
-  justify-content: center;
-  gap: t.$space-4;
-  padding: t.$space-3 0;
-  background: t.$color-bg;
-  border-top: 1px solid t.$color-border;
+  gap: t.$space-2;
 }
 
 .pageInfo {
@@ -91,8 +85,4 @@
     padding: t.$space-4;
   }
 
-  .grid {
-    grid-template-columns: 1fr;
-    gap: t.$space-3;
-  }
 }

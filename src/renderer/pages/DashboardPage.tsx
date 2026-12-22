@@ -27,6 +27,7 @@ import { SafeImage } from '../components/SafeImage';
 import { Button } from '../components/ui/Button';
 import { Badge } from '../components/ui/Badge';
 import { EmptyState } from '../components/ui/EmptyState';
+import { useGridColumns } from '../app/useGridColumns';
 import type { Navigate, OpenGame } from '../routes';
 import styles from './DashboardPage.module.scss';
 
@@ -35,6 +36,7 @@ interface DashboardPageProps {
   downloads: DownloadTask[];
   authState: LewdZoneAuthState;
   installedSlugs: Set<string>;
+  bookmarkedSlugs: Set<string>;
   navigate: Navigate;
   openGame: OpenGame;
 }
@@ -54,6 +56,7 @@ export function DashboardPage({
   downloads,
   authState,
   installedSlugs,
+  bookmarkedSlugs,
   navigate,
   openGame,
 }: DashboardPageProps) {
@@ -61,6 +64,7 @@ export function DashboardPage({
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [heroIdx, setHeroIdx] = useState(0);
+  const { cols: gridCols, isMobile: gridIsMobile } = useGridColumns();
   const [cacheStats, setCacheStats] = useState<CacheStats | null>(null);
   const [launchError, setLaunchError] = useState<string | null>(null);
 
@@ -102,7 +106,12 @@ export function DashboardPage({
     void load(false);
   }, []);
 
-  const updatesCount = library.filter((g) => g.hasUpdate).length;
+  const updatesGames = library.filter((g) => g.hasUpdate);
+  const updatesCount = updatesGames.length;
+  // Smart grid (NH Reader pattern): slice each rail to the exact
+  // rendered column count — 1 row on desktop, 2 rows on mobile — so
+  // rows always complete at any viewport width.
+  const railCount = gridCols * (gridIsMobile ? 2 : 1);
   const favoriteCount = library.filter((game) => game.favorite).length;
 
   const recentGames = useMemo(
@@ -146,17 +155,17 @@ export function DashboardPage({
             Dashboard <Sparkles size={18} className={styles.accentIcon} />
           </h1>
           <p className={styles.pageSubtitle}>
-            Your LewdZone command center — library health, downloads, account perks, and fresh
+            Your LewdZone command center — library health, downloads, updates, and fresh
             releases in one place.
           </p>
         </div>
         <div className={styles.headerActions}>
           {authState.isAuthenticated ? (
-            <Button variant="secondary" size="sm" onClick={() => navigate({ page: 'profile' })}>
+            <Button variant="secondary" size="sm" onClick={() => navigate({ page: 'settings' })}>
               <UserCheck size={13} /> {authState.user?.name || 'Connected'}
             </Button>
           ) : (
-            <Button variant="secondary" size="sm" onClick={() => navigate({ page: 'profile' })}>
+            <Button variant="secondary" size="sm" onClick={() => navigate({ page: 'settings' })}>
               <ShieldCheck size={13} /> Sign in to unlock mirrors
             </Button>
           )}
@@ -251,7 +260,7 @@ export function DashboardPage({
             <span>Active downloads</span>
           </span>
         </button>
-        <button type="button" className={styles.statCard} onClick={() => navigate({ page: 'profile' })}>
+        <button type="button" className={styles.statCard} onClick={() => navigate({ page: 'library' })}>
           <span className={styles.statIcon}>
             <Heart size={18} />
           </span>
@@ -423,6 +432,70 @@ export function DashboardPage({
         </section>
       </div>
 
+      <section className={`${styles.panel} ${styles.updatesPanel}`}>
+        <div className={styles.panelHeader}>
+          <h2>
+            <RefreshCw size={17} className={styles.infoIcon} /> Updates Available
+            {updatesCount > 0 && <Badge tone="accent">{updatesCount}</Badge>}
+          </h2>
+          <Button variant="ghost" size="sm" onClick={() => navigate({ page: 'library' })}>
+            Open Library <ArrowRight size={13} />
+          </Button>
+        </div>
+        <div className={styles.updatesBody}>
+          {updatesGames.length === 0 ? (
+            <EmptyState
+              icon={<ShieldCheck size={22} />}
+              title="Everything up to date"
+              description="Installed games with a newer version available will appear here."
+            />
+          ) : (
+            <div className={styles.continueList}>
+              {updatesGames.map((game) => (
+                <article key={game.slug} className={styles.continueRow}>
+                  <button
+                    type="button"
+                    className={styles.continueMain}
+                    onClick={() => openGame(game.slug)}
+                  >
+                    <SafeImage
+                      src={game.coverUrl}
+                      loading="lazy"
+                      thumb
+                      className={styles.cover}
+                      fallback={
+                        <span className={styles.coverFallback}>
+                          <Gamepad2 size={18} />
+                        </span>
+                      }
+                    />
+                    <span className={styles.continueMeta}>
+                      <strong>{game.title}</strong>
+                      <span>
+                        v{game.installedVersion || '?'}
+                        {game.latestKnownVersion ? ' → v' + game.latestKnownVersion : ''}
+                      </span>
+                      {game.hasUpdate && (
+                        <span className={styles.updateBadge}>
+                          Update to v{game.latestKnownVersion}
+                        </span>
+                      )}
+                    </span>
+                  </button>
+                  <Button
+                    variant="primary"
+                    size="sm"
+                    onClick={() => openGame(game.slug)}
+                    title={'Open ' + game.title + ' to update'}
+                  >
+                    Update <ArrowRight size={13} />
+                  </Button>
+                </article>
+              ))}
+            </div>
+          )}
+        </div>
+      </section>
       {error && !home ? (
         <EmptyState
           icon={<RefreshCw size={22} />}
@@ -451,17 +524,18 @@ export function DashboardPage({
             </div>
             {loading && !home ? (
               <div className={styles.grid}>
-                {Array.from({ length: 4 }).map((_, i) => (
+                {Array.from({ length: railCount }).map((_, i) => (
                   <div key={i} className={styles.skeletonCard} />
                 ))}
               </div>
             ) : (
               <div className={styles.grid}>
-                {(home?.popular || []).slice(0, 8).map((game) => (
+                {(home?.popular || []).slice(0, railCount).map((game) => (
                   <GameCard
                     key={game.slug}
                     game={game}
                     installed={installedSlugs.has(game.slug)}
+                  bookmarked={bookmarkedSlugs.has(game.slug)}
                     onOpen={openGame}
                   />
                 ))}
@@ -482,16 +556,21 @@ export function DashboardPage({
                 Browse All <ArrowRight size={13} />
               </Button>
             </div>
-            <div className={styles.grid}>
-              {(home?.recentlyUpdated || []).slice(0, 8).map((game) => (
-                <GameCard
-                  key={game.slug}
-                  game={game}
-                  installed={installedSlugs.has(game.slug)}
-                  onOpen={openGame}
-                />
-              ))}
-            </div>
+            {(home?.recentlyUpdated || []).length > 0 ? (
+              <div className={styles.grid}>
+                {(home?.recentlyUpdated || []).slice(0, railCount).map((game) => (
+                  <GameCard
+                    key={game.slug}
+                    game={game}
+                    installed={installedSlugs.has(game.slug)}
+                    bookmarked={bookmarkedSlugs.has(game.slug)}
+                    onOpen={openGame}
+                  />
+                ))}
+              </div>
+            ) : (
+              <p className={styles.sectionEmpty}>No recently updated games right now.</p>
+            )}
           </section>
 
           <section>
@@ -508,11 +587,12 @@ export function DashboardPage({
               </Button>
             </div>
             <div className={styles.grid}>
-              {(home?.newGames || []).slice(0, 8).map((game) => (
+              {(home?.newGames || []).slice(0, railCount).map((game) => (
                 <GameCard
                   key={game.slug}
                   game={game}
                   installed={installedSlugs.has(game.slug)}
+                  bookmarked={bookmarkedSlugs.has(game.slug)}
                   onOpen={openGame}
                 />
               ))}

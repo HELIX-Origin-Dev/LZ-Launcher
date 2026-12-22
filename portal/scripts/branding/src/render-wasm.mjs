@@ -292,6 +292,8 @@ function applyOp(D, op, magick) {
       });
       return;
     }
+    case 'image':
+      throw new Error('image op requires the magick (SVG) engine — raster artwork cannot be drawn at this tier');
     default:
       throw new Error(`unknown scene op: ${op.op}`);
   }

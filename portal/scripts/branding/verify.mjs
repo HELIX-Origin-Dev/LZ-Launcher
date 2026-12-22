@@ -72,15 +72,25 @@ check(fs.existsSync(kit), `branding kit not found: ${kit}`);
 const exists = (p, label) => check(fs.existsSync(path.join(kit, p)), `missing ${label ?? p}`);
 const name = spec.name;
 
-// variant assets
+// variant assets (banners/socials always both variants; the logo set is
+// single-variant when spec.logoVariant === 'single' — suffix-less names,
+// no light/dark pair for the mark)
+if (spec.logoVariant === 'single') {
+  exists(`logo/${name}-logo.svg`);
+  exists(`logo/${name}-master.png`);
+  exists(`logo/${name}.ico`);
+} else {
+  for (const v of ['dark', 'light']) {
+    exists(`logo/${name}-logo-${v}.svg`);
+    exists(`logo/${name}-master-${v}.png`);
+    exists(`logo/${name}-${v}.ico`);
+  }
+}
 for (const v of ['dark', 'light']) {
-  exists(`logo/${name}-logo-${v}.svg`);
-  exists(`logo/${name}-master-${v}.png`);
-  exists(`logo/${name}-${v}.ico`);
   exists(`banners/readme-banner-1280x320-${v}.png`);
   exists(`social/github-social-preview-1280x640-${v}.png`);
   exists(`social/avatar-512x512-${v}.png`);
-  // DMG backgrounds are Electron-app-only (spec opt-in `"dmg": true`).
+  // DMG backgrounds are opt-in (spec `"dmg": true`).
   if (spec.dmg === true) exists(`dmg/dmg-background-${v}.png`);
 }
 exists(`../social-preview.png`);
@@ -116,7 +126,7 @@ function verifyIco(file, expectedSizes) {
     check(off + len <= buf.length, `${file} frame ${i}: overruns file`);
   }
 }
-verifyIco(`logo/${name}-dark.ico`, [16, 24, 32, 48, 64, 128, 256]);
+verifyIco(spec.logoVariant === 'single' ? `logo/${name}.ico` : `logo/${name}-dark.ico`, [16, 24, 32, 48, 64, 128, 256]);
 verifyIco('icons/windows/icon.ico', [16, 24, 32, 48, 64, 128, 256]);
 
 // ICNS structure.

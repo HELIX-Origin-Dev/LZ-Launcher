@@ -107,6 +107,31 @@
   flex: none;
 }
 
+.footerRight {
+  display: inline-flex;
+  align-items: center;
+  gap: t.$space-2;
+  flex: none;
+}
+
+.bookmarkButton {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border-radius: t.$radius-full;
+  border: 1px solid t.$color-border-strong;
+  background: t.$color-surface;
+  color: t.$color-text-muted;
+  cursor: pointer;
+
+  &:hover {
+    color: t.$color-text;
+  }
+}
+
 .views {
   display: inline-flex;
   align-items: center;

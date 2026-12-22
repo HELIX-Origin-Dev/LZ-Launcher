@@ -1,12 +1,12 @@
 ---
 title: "Download Engine & Host Resolvers"
-description: "The desktop download subsystem (src/main/services/) orchestrates transfer resolution, smart mirror failover, concurrent scheduling, live bandwidth throttling, pause/resume"
+description: "The desktop download subsystem (bridge + Rust streaming transport) orchestrates transfer resolution, smart mirror failover, concurrent scheduling, live bandwidth throttling, pause/resume persistence, and per-game sidecar records"
 slug: "developer/download-engine-and-hosts"
 category: "Developer"
 weight: 10
 ---
 
-The desktop download subsystem (`src/main/services/`) orchestrates transfer resolution, smart mirror failover, concurrent scheduling, live bandwidth throttling, pause/resume persistence, integrity verification, and anti Zip-Slip archive extraction.
+The desktop download subsystem lives in the renderer bridge (`src/renderer/platform/desktopBridge.ts`) for orchestration and in Rust (`src-tauri/src/commands.rs`) for streaming transport. It handles transfer resolution, smart mirror failover, concurrent scheduling, bandwidth throttling, pause/resume persistence via per-game sidecar records, and library registration.
 
 ---
 
@@ -14,21 +14,20 @@ The desktop download subsystem (`src/main/services/`) orchestrates transfer reso
 
 ```mermaid
 flowchart LR
-    Queue["Concurrent Queue Scheduler (1-4 slots)"] --> Transfer["transferResolver.ts (/go/api.php)"]
-    Transfer --> Rank["Smart Mirror Ranker + mirrorHealth.ts"]
-    Rank --> Host{"hostResolvers.ts (Desktop) / capacitorBridge.ts (Android)"}
-    Host -->|"Native Resolver"| Stream["HTTP Range / megajs Stream"]
-    Stream --> Throttle["BandwidthThrottleStream / Native Downloader"]
-    Throttle --> Part[".part File + Integrity Verification"]
-    Part --> Extract["extractor.ts (7-Zip Desktop) / HelixAndroidGames (APK/Split Install)"]
-    Extract --> Target["gameLauncher.ts / PackageManager -> Library"]
+    Queue["Concurrent Queue Scheduler (bridge)"] --> Transfer["transfer.ts (/go/api.php + token decode)"]
+    Transfer --> Rank["Smart Mirror Ranker + mirror health"]
+    Rank --> Host{"hosts/*.ts resolver plugins"}
+    Host -->|"Direct URL result"| Stream["Rust streaming downloader (reqwest)"]
+    Stream --> Throttle["Bandwidth throttle (bridge)"]
+    Throttle --> Part[".part file + sidecar ZIP record"]
+    Part --> Library["Library registration + lz-metadata.cbz sidecar"]
 ```
 
 ---
 
 ## Host Registry & Supported Providers
 
-All host metadata lives in one canonical map in `src/shared/hosts.ts`:
+All host metadata lives in one canonical map in `src/shared/hosts.ts`, and each provider's resolver lives in its own plugin file under `src/renderer/hosts/` (`pixeldrain.ts`, `gofile.ts`, `fileknot.ts`, `transfaze.ts`, `anonzip.ts`, `catbox.ts`, `mega.ts`) with a shared registry in `hosts/index.ts`:
 
 ```ts
 export interface HostMeta {
@@ -40,32 +39,29 @@ export interface HostMeta {
 }
 ```
 
-Third-party providers that require child popup windows or interactive human-verification modals are intentionally excluded (`isSupportedHost()` returns `false`), keeping every download automated in-app.
+Third-party providers that require child popup windows or interactive human-verification modals are intentionally excluded (`isSupportedHost()` returns `false`), keeping every download automated in-app. Resolvers run real token flows in-process (e.g. Gofile's obfuscated token script, FileKnot's JSON-decoded `nextLink`, Transfaze's `tfz_cd` token + page countdown). MEGA is registered but honestly throws unsupported until a megajs-backed resolver lands — encrypted payloads cannot be resolved with plain HTTP.
 
 ### Adding a New Native Host
+
 1. Register the host with `tier: 'native'` in `src/shared/hosts.ts` and include it in `DEFAULT_MIRROR_PRIORITY`.
-2. Add a direct resolver function in `src/main/services/hostResolvers.ts` (and in `src/renderer/platform/capacitorBridge.ts` for Android) returning a direct stream target (`kind: 'http' | 'mega'`, `url`, optional `headers`/`fileName`/`totalBytes`, optional `expectedHash`).
-3. If the host supports optional user tokens/cookies, add the key to `VaultCredentialKey` in `src/main/services/credentialsVault.ts` and read it via `getVaultCredential()` / `HelixSecureStorage`.
+2. Add a resolver plugin file in `src/renderer/hosts/<provider>.ts` implementing the registry interface, returning a direct stream target (`url`, optional `headers`/`fileName`/`totalBytes`, optional `expectedHash`).
+3. If the host supports optional user tokens/cookies, add the key to the vault field list in `src/renderer/pages/SettingsPage.tsx` (`VAULT_FIELDS`) — credentials live in the local SQLite store, never in plaintext config.
 
 ---
 
 ## Concurrent Queue, Throttling & Resume
 
-- **Queue Scheduler (`downloadManager.ts`)**: Maintains `queueOrder`, honors `settings.maxConcurrentDownloads` (`1..4`), cleans stale IDs on remove/clear, and restricts priority reordering to active/queued items.
+- **Queue Scheduler (bridge)**: Maintains `queueOrder`, honors `settings.maxConcurrentDownloads` (`1..4`), cleans stale IDs on remove/clear, and restricts priority reordering to active/queued items.
 - **Pause & Resume**:
-  - HTTP downloads retain `.part` files and resume via `Range: bytes=<offset>-` (gracefully restarting if a server returns `200` instead of `206`).
-  - MEGA downloads resume using `megajs` byte `start` offsets.
-  - Persisted queue state survives app restarts so interrupted downloads can be resumed cleanly.
-- **Live Bandwidth Limiter (`throttle.ts`)**: Token-bucket `Transform` stream (`BandwidthThrottleStream`) dynamically reads `settings.speedLimitKBps` on every chunk, applying speed changes immediately without restarting transfers.
-- **Mirror Health Cache (`mirrorHealth.ts`)**: Tracks session outcomes (`ok`, `quota`, `dead`, `failed`) per `host:mirrorId` and penalizes unhealthy candidates in Smart Install failover.
+  - HTTP downloads write `.part` files and resume via `Range: bytes=<offset>-` (gracefully restarting if a server returns `200` instead of `206`).
+  - Every download persists a sidecar ZIP (`lz-download.zip` in `<downloadsDir>/<slug>/` with `download.json`, the resume spec, and cover art), synced debounced while active. On startup the bridge restores sidecars: interrupted downloads requeue and resume, paused downloads stay paused.
+- **Live Bandwidth Limiter**: The bridge reads `settings.speedLimitKBps` on every chunk and applies speed changes immediately without restarting transfers.
+- **Mirror Health Cache**: Tracks session outcomes (`ok`, `quota`, `dead`, `failed`) per `host:mirrorId` in the SQLite store and penalizes unhealthy candidates in Smart Install failover.
 
 ---
 
-## Artifact Screening & Anti Zip-Slip Extraction
+## Artifact Screening & Library Registration
 
-1. **Pre-Download Screening (`httpUtils.ts`)**: `assertSafeDownloadArtifact()` blocks unexpected standalone dangerous extensions (`.msi`, `.scr`, `.vbs`, `.bat`, `.ps1`, `.iso`, `.lnk`) and rejects suspiciously tiny `.exe` decoys when the game's expected size indicates a full archive.
-2. **Archive Extraction (`extractor.ts`)**:
-   - Uses the bundled official 7-Zip set (SHA-256-pinned release staged into `resources/bin/` at packaging time; `7z.exe`+`7z.dll` on Windows, `7zz` on Linux/macOS) for the full format range including RAR. Nothing is probed on the user's machine and nothing is downloaded at runtime; the OS `tar` handler is only a floor if the bundled binary is missing from a broken install. The tool used is logged on every install.
-   - After extraction, `fsTasks.postProcessExtract` verifies the tree stayed inside the destination (Anti Zip-Slip), removes symlinks, flattens a single wrapper folder, and fixes Unix exec bits.
-   - Preserves `.apk`, `.dmg`, and `.AppImage` files intact rather than unpacking them.
-   - Applies `chmod 0755` to extracted Linux/macOS executables automatically.
+1. **Pre-Download Screening**: Unexpected standalone dangerous extensions (`.msi`, `.scr`, `.vbs`, `.bat`, `.ps1`, `.iso`, `.lnk`) are blocked, and suspiciously tiny `.exe` decoys are rejected when the game's expected size indicates a full archive.
+2. **Library registration**: Completed downloads register in the library with install metadata written to an `lz-metadata.cbz` sidecar next to the payload. At startup the bridge scans the library and downloads directories and re-registers anything matching a sidecar (never overwriting existing entries), so libraries survive reinstalls and manual folder moves.
+3. **No Auto-Execution**: Games are never executed automatically after download. Launch targets (real executables vs. archives) are detected per library entry, and entries pointing at archives are treated as not-yet-installed by integrations such as Add-all-to-Steam.

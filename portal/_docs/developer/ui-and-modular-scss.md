@@ -34,11 +34,11 @@ Nothing outside `_tokens.scss` hard-codes a color, radius, or duration.
 
 ## App State & Routing
 
-The shell (`App.tsx`) owns all cross-page state — route, settings, library, downloads, auth, running games, collections — initialises it from the bridge, then subscribes to main-process push feeds (`library.onUpdated`, `downloads.onUpdated`, `auth.onStateChanged`, …). Pages receive narrow props. The route is a typed value (`src/renderer/routes.ts`), not a URL: `dashboard | catalog | game | library | downloads | community | requests | settings | profile`.
+The shell (`App.tsx`) owns all cross-page state — route, settings, library, downloads, auth, running games, collections — initialises it from the bridge, then subscribes to bridge push feeds (`library.onUpdated`, `downloads.onUpdated`, `auth.onStateChanged`, …). Pages receive narrow props. The route is a typed value (`src/renderer/routes.ts`), not a URL: `dashboard | catalog | game | library | downloads | community | requests | settings` (profile/account tabs live on the Dashboard; login sits at the top of Settings). The shell also owns the SFW age gate: unauthenticated sessions are always blurred (`data-sfw`), and signed-out clicks outside Settings redirect to the login section.
 
 ### Shell
 
-- **Top titlebar**: minimal 44px bar with the brand icon/name and per-OS window controls (custom caption buttons on frameless Windows/Linux; native traffic lights on macOS). The bar is a drag region; signed-in account details live on the Profile page.
+- **Top titlebar**: minimal 44px bar with the brand icon/name and per-OS window controls (custom caption buttons on frameless Windows/Linux; native traffic lights on macOS). The bar is a drag region; signed-in account details live on the Dashboard, and sign-in itself is the top card on Settings.
 - **Full-width bottom bar** (org standard): fixed stripe at the shell bottom with icon-only buttons; destination names live in tooltips/`aria-label`s, and live counts (active downloads, available updates) ride as badges. In-flow, so content never hides under it.
 - **Privacy lock**: when a PIN is set, the shell starts locked and renders the PIN overlay instead of the page; boss-key and tray lock requests route here.
 

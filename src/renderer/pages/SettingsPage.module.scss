@@ -16,7 +16,11 @@
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: t.$space-5;
-  align-items: start;
+  // Stretch: paired cards share row height so top/bottom edges line
+  // up; dense flow packs companions into the next slot with no
+  // empty grid cells.
+  align-items: stretch;
+  grid-auto-flow: dense;
 }
 
 .cardWide {
@@ -94,11 +98,12 @@
 }
 
 .row {
-  display: flex;
+  // Two-column grid (info | control): no empty flex slot between
+  // the label block and its control.
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
-  justify-content: space-between;
   gap: t.$space-4;
-  flex-wrap: wrap;
   padding-bottom: t.$space-4;
   border-bottom: 1px solid t.$color-border;
 
@@ -109,11 +114,10 @@
 }
 
 .rowLast {
-  display: flex;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
-  justify-content: space-between;
   gap: t.$space-4;
-  flex-wrap: wrap;
   padding-top: t.$space-2;
 }
 
@@ -121,8 +125,7 @@
   display: flex;
   flex-direction: column;
   gap: 2px;
-  min-width: 240px;
-  flex: 1;
+  min-width: 0;
 
   strong {
     display: flex;
@@ -195,6 +198,40 @@
   }
 }
 
+.loginForm {
+  display: flex;
+  gap: t.$space-2;
+  align-items: center;
+  flex-wrap: wrap;
+
+  input {
+    background: t.$color-bg;
+    border: 1px solid t.$color-border-strong;
+    border-radius: t.$radius-sm;
+    box-shadow: t.$shadow-inset-pressed;
+    color: t.$color-text;
+    padding: t.$space-2 t.$space-3;
+    width: 200px;
+  }
+}
+
+.accountActions {
+  display: flex;
+  gap: t.$space-2;
+  align-items: center;
+  flex-wrap: wrap;
+}
+
+.inlineLink {
+  background: none;
+  border: none;
+  padding: 0;
+  color: t.$color-accent;
+  font: inherit;
+  cursor: pointer;
+  text-decoration: underline;
+}
+
 .vaultWarning {
   color: t.$color-warning;
   font-size: t.$font-size-sm;
@@ -214,34 +251,29 @@
   gap: t.$space-2;
   padding: t.$space-1 t.$space-3;
   border-radius: t.$radius-full;
-  border: 1px solid t.$color-bar-edge-dark;
-  background: t.$gradient-btn;
-  box-shadow: t.$shadow-inset-bevel;
+  border: 1px solid t.$color-border-strong;
+  background: t.$color-surface;
   color: t.$color-text-muted;
   font-size: t.$font-size-sm;
   font-weight: t.$font-weight-medium;
 
   &:hover {
-    background: t.$gradient-btn-hover;
     color: t.$color-text;
-  }
-
-  &:active {
-    background: t.$gradient-btn-pressed;
-    box-shadow: t.$shadow-inset-pressed;
   }
 }
 
 .swatchActive {
-  border-color: t.$color-accent;
+  border-color: t.$color-text;
   color: t.$color-text;
 }
 
 .swatchDot {
-  width: 12px;
-  height: 12px;
+  // Flat chosen preset color only — no gradient/gloss blend.
+  width: 14px;
+  height: 14px;
   border-radius: t.$radius-full;
   flex: none;
+  border: 1px solid rgba(255, 255, 255, 0.28);
 }
 
 // ── AdShield stats ──────────────────────────────────────────────────────────

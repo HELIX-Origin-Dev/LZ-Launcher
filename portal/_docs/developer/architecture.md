@@ -8,7 +8,7 @@ weight: 7
 
 # System Architecture
 
-LZ Launcher is structured around **strict modularity** and **single-source-of-truth shared logic** so the React renderer and Electron main process reuse the exact same types, host metadata, HTML parsers, and transfer token utilities without duplication.
+LZ Launcher is a Taurifier (Tauri v2) app: a React renderer runs in the platform's native webview and talks to a Rust shell through one typed bridge. The renderer owns the entire UI; the shell owns OS integration (windows, tray, downloads transport, the SQLite store, login windows). Shared TypeScript (`src/shared/`) holds the domain types, the `window.desktop` contract, the LewdZone HTML parsers, transfer-link decoding, and the host registry.
 
 ---
 
@@ -17,93 +17,95 @@ LZ Launcher is structured around **strict modularity** and **single-source-of-tr
 ```text
 lz-launcher/
 ├── src/
-│   ├── shared/                    # Isomorphic TypeScript (main + renderer)
+│   ├── shared/                    # Isomorphic TypeScript (renderer + bridge contract)
 │   │   ├── types.ts               # Canonical domain types
-│   │   ├── ipc.ts                 # Channel registry + `window.desktop` bridge contract
+│   │   ├── ipc.ts                 # `window.desktop` (DesktopBridge) contract types
 │   │   ├── lewdzoneParser.ts      # Cheerio HTML parsers (Home, Catalog, GameDetail, Tags, XSS sanitization)
 │   │   ├── transfer.ts            # /go/#t=v1 base64url decoder & revealed URL sanitizer
-│   │   ├── hosts.ts               # Cloud host registry (direct native resolvers; popup hosts excluded)
+│   │   ├── hosts.ts               # Cloud host registry (programmatic resolvers only; popup hosts excluded)
 │   │   ├── gameSummary.ts         # GameSummary normalization boundary
 │   │   ├── tags.ts                # Curated fallback catalog tags
 │   │   ├── format.ts              # Bytes, ETA, playtime, slug & date formatters
 │   │   ├── links.ts               # Community/discord link constants
 │   │   └── platform.ts            # HostOS detection & platform filter mapping
-│   ├── main/
-│   │   ├── index.ts               # Lifecycle, tray, boss key, composition root
-│   │   ├── platform/              # Per-OS adapters (windows/macos/linux + types/common)
-│   │   └── services/              # store, auth, client, downloads, extractor, vault, adblocker, …
-│   ├── preload/index.ts           # Sandboxed contextBridge (inlined channel constants)
-│   └── renderer/                  # React 19 + Modular SCSS (Vite → dist/)
-│       ├── App.tsx                # Shell: titlebar, desktop dock / 5-tab mobile dock, routing, lock screen
-│       ├── platform/              # Capacitor native plugins + Android DesktopBridge implementation
-│       ├── components/            # GameCard/GameCover + ui primitives (Button/Badge/Modal/EmptyState)
-│       ├── pages/                 # Dashboard, Catalog, GameDetail, Library, Downloads, Settings, Profile
-│       └── styles/                # _tokens.scss + global.scss
-├── android/                       # Capacitor Android host (`HelixSecureStorage`, `HelixSafeBrowser`, `HelixAndroidGames`)
-├── scripts/                       # Modular ESM build/check/dev scripts + _common.mjs kernel
-├── portal/                        # Documentation site (this site's source)
-└── build/icons/                   # Tracked branding-kit icons stamped at packaging
+│   ├── renderer/                  # React 19 + Modular SCSS (Vite → dist/)
+│   │   ├── App.tsx                # Shell: titlebar, dock / mobile dock, routing, lock screen, age gate
+│   │   ├── platform/              # desktopBridge.ts (window.desktop implementation), steam.ts, zip.ts
+│   │   ├── hosts/                 # Per-provider download resolver plugins + registry
+│   │   ├── components/            # GameCard/GameCover + ui primitives (Button/Badge/Modal/EmptyState)
+│   │   ├── pages/                 # Dashboard, Catalog, GameDetail, Library, Downloads, Requests, Settings
+│   │   └── styles/                # _tokens.scss + global.scss
+│   └── assets/                    # In-app icon (byte-identical to the branding kit 256px master)
+├── src-tauri/                     # Rust shell (Taurifier template core + LZ commands)
+│   ├── src/commands.rs            # HTTP transport, streaming downloads, login windows, Steam dirs
+│   ├── src/window.rs              # Main-window creation from taurifier-options.json
+│   ├── capabilities/              # Tauri permission scopes (fs $HOME, http, sql, ...)
+│   ├── icons/source.png           # 1024px source icon (`tauri icon` generates the bundle set)
+│   └── taurifier-options.json     # Baked Taurifier defaults (target, tray, internal URLs)
+├── adblock/                       # taurifier-adblock crate (bundled EasyList + EasyPrivacy + HELIX rules)
+├── portal/                        # Documentation site (this site's source) + branding toolkit copy
+└── .github/branding/              # Curated branding kit (regenerated by portal/scripts/branding)
 ```
 
-Main and preload are **bundled to single files** with esbuild (`scripts/build/electron.mjs`) for cold-start speed; typechecking stays with `tsc`. Platform-specific behavior lives only in `src/main/platform/` adapters — services call `getPlatform()`, never `process.platform`.
+Typechecking stays with `tsc` (`npm run typecheck`). OS-specific behavior lives in per-OS modules (`src/main/platform/` in the old Electron layout is gone; the Rust shell gates OS behavior with `cfg` inside `commands.rs` platform helpers, and the renderer derives the host OS from `navigator`).
 
 ---
 
-## Layered Architecture & IPC Boundary
+## Layered Architecture & Bridge Boundary
 
 ```mermaid
 flowchart TB
     subgraph Renderer["Renderer (src/renderer)"]
         Pages["Pages & Components (*.tsx + *.module.scss)"]
-        App["App shell (route state, live subscriptions)"]
+        App["App shell (route state, live subscriptions, age gate)"]
         Pages --> App
     end
 
-    App -->|"window.desktop (DesktopBridge)"| Preload["preload (contextBridge, sandbox: true)"]
+    App -->|"window.desktop (DesktopBridge)"| Bridge["platform/desktopBridge.ts"]
 
-    subgraph Desktop["Electron Main (src/main)"]
-        IPC["ipcHandlers (services/ipcHandlers.ts)"]
-        Services["Services: lewdzoneClient, transferResolver, hostResolvers, downloadManager, extractor, adblocker, gameLauncher, store, authService, credentialsVault"]
-        IPC --> Services
+    subgraph Shell["Tauri shell (src-tauri)"]
+        Cmds["Rust commands (commands.rs): http_request, streaming downloads, login windows"]
+        Store["SQLite store (taurifier-store.db): settings, library, API cache"]
+        Adblock["taurifier-adblock crate"]
+        Bridge --> Cmds
+        Bridge --> Store
     end
 
-    Preload --> IPC
-
-    SharedCore["src/shared/ (types, ipc, lewdzoneParser, transfer, hosts, format, platform)"]
-    Services --> SharedCore
-    Pages --> SharedCore
+    Bridge --> SharedCore["src/shared/ (types, ipc, lewdzoneParser, transfer, hosts, format, platform)"]
+    Cmds --> SharedCore
 ```
 
-App state lives in the shell (`App.tsx`): it owns the route, settings, library, downloads, auth, and running-games state, subscribes to the main-process push feeds, and passes narrow props to pages. There is no context provider and no router dependency — the route is a typed value.
+App state lives in the shell (`App.tsx`): it owns the route, settings, library, downloads, auth, and running-games state, subscribes to bridge push feeds, and passes narrow props to pages. There is no context provider and no router dependency — the route is a typed value. The SFW blur is an age/login gate in the shell: unauthenticated sessions are always blurred, and signed-out clicks outside Settings redirect to the login section.
 
 ---
 
 ## The `window.desktop` (`DesktopBridge`) Contract
 
-All renderer-to-native interactions pass through the typed `DesktopBridge` interface in `src/shared/ipc.ts`, exposed on `window.desktop`. Channel names live in one registry (`IpcChannel`); the preload inlines a mirror of the constants (a sandboxed preload cannot require `../shared`). Every method is a promise; `on*` methods are subscriptions returning an unsubscribe.
+All renderer-to-native interactions pass through the typed `DesktopBridge` interface in `src/shared/ipc.ts`, implemented by `src/renderer/platform/desktopBridge.ts` on top of the Taurifier store commands and the Rust commands in `src-tauri/src/commands.rs`. Every method is a promise; `on*` methods are subscriptions returning an unsubscribe.
 
 | Namespace | Responsibilities |
 | --- | --- |
-| `app` | App info, safe external open, quit |
-| `window` | Caption controls, maximized state, ad-blocked web games, open folder, directory/executable pickers |
+| `app` | App info, safe in-app external open, quit |
+| `window` | Caption controls, maximized state, in-app web games, open folder, directory/executable pickers |
 | `store` | `getHome`, `getCatalog`, `getGameDetail`, `getTags`, quick search, version notes, game stats/comments, community fetchers, cache clear/stats |
 | `sevenzip` | Managed full-7-Zip status/download + progress feed |
-| `auth` | Password sign-in state, session refresh, credentials login, logout, state-change feed |
+| `auth` | Password sign-in state, session refresh, credentials login (visible in-app sign-in window fallback), logout, state-change feed |
 | `downloads` | Smart/mirror/split installs, pause/resume/reorder/cancel/remove, clear finished, mirror health, live update feed |
-| `library` | List/running state, launch/stop, favorites, collections CRUD, uninstall, local import, update check, update/collections/running feeds |
+| `library` | List/running state, launch/stop, favorites, collections CRUD, uninstall, local import, update check, Add-all-to-Steam, update/collections/running feeds |
 | `system` | Host OS identification |
-| `settings` | Persistent settings get/update (AdShield toggle + queue pump side-effects in main) |
+| `settings` | Persistent settings get/update (SQLite-backed store) |
 | `privacy` | PIN set/verify/clear/has, boss-key trigger, boss-key & lock-request feeds |
-| `vault` | OS-encrypted host credential summary/set/clear |
-| `adblock` | Live AdShield stats, reset, stats feed |
+| `vault` | Host credential summary/set/clear (local SQLite store) |
+| `adblock` | Bundled adblocking is compiled in by the taurifier-adblock crate; stats surface is read-only |
 
-Deferred sections (save manager, mod installer, Android ADB, remote profile collections/comments/reviews) have **no bridge channels yet** — they land with their sections.
+Deferred sections (save manager, mod installer, remote profile collections/comments/reviews) have **no bridge channels yet** — they land with their sections. Google/Discord OAuth buttons are removed until browser-session sync works; sign-in is username/password only, with a visible in-app window as fallback. No system-browser cookie extraction exists anywhere.
 
 ---
 
 ## Key Architectural Principles
 
-1. **Single Parser**: Renderer and Electron main both import `src/shared/lewdzoneParser.ts`; HTML selectors, extra-link classification, and changelog XSS sanitization are never duplicated. Regression-checked against gzipped live captures (`scripts/check/parser-fixtures.mjs`).
-2. **Desktop-Only Runtime**: `window.desktop` is provided by the Electron preload bridge; the renderer also renders in a plain browser (bridge calls no-op) for preview, but all native features require Electron.
-3. **Fail-Safe Persistence**: JSON stores write atomically (tmp + rename) into per-OS adapter directories (roaming config vs local data on Windows), never polluting user `Documents`. Secrets live in the OS keystore via async `safeStorage` or memory-only when encryption is unavailable.
-4. **Deferred Heavy Init**: The window appears from in-memory defaults; store/vault/cache/AdShield-engine hydration happens in the background and broadcasts completion. Cold-start budget is measured by the CDP smoke lane.
+1. **Single Parser**: The renderer bridge imports `src/shared/lewdzoneParser.ts`; HTML selectors, extra-link classification, and changelog XSS sanitization are never duplicated. Lib-parsing runs in the renderer (cheerio), never in a hidden browser.
+2. **Native Webview Only**: The site data layer fetches and parses directly — no hidden-browser extraction, no CDP, no user-agent spoofing. The platform webview keeps its stock UA.
+3. **Fail-Safe Persistence**: Settings, library, and the API cache persist write-through in the SQLite store (`taurifier-store.db`) and hydrate on launch; downloads persist per-game sidecar ZIPs (`lz-download.zip`) that restore and resume after relaunch; installed games carry `lz-metadata.cbz` sidecars and are rediscovered by a startup library scan. Secrets never touch plaintext config or logs.
+4. **Programmatic Downloads**: Host resolvers (`src/renderer/hosts/`) run fully in-process. There are no popup or child windows in the download flow — hosts that cannot resolve programmatically are excluded from the registry.
+5. **Deferred Heavy Init**: The window appears from in-memory defaults; store hydration, library scan, and download restore happen in the background and broadcast completion.

@@ -1,37 +1,62 @@
-<p align="center">
-  <img src=".github/branding/banners/readme-banner-1280x320-dark.png" alt="LZ Launcher Banner" width="100%" />
-</p>
-
 # LZ Launcher
 
-<p>
-  <a href="https://github.com/HELIX-Origin-Dev/lz-launcher/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/HELIX-Origin-Dev/lz-launcher/ci.yml?branch=main&amp;label=CI&amp;style=plastic&amp;labelColor=090b12" alt="CI" height="22" /></a>
-  <a href="https://lz-launcher.helix-origin.club/"><img src="https://img.shields.io/github/actions/workflow/status/HELIX-Origin-Dev/lz-launcher/pages.yml?branch=main&amp;label=Docs&amp;style=plastic&amp;labelColor=090b12" alt="Docs" height="22" /></a>
-  <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-38bdf8?style=plastic&amp;labelColor=090b12" alt="License: MIT" height="22" /></a>
-</p>
+Cross-platform desktop storefront, multi-host download manager, and game
+library for [LewdZone.com](https://lewdzone.com/), built with
+[Taurifier](https://github.com/HELIX-Origin-Dev/taurifier) (Tauri v2
+native webviews + React).
 
-A clean, modern desktop game storefront, multi-host download manager, and game library launcher powered by [LewdZone.com](https://lewdzone.com/) — with zero accounts required, automated transfer-link handling, built-in AdShield protection, automatic archive extraction, and engine-aware launching. **Rebuild in progress** on the HELIX Electron standard (Windows/Linux artifacts; macOS source-build).
+LZ Launcher replaces ad-heavy transfer interstitials and fragmented cloud
+host workflows with a clean desktop interface: browse the LewdZone catalog,
+sign in optionally (username/password — the password is never stored) to
+unlock community mirrors, and install games through Smart Install's ranked
+mirrors with automatic failover. Downloads resolve fully in-process
+(per-host plugins for Pixeldrain, Gofile, FileKnot, Transfaze, Anonzip,
+Catbox) — no popup or child windows anywhere in the download flow.
 
-## Features (target surface)
+## Highlights
 
-- **Dashboard** — library health, updates, active downloads, favorites, continue playing, and Popular / Recently Updated / New Releases rails.
-- **Full catalog filtering** — keyword search, platform (Windows/macOS/Linux/Android), engine (Ren'Py, RPG Maker, Unity, Unreal, HTML, Wolf RPG, Godot, Flash), status, sort, include/exclude tags.
-- **Two-tier multi-host downloads** — native streaming with mirror failover + integrity checks (Pixeldrain, Gofile, MEGA, Anonzip, Catbox, FileKnot, Transfaze) and an ad-blocked Safe Download View for interactive hosts (Buzzheavier, MediaFire, Vikingfile, …) feeding the same download manager.
-- **Automatic extraction** — three-tier archiver strategy (installed tool → bundled 7-Zip → OS handler), Zip-Slip protected; engine-aware launch with playtime tracking.
-- **Built-in AdShield** — EasyList/EasyPrivacy + custom blocklists, pop-under kill, navigation guards.
-- **Optional account** — sign-in unlocks community mirrors, favorites, history, lists, and notifications. Passwords are never stored.
+- **Own-site UI** — the React storefront (Dashboard, Catalog, Game Detail, Library, Downloads, Settings) runs natively in the platform webview; account/profile tabs live on the Dashboard, login at the top of Settings.
+- **Age gate** — signed-out sessions are always SFW-blurred; any click outside Settings goes straight to the login section. Signing in lifts the blur (the boss key `Ctrl+Shift+B` still forces it instantly).
+- **Durable persistence** — settings/library/API cache persist in the SQLite store; interrupted downloads restore from per-game sidecars and resume after relaunch; installed games are rediscovered by scanning the library/downloads folders.
+- **Steam bulk-add** — Settings → Storage & Extraction adds every installed game to Steam as a shortcut in the "LewdZone" collection, with grid artwork.
+
+## Platforms & installers
+
+Windows (NSIS setup + MSI), macOS (DMG), Linux (deb / AppImage / rpm),
+Android (APK / AAB), for x64 and arm64 where supported. Releases are
+publish-first: notes publish with per-platform slots, then Tauri bundle
+jobs attach assets as each platform finishes. Asset filenames are
+version-free (e.g. `lz-launcher-windows-x64-setup.exe`).
 
 ## Development
 
+Prerequisites: Node LTS, npm, and Rust (for standalone Tauri builds; the Taurifier CLI bootstraps its own managed toolchain in its shared cache).
+
+The `@helix-origin-dev/taurifier` devDependency resolves from GitHub Packages (see `.npmrc`), which requires an access token with `read:packages` in the `NODE_AUTH_TOKEN` environment variable — org maintainers and CI have it, normal users do not. Without a token, `npm ci --omit=dev` installs everything needed for frontend dev/build (the Taurifier dependency is only needed for `npm run build:app`), and the full app build works token-free via the release tarball: download `taurifier.tgz` from the [Taurifier v53.0.0 GitHub Release](https://github.com/HELIX-Origin-Dev/taurifier/releases/tag/v53.0.0), run `npm install -g ./taurifier.tgz`, then `npm run build:app` (the build script falls back to the global install, or set `TAURIFIER_CLI` to any Taurifier `lib/cli.js`).
+
 ```bash
-npm install
-npm run dev          # Vite + Electron dev loop
-npm run build        # production build (no packaging)
-npm run check:cdp    # boot smoke over CDP (local)
+npm ci                # frontend dependencies
+npm run typecheck     # tsc --noEmit
+npm run build         # Vite production frontend -> dist/
+npm run tauri dev     # Tauri dev shell (src-tauri)
 ```
 
-Local verification lanes are the native ones (`scripts/check/typecheck.mjs`, `scripts/check/lint.mjs`, `scripts/build/all.mjs --no-package`, `npm run check:cdp`); CI runs the org test gate (helix-test-lab) — validation on pushes, packaging only when the release workflow dispatches CI with a tag.
+Package a release build either way:
+
+- **Standalone Tauri:** `npx tauri build --bundles nsis,msi` (from the repo root; per-platform bundle lists live in `.github/workflows/release.yml`).
+- **Via Taurifier:** `npm run build:app` (uses the local Taurifier dependency, or a global tarball install as described above; see `taurifier-options.json` defaults baked into `src-tauri/`).
+
+Layout: React renderer + `window.desktop` bridge in `src/renderer/`
+(`platform/desktopBridge.ts` implements the contract from `src/shared/ipc.ts`
+over the Taurifier store and Rust commands in `src-tauri/src/commands.rs`),
+shared types/parsers in `src/shared/`, host plugins in `src/renderer/hosts/`,
+docs site in `portal/`.
+
+Documentation: <https://lz-launcher.helix-origin.club/> — source in
+`portal/_docs/` and `portal/_pages/`.
 
 ## Disclaimer
 
-LZ Launcher is an independent, open-source third-party client and is **not associated with or endorsed by LewdZone**. Browsing is account-free; sign-in is optional. Please support indie developers via their official links (Patreon, itch.io, Steam) shown on every game page.
+LZ Launcher is an independent third-party project and is **not associated
+with LewdZone**. For launcher issues, use
+[GitHub Issues](https://github.com/HELIX-Origin-Dev/lz-launcher/issues).

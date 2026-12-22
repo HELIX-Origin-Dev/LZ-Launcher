@@ -36,7 +36,7 @@ hero:
 
 - **Dashboard**: library health, updates, downloads, and favorites at a glance, with quick actions, Continue Playing, and live storefront rails.
 - **Smart Install**: ranked mirrors with automatic failover, live mirror health, checksum verification, and pause/resume that survives restarts.
-- **Safe Download View**: Turnstile-protected hosts open in an ad-blocked sandbox window; the stream is intercepted straight into the download queue.
+- **Programmatic downloads**: every supported host resolves in-process (per-host plugins, token flows included) — no popup or child windows in the download flow, ever.
 - **Library**: engine-aware launch-target detection, playtime tracking, collections, and local favorites.
 - **Polished Game Detail**: historical version selector with per-version notes, screenshot gallery, read-only community comments, and related games.
 - **Community & Requests**: browse LewdZone developer spotlights, blog posts, member profiles, and community game requests in-app.
@@ -47,11 +47,11 @@ hero:
 
 ```mermaid
 flowchart LR
-    UI["React 19 + Modular SCSS UI"] -->|"window.desktop API"| Bridge{"Runtime Platform"}
-    Bridge -->|"Desktop (Win / macOS / Linux)"| Electron["Electron Main + Preload (Sandboxed)"]
-    Electron --> Shared["Shared Core (lewdzoneParser, transfer, hosts, tags)"]
-    Electron --> AdShield["AdShield (EasyList + Custom Rules)"]
-    Electron --> DL["Two-Tier Download Engine + 7-Zip"]
+    UI["React 19 + Modular SCSS UI"] -->|"window.desktop API"| Bridge{"Taurifier Bridge (Tauri v2)"}
+    Bridge -->|"Desktop (Win / macOS / Linux / Android)"| Rust["Rust Commands + SQLite Store (native webviews)"]
+    Rust --> Shared["Shared Core (lewdzoneParser, transfer, hosts, tags)"]
+    Rust --> Adblock["Bundled Adblock (EasyList + EasyPrivacy + HELIX rules)"]
+    Rust --> DL["Two-Tier Download Engine + 7-Zip"]
     Shared --> LZ["LewdZone.com Catalog & /go/api.php"]
     DL --> Hosts["External Cloud Hosts (Tier 1 & Tier 2)"]
 ```
@@ -62,9 +62,10 @@ flowchart LR
 
 | Platform | Package Formats | Game Execution & Key Capabilities |
 | --- | --- | --- |
-| **Windows** | Signed Setup installer (x64 &amp; arm64, per-user) | Native `.exe` launch, HTML/Web games, CG folders, DPAPI Vault, System Tray |
-| **macOS** | Source-build only (no prebuilt download) | Native `.app` launch via `open -W`, HTML/Web games, Keychain Vault, `hiddenInset` chrome |
-| **Linux** | `.AppImage`, `.deb`, portable tarball (x64 &amp; arm64) | Native ELF / `.sh` / `.AppImage` (`chmod +x`), HTML/Web games, XDG directories |
+| **Windows** | NSIS Setup + MSI installers (x64 &amp; arm64) | Native `.exe` launch, HTML/Web games, CG folders, credentials vault, System Tray |
+| **macOS** | DMG (x64 &amp; arm64) | Native `.app` launch via `open -W`, HTML/Web games, credentials vault |
+| **Linux** | `.deb`, `.AppImage`, `.rpm` (x64 &amp; arm64) | Native ELF / `.sh` / `.AppImage` (`chmod +x`), HTML/Web games, XDG directories |
+| **Android** | APK + AAB | Mobile storefront/library; sideloads game `.apk`/`.apks`/`.xapk` bundles (no iOS build) |
 
 ---
 
@@ -76,17 +77,17 @@ flowchart LR
 - **[Storefront & Discovery](/user/storefront-and-discovery/)** — Browsing 24,200+ titles, filters, include/exclude tags, screenshots, and Walkthroughs & Extras.
 - **[Downloads, Mirrors & Cloud Hosts](/user/downloads-and-mirrors/)** — Smart Install failover, Tier 1 vs Tier 2 hosts, split archives, pause/resume, bandwidth limits, and Credentials Vault.
 - **[Game Library & Saves](/user/library-and-saves/)** — Custom collections, playtime tracking, local imports, and in-place updates.
-- **[Privacy, AdShield & Customization](/user/privacy-and-security/)** — Built-in AdShield, SFW Cover Blur, Launch PIN Lock, Boss Key, System Tray, live accent themes, and password-only account sign-in.
-- **[Troubleshooting & FAQ](/user/troubleshooting/)** — Solutions for mirror limits, Turnstile prompts, RPG Maker RTP, and launch issues.
+- **[Privacy, AdShield & Customization](/user/privacy-and-security/)** — Built-in adblocking, the SFW age gate, Launch PIN Lock, Boss Key, System Tray, live accent themes, and password-only account sign-in.
+- **[Troubleshooting & FAQ](/user/troubleshooting/)** — Solutions for mirror limits, host resolver issues, RPG Maker RTP, and launch issues.
 
 ### Developer Guide
 
 - **[System Architecture](/developer/architecture/)** — Module boundaries, `src/shared/` core, the `window.desktop` IPC contract, and shell-owned state.
-- **[Local Setup & Modular Scripts](/developer/setup-and-scripts/)** — Environment setup, `scripts/_common.mjs`, and the `dev`/`build`/`package`/`check:cdp` commands.
+- **[Local Setup & Modular Scripts](/developer/setup-and-scripts/)** — Environment setup and the `dev`/`build`/`tauri` commands.
 - **[Scraping & Transfer Protocol](/developer/scraping-and-transfer-protocol/)** — `lewdzoneParser.ts`, `/go/#t=v1` decoding, `/go/api.php` state machine, and XSS sanitization.
 - **[Download Engine & Host Resolvers](/developer/download-engine-and-hosts/)** — Extending Tier 1 & Tier 2 resolvers, throttling, queue scheduling, and 7-Zip extraction.
 - **[UI Architecture & Modular SCSS](/developer/ui-and-modular-scss/)** — SCSS partials, live CSS variable theming, shared UI primitives, and responsive breakpoints.
-- **[Cross-OS Security, Signing & Release CI](/developer/security-and-ci-release/)** — Electron sandboxing, macOS entitlements, Windows Authenticode signing, and GitHub Actions workflows.
+- **[Cross-OS Security, Signing & Release CI](/developer/security-and-ci-release/)** — Tauri capability scoping, macOS signing, Windows Authenticode signing, and GitHub Actions workflows.
 
 ---
 

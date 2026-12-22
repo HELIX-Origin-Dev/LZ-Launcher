@@ -1,0 +1,15 @@
+# LZ Launcher — Android platform config (merged over tauri.conf.json).
+# Android packages (AAB for Play, APK for sideload) are produced by
+# `tauri android build [--aab|--apk]`, not bundle.targets — this file
+# carries the icon set and Android-specific bundle options only.
+[bundle]
+icon = [
+  "icons/android/mipmap-mdpi/ic_launcher.png",
+  "icons/android/mipmap-hdpi/ic_launcher.png",
+  "icons/android/mipmap-xhdpi/ic_launcher.png",
+  "icons/android/mipmap-xxhdpi/ic_launcher.png",
+  "icons/android/mipmap-xxxhdpi/ic_launcher.png",
+]
+
+[bundle.android]
+minSdkVersion = 24

@@ -198,6 +198,19 @@ function loadSpec(specPath) {
   for (const variant of VARIANTS) {
     if (!spec.logoOps[variant]) throw new Error(`brand spec: logoOps.${variant} is required`);
   }
+  // Raster `image` ops (official artwork with no vector form): resolve
+  // `src` (relative to the spec file) to an embedded data URI so every
+  // scene renderer sees a self-contained op.
+  for (const variant of VARIANTS) {
+    for (const op of spec.logoOps[variant]) {
+      if (op.op === 'image' && op.src && !op.dataUri) {
+        const file = path.resolve(path.dirname(specPath), op.src);
+        if (!fs.existsSync(file)) throw new Error(`brand spec: image op src not found: ${file}`);
+        op.file = file;
+        op.dataUri = `data:image/png;base64,${fs.readFileSync(file).toString('base64')}`;
+      }
+    }
+  }
   return spec;
 }
 
@@ -259,7 +272,10 @@ async function main() {
   const dmgDir = path.join(kit, 'dmg');
   for (const d of [pngDir, bannerDir, socialDir, dmgDir]) mkdirp(d);
 
-  const darkPng = (size) => path.join(pngDir, `${spec.name}-${size}x${size}-dark.png`);
+  // Single-variant logos (spec.logoVariant === 'single') carry no
+  // variant suffix at all — there is no light/dark pair for the mark.
+  const logoDarkSuffix = spec.logoVariant === 'single' ? '' : '-dark';
+  const darkPng = (size) => path.join(pngDir, `${spec.name}-${size}x${size}${logoDarkSuffix}.png`);
 
   log(`targeted sections: ${[...sections].join(', ')} | variants: ${variants.join(', ')}`);
 
@@ -268,23 +284,27 @@ async function main() {
     const suffix = `-${variant}`;
     log(`── ${variant} variant ──`);
 
-    if (sections.has('logo')) {
+    if (sections.has('logo') && !(spec.logoVariant === 'single' && variant === 'light')) {
+    const logoSuffix = spec.logoVariant === 'single' ? '' : suffix;
     fs.writeFileSync(
-      path.join(logoDir, `${spec.name}-logo${suffix}.svg`),
+      path.join(logoDir, `${spec.name}-logo${logoSuffix}.svg`),
       sceneToSvg({ w: 512, h: 512, ops: logoAt(512, 0, 0, spec.logoOps[variant]) })
     );
-    const master = path.join(logoDir, `${spec.name}-master${suffix}.png`);
+    const master = path.join(logoDir, `${spec.name}-master${logoSuffix}.png`);
     await rasterize(avatarScene(1024, spec, variant), master, engine);
     for (const size of PNG_SIZES) {
-      await resizePngSquare(master, path.join(pngDir, `${spec.name}-${size}x${size}${suffix}.png`), size, engine);
+      await resizePngSquare(master, path.join(pngDir, `${spec.name}-${size}x${size}${logoSuffix}.png`), size, engine);
     }
     const frames = ICO_SIZES.map((size) => ({
       size,
-      data: fs.readFileSync(path.join(pngDir, `${spec.name}-${size}x${size}${suffix}.png`)),
+      data: fs.readFileSync(path.join(pngDir, `${spec.name}-${size}x${size}${logoSuffix}.png`)),
     }));
     const ico = buildIcoBuffer(frames);
-    fs.writeFileSync(path.join(logoDir, `${spec.name}${suffix}.ico`), ico);
-    fs.writeFileSync(path.join(logoDir, `favicon${suffix}.ico`), ico);
+    fs.writeFileSync(path.join(logoDir, `${spec.name}${logoSuffix}.ico`), ico);
+    fs.writeFileSync(path.join(logoDir, `favicon${logoSuffix}.ico`), ico);
+    }
+    if (sections.has('logo') && spec.logoVariant === 'single' && variant === 'light') {
+      log('⊘ light logo skipped (spec.logoVariant: single — no light/dark pair for the raster mark)');
     }
 
     if (sections.has('banners')) for (const t of BANNERS) {
@@ -310,7 +330,7 @@ async function main() {
   // ── 2. canonical dark drop-ins ─────────────────────────────────────────
   if (sections.has('dropins')) {
     copy(path.join(socialDir, 'github-social-preview-1280x640-dark.png'), path.join(stageRoot, '.github', 'social-preview.png'));
-    copy(path.join(logoDir, 'favicon-dark.ico'), path.join(logoDir, 'favicon.ico'));
+    if (logoDarkSuffix !== '') copy(path.join(logoDir, `favicon${logoDarkSuffix}.ico`), path.join(logoDir, 'favicon.ico'));
     log('✓ drop-ins (.github/social-preview.png, logo/favicon.ico)');
   } else {
     log('⊘ drop-ins skipped (not in --only sections)');
@@ -330,7 +350,7 @@ async function main() {
   await rasterize(fullBleedScene(1024, spec, 'dark'), fullMaster, engine);
 
   // Windows: .ico + 256 PNG (drop into build/icons/ for Electron/NSIS).
-  copy(path.join(logoDir, 'favicon-dark.ico'), path.join(iconsDir, 'windows', 'icon.ico'));
+  copy(path.join(logoDir, `favicon${logoDarkSuffix}.ico`), path.join(iconsDir, 'windows', 'icon.ico'));
   copy(darkPng(256), path.join(iconsDir, 'windows', 'icon.png'));
   log('✓ icons/windows');
 
@@ -352,7 +372,7 @@ async function main() {
     copy(darkPng(size), path.join(iconsDir, 'linux', 'png', `${size}x${size}.png`));
     copy(darkPng(size), path.join(iconsDir, 'linux', 'hicolor', `${size}x${size}`, 'apps', `${spec.name}.png`));
   }
-  const darkSvg = path.join(logoDir, `${spec.name}-logo-dark.svg`);
+  const darkSvg = path.join(logoDir, `${spec.name}-logo${logoDarkSuffix}.svg`);
   copy(darkSvg, path.join(iconsDir, 'linux', 'scalable', `${spec.name}.svg`));
   copy(darkSvg, path.join(iconsDir, 'linux', 'hicolor', 'scalable', 'apps', `${spec.name}.svg`));
   log('✓ icons/linux (png/ + scalable + hicolor)');
@@ -489,15 +509,33 @@ function kitReadme(spec) {
     ]),
   ].join('\n\n');
 
+  const iconBundlesSection = spec.iconBundles === true ? `### 4. Platform Icon Bundles (\`icons/\`)
+
+Canonical **dark** bundle set (plus \`icons/fullbleed-master-1024.png\`, the opaque full-bleed source for macOS/iOS/Android). \`.ico\` files are dark-only by design: an ICO cannot reliably follow the OS light/dark setting, so system-aware switching belongs to the host app's resource layer (Windows resource DLL, macOS asset catalogs, Android values-night, …) — projects wire the matching generated variant in at packaging time. When the spec's logo is a raster \`image\` op, bundle icons are stamped from the raster at each icon's geometry (never vectorized) and logo/icon files are single-variant with no light/dark pair (spec \`logoVariant: 'single'\`); banner/social backdrops still ship true dark/light variants.
+
+| Bundle | Contents | Wire into |
+| --- | --- | --- |
+| \`icons/windows/\` | \`icon.ico\` (16–256), \`icon.png\` (256) | Tauri bundle icons (\`src-tauri/icons/icon.ico\`), NSIS/MSI installer icons; Electron \`build/icons/\` for legacy apps |
+| \`icons/macos/\` | \`icon.icns\` + \`icon.iconset/\` (16–1024) | Tauri bundle icons (\`src-tauri/icons/icon.icns\`); Electron \`build/icons/icon.icns\` for legacy apps |
+| \`icons/linux/\` | \`png/{N}x{N}.png\` (16–512), \`scalable/${spec.name}.svg\`, \`hicolor/\` theme layout | Tauri bundle icons + Linux desktop entries; Electron \`build/icons/png\` for legacy apps |
+| \`icons/ios/\` | \`AppIcon.appiconset/\` + \`Contents.json\` (20–1024, opaque) | Xcode asset catalogs (Tauri/Capacitor/Electron-mobile shells) |
+| \`icons/android/\` | \`res/mipmap-{mdpi..xxxhdpi}/\`: legacy \`ic_launcher.png\`, \`ic_launcher_round.png\`, adaptive \`ic_launcher_foreground/background/monochrome.png\` (108dp canvases) + \`mipmap-anydpi-v26\` XML + \`values\` color; \`play-store-512x512.png\` | Tauri Android host (\`src-tauri/gen/android/app/src/main/res/\`) or \`android/app/src/main/res/\` |
+| \`icons/web/\` | \`favicon-16/32\`, \`apple-touch-icon.png\` (180), \`android-chrome-192/512\`, \`maskable-icon-512x512.png\` | Portal \`theme/\` favicons, PWA manifests |
+
+` : '';
+const installerArtSection = spec.dmg === true ? `### 5. Installer Art (\`dmg/\`)
+
+| File (each in \`-dark\` / \`-light\`) | Dimensions | Wire into |
+| --- | --- | --- |
+| \`dmg-background-{dark,light}.png\` | \`540 x 380\` | macOS DMG Finder window background (reference art; Tauri's stock DMG layout is the default) |` : '';
+
   return `# ${spec.name} — Brand Kit
 
 Official branding assets for **${spec.name}** by **HELIX Origin**.
 
 ![${spec.name} Banner](banners/readme-banner-1280x320-dark.png)
 
-Every image ships in **two variants** — \`-dark\` and \`-light\` — for dark and
-light surfaces (the project portals select by theme). The drop-in files
-\`.github/social-preview.png\` and \`logo/favicon.ico\` are the dark variant.
+${spec.logoVariant === 'single' ? 'Banners and social cards ship in **two variants** — \`-dark\` and \`-light\` — for dark and light surfaces. The logo/icon set is **single-variant**: the mark has no light/dark pair, so logo files carry no variant suffix. The drop-in files \`.github/social-preview.png\` and \`logo/favicon.ico\` are the dark variant.' : 'Every image ships in **two variants** — \`-dark\` and \`-light\` — for dark and light surfaces (the project portals select by theme). The drop-in files \`.github/social-preview.png\` and \`logo/favicon.ico\` are the dark variant.'}
 
 Social cards are **brand-only** (mark + feature panel) — no UI screenshots,
 version numbers, or account claims, so they never go stale.
@@ -512,10 +550,10 @@ ${paletteGuide}
 
 | File | Format / Sizes | Best Used For |
 | --- | --- | --- |
-| \`logo/${spec.name}-logo-{dark,light}.svg\` | Scalable SVG (\`512x512\` viewBox) | Docs favicons, web headers, embeds |
-| \`logo/${spec.name}-master-{dark,light}.png\` | Lossless PNG (\`1024x1024\`) | Print, high-DPI press assets |
-| \`logo/${spec.name}-{dark,light}.ico\`, \`logo/favicon{,-light}.ico\` | Multi-frame ICO (\`16\`–\`256\` px) | Windows shortcuts, browser favicons |
-| \`logo/png/${spec.name}-{N}x{N}-{dark,light}.png\` | \`16\`, \`24\`, \`32\`, \`48\`, \`64\`, \`128\`, \`180\`, \`192\`, \`256\`, \`512\`, \`1024\` px | App icons, Apple touch icon, web manifests |
+| \`logo/${spec.name}-logo${spec.logoVariant === 'single' ? '' : '-{dark,light}'}.svg\` | Scalable SVG (\`512x512\` viewBox) | Docs favicons, web headers, embeds |
+| \`logo/${spec.name}-master${spec.logoVariant === 'single' ? '' : '-{dark,light}'}.png\` | Lossless PNG (\`1024x1024\`) | Print, high-DPI press assets |
+| \`logo/${spec.name}${spec.logoVariant === 'single' ? '' : '-{dark,light}'}.ico\`, \`logo/favicon${spec.logoVariant === 'single' ? '' : '{,-light}'}.ico\` | Multi-frame ICO (\`16\`–\`256\` px) | Windows shortcuts, browser favicons |
+| \`logo/png/${spec.name}-{N}x{N}${spec.logoVariant === 'single' ? '' : '-{dark,light}'}.png\` | \`16\`, \`24\`, \`32\`, \`48\`, \`64\`, \`128\`, \`180\`, \`192\`, \`256\`, \`512\`, \`1024\` px | App icons, Apple touch icon, web manifests |
 
 ### 2. Platform Banners (\`banners/\`)
 
@@ -536,29 +574,7 @@ ${paletteGuide}
 | \`twitter-card-1200x675\` | \`1200 x 675\` | \`16:9\` | X / Twitter \`summary_large_image\` share card |
 | \`avatar-512x512\` & \`avatar-1024x1024\` | \`512 x 512\`, \`1024 x 1024\` | \`1:1\` | Circular-safe social & press avatars |
 
-### 4. Platform Icon Bundles (\`icons/\`)
-
-Canonical **dark** bundle set (plus \`icons/fullbleed-master-1024.png\`, the
-opaque full-bleed source for macOS/iOS/Android). \`.ico\` files are dark-only
-by design: an ICO cannot reliably follow the OS light/dark setting, so
-system-aware switching belongs to the host app's resource layer (Windows
-resource DLL, macOS asset catalogs, Android values-night, …) — projects wire
-the matching generated variant in at packaging time.
-
-| Bundle | Contents | Wire into |
-| --- | --- | --- |
-| \`icons/windows/\` | \`icon.ico\` (16–256), \`icon.png\` (256) | Electron \`build/icons/icon.ico\`, NSIS installer/uninstaller icons |
-| \`icons/macos/\` | \`icon.icns\` + \`icon.iconset/\` (16–1024) | Electron \`build/icons/icon.icns\` |
-| \`icons/linux/\` | \`png/{N}x{N}.png\` (16–512), \`scalable/${spec.name}.svg\`, \`hicolor/\` theme layout | Electron \`build/icons/png\`, Linux desktop entries |
-| \`icons/ios/\` | \`AppIcon.appiconset/\` + \`Contents.json\` (20–1024, opaque) | Xcode asset catalogs (Capacitor/Cordova/Electron-mobile shells) |
-| \`icons/android/\` | \`res/mipmap-{mdpi..xxxhdpi}/\`: legacy \`ic_launcher.png\`, \`ic_launcher_round.png\`, adaptive \`ic_launcher_foreground/background/monochrome.png\` (108dp canvases) + \`mipmap-anydpi-v26\` XML + \`values\` color; \`play-store-512x512.png\` | \`android/app/src/main/res/\` |
-| \`icons/web/\` | \`favicon-16/32\`, \`apple-touch-icon.png\` (180), \`android-chrome-192/512\`, \`maskable-icon-512x512.png\` | Portal \`theme/\` favicons, PWA manifests |
-
-### 5. Installer Art (\`dmg/\`)
-
-| File (each in \`-dark\` / \`-light\`) | Dimensions | Wire into |
-| --- | --- | --- |
-| \`dmg-background-{dark,light}.png\` | \`540 x 380\` | macOS DMG Finder window background (packager copies to the installer assets) |
+${iconBundlesSection}${installerArtSection}
 `;
 }
 

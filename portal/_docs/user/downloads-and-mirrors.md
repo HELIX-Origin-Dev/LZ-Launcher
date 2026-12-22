@@ -72,6 +72,5 @@ Inside the **Downloads** view you can:
 
 If you own a premium or supporter key/cookie for **Pixeldrain**, **Gofile**, **FileKnot**, or **Transfaze**, you can optionally store it in **Settings → Host Credentials Vault**:
 
-- Encrypted locally using your OS keyring (**Windows DPAPI**, **macOS Keychain**, or **Linux Secret Service** via Electron `safeStorage`; on Linux the plain-text fallback backend refuses to persist).
-- Stored exclusively on your device with owner-only (`0600`) file permissions on Unix systems.
+- Stored exclusively on your device in the app's local SQLite store under your per-user app-data directory — never in plaintext settings files, never synced, never transmitted anywhere except the corresponding host's official download request.
 - Never transmitted anywhere except the corresponding host's official download request.

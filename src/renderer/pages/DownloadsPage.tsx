@@ -15,6 +15,7 @@ import {
   X,
 } from 'lucide-react';
 import type { AppSettings, DownloadStage, DownloadTask } from '../../shared/types';
+import { getHostMeta } from '../../shared/hosts';
 import { formatBytes, formatEta, formatSpeed, type BadgeTone } from '../../shared/format';
 import { SafeImage } from '../components/SafeImage';
 import { Button } from '../components/ui/Button';
@@ -222,7 +223,8 @@ export function DownloadsPage({ downloads, settings, navigate, openGame }: Downl
                       <h3 onClick={() => openGame(task.gameSlug)}>{task.gameTitle}</h3>
                       <div className={styles.sub}>
                         <Badge tone={badge.tone}>{badge.label}</Badge>
-                        {task.variant && <span>· {task.variant}</span>}
+                        {task.host && <span>· {getHostMeta(task.host)?.label || task.host}</span>}
+                        {task.variant && task.variant !== 'Main Download' && <span>· {task.variant}</span>}
                         {task.partTotal && (
                           <span>
                             · Part {task.partIndex}/{task.partTotal}

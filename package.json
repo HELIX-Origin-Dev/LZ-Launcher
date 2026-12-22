@@ -1,66 +1,47 @@
 {
   "name": "lz-launcher",
   "productName": "LZ Launcher",
-  "version": "0.10.0",
-  "private": true,
-  "description": "Clean cross-platform game storefront, multi-host download manager, and game library launcher for LewdZone",
+  "version": "0.11.0",
+  "description": "LZ Launcher — LewdZone desktop app built with Taurifier (Tauri v2 + React storefront UI)",
   "homepage": "https://lz-launcher.helix-origin.club/",
-  "repository": {
-    "type": "git",
-    "url": "https://github.com/HELIX-Origin-Dev/lz-launcher.git"
-  },
-  "bugs": {
-    "url": "https://github.com/HELIX-Origin-Dev/lz-launcher/issues"
-  },
-  "author": "HELIX Origin",
-  "license": "MIT",
-  "main": "dist-electron/main/index.js",
+  "private": true,
+  "type": "module",
   "scripts": {
-    "dev": "node scripts/dev/start.mjs",
-    "build": "node scripts/build/all.mjs --no-package",
-    "start": "node scripts/dev/electron.mjs --prod",
-    "package": "node scripts/build/all.mjs",
-    "clean": "node scripts/clean/dist.mjs",
-    "check:cdp": "node scripts/check/cdp-smoke.mjs",
-    "android:sync": "node scripts/build/android.mjs --sync-only"
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview",
+    "typecheck": "tsc --noEmit",
+    "build:app": "node scripts/build-app.mjs",
+    "tauri": "tauri"
   },
   "dependencies": {
-    "@fluent/bundle": "^0.19.1",
-    "@ghostery/adblocker-electron": "^2.20.3",
+    "@tauri-apps/api": "^2.0.0",
+    "@tauri-apps/plugin-dialog": "^2.0.0",
+    "@tauri-apps/plugin-fs": "^2.0.0",
+    "@tauri-apps/plugin-global-shortcut": "^2.0.0",
+    "@tauri-apps/plugin-opener": "^2.0.0",
     "cheerio": "^1.2.0",
-    "electron-log": "^5.4.4",
     "lucide-react": "^1.92.0",
     "megajs": "^1.3.10",
     "react": "^19.1.0",
     "react-dom": "^19.1.0"
   },
+  "overrides": {
+    "css-what": "^8.1.0",
+    "parse5": "^8.1.1",
+    "parse5-htmlparser2-tree-adapter": "^8.0.2",
+    "parse5-parser-stream": "^8.1.1",
+    "encoding-sniffer": "^1.0.2"
+  },
   "devDependencies": {
-    "@capacitor/android": "^9.2.0",
-    "@capacitor/app": "^9.0.2",
-    "@capacitor/browser": "^9.0.2",
-    "@capacitor/cli": "^9.2.0",
-    "@capacitor/core": "^9.2.0",
-    "@capacitor/preferences": "^9.0.2",
-    "@electron/asar": "^4.3.4",
-    "@electron/fuses": "^2.1.3",
-    "@eslint/js": "^10.0.1",
+    "@helix-origin-dev/taurifier": "^53.0.0",
+    "@tauri-apps/cli": "^2.0.0",
     "@types/node": "^26.6.11",
     "@types/react": "^19.1.0",
     "@types/react-dom": "^19.1.0",
     "@vitejs/plugin-react": "^6.3.1",
-    "7zip-bin": "^5.2.0",
-    "domhandler": "^5.0.3",
-    "electron": "^45.6.2",
-    "esbuild": "^0.28.2",
-    "eslint": "^10.17.0",
-    "globals": "^17.15.0",
-    "resedit": "^3.1.1",
     "sass": "^1.109.0",
     "typescript": "^5.9.3",
-    "typescript-eslint": "^8.76.0",
     "vite": "^8.4.2"
-  },
-  "overrides": {
-    "css-what": "^8.1.0"
   }
 }

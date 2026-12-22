@@ -1,15 +1,14 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   BookOpen,
+  Bookmark,
+  BookmarkCheck,
   Download,
   ExternalLink,
   Flag,
   FolderOpen,
   Globe,
-  Heart,
   Lock,
-  MessageSquare,
-  PenLine,
   Play,
   RefreshCw,
   Server,
@@ -18,10 +17,8 @@ import {
 } from 'lucide-react';
 
 const RATING_LABELS = ['', 'Terrible', 'Poor', 'Okay', 'Good', 'Excellent'];
-const REVIEW_MAX_LENGTH = 2000;
 import type {
   DownloadTask,
-  GameCommentItem,
   GameDetail,
   GameReviewSummary,
   GameStatsSummary,
@@ -32,6 +29,7 @@ import type {
 } from '../../shared/types';
 import { getGameStateTone, getPlatformLabel } from '../../shared/format';
 import { LEWDZONE_BASE_URL } from '../../shared/lewdzoneParser';
+import { AddToLibraryModal } from '../components/AddToLibraryModal';
 import { GameCard } from '../components/GameCard';
 import { SafeImage } from '../components/SafeImage';
 import { MirrorPickerModal } from '../components/MirrorPickerModal';
@@ -51,6 +49,7 @@ interface GameDetailPageProps {
   runningSlugs: Set<string>;
   authState: LewdZoneAuthState;
   installedSlugs: Set<string>;
+  bookmarkedSlugs: Set<string>;
   navigate: Navigate;
   openGame: OpenGame;
 }
@@ -64,10 +63,12 @@ function errorMessage(err: unknown): string {
  * platform select, mirror picker stepped install, ad-blocked web
  * play), locked-mirror unlock notice, screenshot gallery with
  * lightbox, synopsis, version notes/changelog, rate & review,
- * community comments (read + post when signed in), info rail with
- * version switching, tags, extras, external links, and related games.
+ * info rail with version switching, tags, extras, external links,
+ * and related games. Social features (comments/reviews) are
+ * intentionally absent — ratings stay, conversation does not.
  *
- * Favorite syncs the local library heart with the LewdZone remote
+ * Favorite changes stay local until the two-way Sync button in
+ * Settings pushes/pulls with the LewdZone remote
  * favorite when signed in (backup semantics).
  */
 export function GameDetailPage({
@@ -79,6 +80,7 @@ export function GameDetailPage({
   runningSlugs,
   authState,
   installedSlugs,
+  bookmarkedSlugs,
   navigate,
   openGame,
 }: GameDetailPageProps) {
@@ -87,6 +89,7 @@ export function GameDetailPage({
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [mirrorOpen, setMirrorOpen] = useState(false);
+  const [libraryModalOpen, setLibraryModalOpen] = useState(false);
   const [reportOpen, setReportOpen] = useState(false);
   const [reportReason, setReportReason] = useState('Link is dead / 404');
   const [reportHost, setReportHost] = useState('');
@@ -98,40 +101,13 @@ export function GameDetailPage({
   const [selectedVer, setSelectedVer] = useState<string | undefined>(undefined);
   const [versionNotesHtml, setVersionNotesHtml] = useState<string | null>(null);
   const [stats, setStats] = useState<GameStatsSummary | null>(null);
-  const [comments, setComments] = useState<GameCommentItem[]>([]);
-  const [commentsTotal, setCommentsTotal] = useState(0);
-  const [commentsLoaded, setCommentsLoaded] = useState(false);
-  const [commentsLoading, setCommentsLoading] = useState(false);
-  const [commentDraft, setCommentDraft] = useState('');
-  const [commentBusy, setCommentBusy] = useState(false);
   const [reviewSummary, setReviewSummary] = useState<GameReviewSummary | null>(null);
   const [ratingScore, setRatingScore] = useState(0);
   const [hoverScore, setHoverScore] = useState(0);
-  const [reviewDraft, setReviewDraft] = useState('');
   const [reviewBusy, setReviewBusy] = useState(false);
   const [reviewError, setReviewError] = useState<string | null>(null);
   const [remoteFav, setRemoteFav] = useState(false);
   const loadReqIdRef = useRef(0);
-
-  const loadComments = useCallback(async (postId: number) => {
-    if (!postId || postId <= 0) return;
-    const reqId = loadReqIdRef.current;
-    setCommentsLoading(true);
-    try {
-      const res = await window.desktop?.store.getGameComments(postId);
-      if (reqId !== loadReqIdRef.current) return;
-      setComments(res?.comments ?? []);
-      setCommentsTotal(res?.totalCount ?? 0);
-      setCommentsLoaded(true);
-    } catch {
-      if (reqId !== loadReqIdRef.current) return;
-      setComments([]);
-      setCommentsTotal(0);
-      setCommentsLoaded(true);
-    } finally {
-      if (reqId === loadReqIdRef.current) setCommentsLoading(false);
-    }
-  }, []);
 
   const load = useCallback(
     async (force = false, ver?: string, versionId?: number) => {
@@ -140,9 +116,6 @@ export function GameDetailPage({
       setError(null);
       setNotice(null);
       setStats(null);
-      setComments([]);
-      setCommentsTotal(0);
-      setCommentsLoaded(false);
       setVersionNotesHtml(null);
       try {
         const detail = await window.desktop?.store.getGameDetail(slug, force, ver);
@@ -225,6 +198,8 @@ export function GameDetailPage({
   }, [game?.postId, authState.isAuthenticated]);
 
   const installed = library.find((g) => g.slug === slug);
+  const isBookmarked = Boolean(installed && !installed.executablePath);
+  const isInstalledExe = Boolean(installed?.executablePath);
   const isRunning = runningSlugs.has(slug);
   const activeDownload = downloads.find(
     (d) =>
@@ -285,7 +260,7 @@ export function GameDetailPage({
       if (!authState.isAuthenticated) {
         if (!installed) {
           report('Sign in with your LewdZone username and password to favorite this game.');
-          navigate({ page: 'profile' });
+          navigate({ page: 'settings' });
           return;
         }
         await window.desktop?.library.toggleFavorite(slug);
@@ -324,42 +299,17 @@ export function GameDetailPage({
     }
   };
 
-  const submitComment = async (event: React.FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
-    if (!game || !commentDraft.trim() || commentBusy) return;
-    if (!authState.isAuthenticated) {
-      report('Sign in with your LewdZone username and password to comment.');
-      navigate({ page: 'profile' });
-      return;
-    }
-
-    const body = commentDraft.trim();
-    setCommentBusy(true);
-    try {
-      const result = await window.desktop?.auth.submitGameComment(game.postId, body);
-      if (!result) return;
-      setCommentDraft('');
-      if (result.held) {
-        report(result.message || 'Your comment is awaiting moderation.');
-        return;
+  // Favorite changes stay LOCAL (library only) until the user presses
+  // the two-way Sync button in Settings — no remote calls happen here.
+  // Entry may have just been created by the picker, so re-read first.
+  const setFavoriteSynced = async (nextFavorite: boolean) => {
+    const games = await window.desktop?.library.list().catch(() => []);
+    const fresh = games?.find((g) => g.slug === slug);
+    if (fresh && Boolean(fresh.favorite) !== nextFavorite) {
+      const updated = await window.desktop?.library.toggleFavorite(slug);
+      if (!updated || updated.favorite !== nextFavorite) {
+        throw new Error('Could not update the launcher Favorite state.');
       }
-
-      const comment: GameCommentItem = {
-        id: result.commentId || -Date.now(),
-        body,
-        score: 0,
-        username: authState.user?.name || 'Member',
-        createdAt: new Date().toISOString(),
-        repliesCount: 0,
-      };
-      setComments((current) => [comment, ...current].slice(0, 12));
-      setCommentsTotal((total) => total + 1);
-      setCommentsLoaded(true);
-      report(result.message || 'Comment posted.');
-    } catch (err: unknown) {
-      report(errorMessage(err));
-    } finally {
-      setCommentBusy(false);
     }
   };
 
@@ -368,20 +318,15 @@ export function GameDetailPage({
     if (!game || reviewBusy || ratingScore < 1 || ratingScore > 5) return;
     if (!authState.isAuthenticated) {
       report('Sign in with your LewdZone username and password to rate or review this game.');
-      navigate({ page: 'profile' });
+      navigate({ page: 'settings' });
       return;
     }
 
     setReviewBusy(true);
     try {
-      const result = await window.desktop?.auth.submitGameReview(
-        game.postId,
-        ratingScore,
-        reviewDraft.trim() || undefined
-      );
+      const result = await window.desktop?.auth.submitGameReview(game.postId, ratingScore, undefined);
       if (!result) return;
       setRatingScore(result.userRating);
-      setReviewDraft('');
       setReviewSummary((current) =>
         current
           ? {
@@ -498,7 +443,7 @@ export function GameDetailPage({
           </div>
 
           <div className={styles.ctaGroup}>
-            {installed && (
+            {isInstalledExe && installed && (
               <>
                 {isRunning ? (
                   <Button
@@ -558,19 +503,15 @@ export function GameDetailPage({
               </>
             ) : null}
 
-            {(game.postId > 0 || installed) && (
+            {!isInstalledExe && (
               <Button
                 variant="secondary"
                 size="lg"
-                onClick={() => void toggleFavorite()}
-                title={Boolean(installed?.favorite) || remoteFav ? 'Remove from Favorites' : 'Add to Favorites'}
+                onClick={() => setLibraryModalOpen(true)}
+                title="Add to Library — favorites & collections"
               >
-                <Heart
-                  size={15}
-                  fill={Boolean(installed?.favorite) || remoteFav ? 'var(--color-accent)' : 'none'}
-                  color={Boolean(installed?.favorite) || remoteFav ? 'var(--color-accent)' : 'currentColor'}
-                />
-                <span>{Boolean(installed?.favorite) || remoteFav ? 'Favorited' : 'Favorite'}</span>
+                {isBookmarked ? <BookmarkCheck size={15} /> : <Bookmark size={15} />}
+                <span>{isBookmarked ? 'In Library' : 'Add to Library'}</span>
               </Button>
             )}
 
@@ -607,7 +548,7 @@ export function GameDetailPage({
                   {game.lockedMirrorsSummary && <div className={styles.lockSummary}>{game.lockedMirrorsSummary}</div>}
                 </div>
               </div>
-              <Button variant="primary" size="sm" onClick={() => navigate({ page: 'profile' })}>
+              <Button variant="primary" size="sm" onClick={() => navigate({ page: 'settings' })}>
                 Sign In to Unlock
               </Button>
             </section>
@@ -728,49 +669,21 @@ export function GameDetailPage({
                             : 'Select a star to rate'}
                         </span>
                       </div>
-                      <details className={styles.reviewOptional}>
-                        <summary>
-                          <PenLine size={13} /> Write an optional review
-                        </summary>
-                        <textarea
-                          className={`${styles.commentInput} ${styles.reviewText}`}
-                          aria-label="Optional written review"
-                          placeholder="What did you like or dislike? Written reviews need 200+ characters and staff approval on LewdZone."
-                          rows={4}
-                          maxLength={REVIEW_MAX_LENGTH}
-                          value={reviewDraft}
-                          onChange={(event) => setReviewDraft(event.target.value)}
-                          disabled={reviewBusy}
-                        />
-                        <div className={styles.reviewMeta}>
-                          <span>
-                            {reviewDraft.trim().length > 0 && reviewDraft.trim().length < 200
-                              ? `${200 - reviewDraft.trim().length} more characters recommended for approval`
-                              : 'Reviews are public on LewdZone'}
-                          </span>
-                          <span>
-                            {reviewDraft.length}/{REVIEW_MAX_LENGTH}
-                          </span>
-                        </div>
-                      </details>
                       <div className={styles.reviewActions}>
                         <Button type="submit" variant="primary" size="sm" disabled={reviewBusy || ratingScore < 1}>
                           {reviewBusy ? 'Saving…' : reviewSummary?.userRating ? 'Update Rating' : 'Submit Rating'}
                         </Button>
-                        {reviewDraft.trim() && (
-                          <span className={styles.reviewActionsNote}>Includes your written review</span>
-                        )}
                       </div>
                     </form>
                   ) : (
                     <div className={styles.commentSignIn}>
-                      <span>Sign in to rate or review this game.</span>
+                      <span>Sign in to rate this game.</span>
                       <Button
                         variant="secondary"
                         size="sm"
                         onClick={() => {
-                          report('Sign in with your LewdZone username and password to rate or review.');
-                          navigate({ page: 'profile' });
+                          report('Sign in with your LewdZone username and password to rate.');
+                          navigate({ page: 'settings' });
                         }}
                       >
                         Sign In
@@ -779,79 +692,6 @@ export function GameDetailPage({
                   )}
                 </div>
               </div>
-            </section>
-          )}
-
-          {game.postId > 0 && (
-            <section className={styles.panel}>
-              <h2>
-                <MessageSquare size={16} /> Community Comments{commentsLoaded ? ` (${commentsTotal})` : ''}
-              </h2>
-              {authState.isAuthenticated ? (
-                <details className={styles.commentDisclosure}>
-                  <summary>Add a comment</summary>
-                  <form className={styles.commentForm} onSubmit={(e) => void submitComment(e)}>
-                    <textarea
-                      className={styles.commentInput}
-                      aria-label="Write a comment"
-                      placeholder="Write a comment..."
-                      rows={3}
-                      value={commentDraft}
-                      onChange={(event) => setCommentDraft(event.target.value)}
-                      disabled={commentBusy}
-                    />
-                    <Button
-                      type="submit"
-                      variant="primary"
-                      size="sm"
-                      disabled={commentBusy || !commentDraft.trim()}
-                    >
-                      {commentBusy ? 'Posting...' : 'Post'}
-                    </Button>
-                  </form>
-                </details>
-              ) : (
-                <div className={styles.commentSignIn}>
-                  <span>Sign in to join the conversation.</span>
-                  <Button
-                    variant="secondary"
-                    size="sm"
-                    onClick={() => {
-                      report('Sign in with your LewdZone username and password to comment.');
-                      navigate({ page: 'profile' });
-                    }}
-                  >
-                    Sign In
-                  </Button>
-                </div>
-              )}
-              {!commentsLoaded ? (
-                <Button
-                  variant="secondary"
-                  size="sm"
-                  disabled={commentsLoading}
-                  onClick={() => void loadComments(game.postId)}
-                >
-                  {commentsLoading ? 'Loading comments…' : 'Load Comments'}
-                </Button>
-              ) : comments.length > 0 ? (
-                <div className={styles.commentList}>
-                  {comments.slice(0, 12).map((c) => (
-                    <div key={c.id} className={styles.commentItem}>
-                      <div className={styles.commentMeta}>
-                        <strong>{c.username}</strong>
-                        <span>
-                          {c.score !== 0 ? `${c.score > 0 ? '+' : ''}${c.score} · ` : ''}
-                          {c.createdAt ? new Date(c.createdAt).toLocaleDateString() : ''}
-                        </span>
-                      </div>
-                      <p className={styles.commentBody}>{c.body}</p>
-                    </div>
-                  ))}
-                </div>
-              ) : (
-                <p className={styles.commentEmpty}>No comments yet.</p>
-              )}
             </section>
           )}
 
@@ -1051,11 +891,28 @@ export function GameDetailPage({
           <h2 className={styles.relatedTitle}>Related Games</h2>
           <div className={styles.relatedGrid}>
             {game.relatedGames.map((g) => (
-              <GameCard key={g.slug} game={g} compact installed={installedSlugs.has(g.slug)} onOpen={openGame} />
+              <GameCard key={g.slug} game={g} compact installed={installedSlugs.has(g.slug)} bookmarked={bookmarkedSlugs.has(g.slug)} onOpen={openGame} />
             ))}
           </div>
         </section>
       )}
+
+      <AddToLibraryModal
+        open={libraryModalOpen}
+        payload={{
+          slug,
+          title: game.title,
+          developer: game.developer || '',
+          engine: game.engine || '',
+          coverUrl: game.coverUrl || '',
+          version: game.version || '',
+          tags: game.tags.map((t) => t.label),
+          platform: targetPlatform,
+        }}
+        entry={installed ?? null}
+        onFavoriteToggle={setFavoriteSynced}
+        onClose={() => setLibraryModalOpen(false)}
+      />
 
       <MirrorPickerModal
         open={mirrorOpen}
@@ -1127,7 +984,7 @@ export function GameDetailPage({
               onClick={async () => {
                 if (!authState.isAuthenticated) {
                   report('Sign in with your LewdZone username and password to submit a report.');
-                  navigate({ page: 'profile' });
+                  navigate({ page: 'settings' });
                   return;
                 }
                 const activeVerId =

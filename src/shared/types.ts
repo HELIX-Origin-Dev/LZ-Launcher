@@ -375,7 +375,6 @@ export interface AppSettings {
   downloadsDir: string;
   defaultPlatform: PlatformFilter;
   autoDeleteArchives: boolean;
-  adBlockEnabled: boolean;
   sfwBlurCovers: boolean;
   minimizeToTray: boolean;
   desktopNotifications: boolean;
@@ -417,15 +416,6 @@ export interface RpgMakerRtpStatus {
   requiredRtp?: string;
   bundledLocally?: boolean;
   note?: string;
-}
-
-export interface AdBlockStats {
-  enabled: boolean;
-  engineReady: boolean;
-  blockedRequests: number;
-  blockedPopups: number;
-  blockedNavigations: number;
-  recentBlocked: { domain: string; reason: string; timestamp: number }[];
 }
 
 export interface RunningGameState {

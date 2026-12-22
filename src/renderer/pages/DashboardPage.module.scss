@@ -10,6 +10,12 @@
   width: 100%;
 }
 
+.sectionEmpty {
+  margin: 0;
+  color: t.$color-text-muted;
+  font-size: t.$font-size-sm;
+}
+
 .header {
   display: flex;
   align-items: flex-start;
@@ -216,9 +222,25 @@
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: t.$space-4;
+  align-items: stretch;
 
   @media (max-width: 980px) {
     grid-template-columns: 1fr;
+  }
+
+  .panel {
+    height: 352px;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    margin: 0;
+  }
+
+  .continueList {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    padding-right: 2px;
   }
 }
 
@@ -228,6 +250,20 @@
   border-radius: t.$radius-lg;
   box-shadow: t.$shadow-inset-bevel;
   padding: t.$space-4;
+}
+
+.updatesPanel {
+  height: 320px;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.updatesBody {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding-right: 2px;
 }
 
 .panelHeader {
@@ -346,10 +382,15 @@
   }
 }
 
+/* Smart grid (org standard, from NH Reader): auto-fill by actual
+   content width; useGridColumns mirrors this in JS so the sliced
+   rail count always matches the rendered columns. */
 .grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
-  gap: t.$space-4;
+  grid-template-columns: repeat(auto-fill, minmax(min(10rem, 100%), 1fr));
+  /* Gap matches the useGridColumns formula (0.65rem) so the JS slice
+     count and CSS auto-fill always agree on the column count. */
+  gap: 0.65rem;
 }
 
 .skeletonCard {
@@ -377,8 +418,12 @@
     gap: t.$space-4;
   }
 
-  .grid {
-    grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
-    gap: t.$space-3;
+  .split .panel {
+    height: 320px;
   }
+
+  .updatesPanel {
+    height: 300px;
+  }
+
 }

@@ -1,0 +1,49 @@
+[package]
+name = "lz-launcher"
+version = "0.11.0"
+description = "LZ Launcher — LewdZone desktop app built with Taurifier (Tauri v2 + React storefront UI)"
+authors = ["HELIX Origin"]
+license = "MIT"
+edition = "2021"
+
+[lib]
+name = "app_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[build-dependencies]
+tauri-build = { version = "2", features = ["config-toml"] }
+
+[dependencies]
+tauri = { version = "2", features = ["tray-icon", "image-png", "devtools", "config-toml"] }
+tauri-plugin-opener = "2"
+tauri-plugin-single-instance = "2"
+tauri-plugin-global-shortcut = "2"
+tauri-plugin-sql = { version = "2", features = ["sqlite"] }
+tauri-plugin-dialog = "2"
+tauri-plugin-fs = "2"
+tauri-plugin-http = "2"
+tauri-plugin-notification = "2"
+tauri-plugin-clipboard-manager = "2"
+tauri-plugin-window-state = "2"
+tauri-plugin-deep-link = "2"
+tauri-plugin-autostart = "2"
+tauri-plugin-updater = "2"
+discord-rpc-client = { version = "0.4", features = ["rich_presence"] }
+taurifier-adblock = { path = "../adblock" }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+regex = "1"
+rusqlite = { version = "0.32", features = ["bundled"] }
+# LZ template commands (src/commands.rs): site fetch/parse transport +
+# streaming file downloads with progress events.
+reqwest = { version = "0.12", default-features = false, features = ["rustls-tls", "stream", "cookies", "gzip", "brotli", "zstd", "charset"] }
+tokio = { version = "1", features = ["fs", "io-util"] }
+sha2 = "0.10"
+md5 = "0.7"
+zip = { version = "2", default-features = false, features = ["deflate"] }
+keyring = "3"
+rand = "0.8"
+
+[target.'cfg(target_os = "android")'.dependencies]
+jni = "0.21"
+ndk-context = "0.1"

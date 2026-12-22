@@ -1,0 +1,9 @@
+{
+  "targetUrl": "https://lewdzone.com",
+  "name": "LewdZone",
+  "width": 1280,
+  "height": 800,
+  "tray": "true",
+  "zoom": 1.0,
+  "internalUrls": ".*?(lewdzone\\.com|google\\.com|discord\\.com|cloudflare\\.com|gofile\\.io|pixeldrain\\.com|fileknot\\.io|transfaze\\.com|anonzip\\.com|mega\\.nz|mega\\.co\\.nz|catbox\\.moe).*?"
+}

@@ -61,7 +61,7 @@ sequenceDiagram
     App->>API: {"action": "start", "token": "v1..."}
     API-->>App: {"ok": true, "ticket": "...", "wait": 3 or 9, "own": 1|0, "captcha": 0|1}
     alt captcha == 1
-        App->>App: Open AdShield Safe Download View (never bypass CAPTCHA)
+        App->>App: Surface an honest unsupported/captcha error (never bypass CAPTCHA, never a popup window)
     else captcha == 0
         Note over App: Honor exact server countdown timer (wait + 1s)
         App->>API: {"action": "reveal", "token": "v1...", "ticket": "..."}

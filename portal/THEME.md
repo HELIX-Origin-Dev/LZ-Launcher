@@ -140,7 +140,7 @@ layout to change those.)
 `scripts/branding/` in this repo is the HELIX branding generator (also
 mirrored at the org workspace's `scripts/branding/`): spec-driven
 generation of complete per-project kits — logos, banners, social
-cards, and (for packaged Electron apps) DMG backgrounds and platform
+cards, and (for packaged desktop apps) DMG backgrounds and platform
 icon bundles, always in dark+light variants. The hub's project cards
 consume kit outputs via each repo's `.github/hub.json` image sources,
 converted to WebP at hub-build time. See the

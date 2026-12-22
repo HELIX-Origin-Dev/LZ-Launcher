@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import {
   AlertTriangle,
   ArrowDown,
@@ -7,8 +7,10 @@ import {
   ExternalLink,
   EyeOff,
   FolderCog,
+  Gamepad2,
   KeyRound,
   Lock,
+  LogOut,
   MessageSquare,
   Palette,
   RefreshCw,
@@ -20,7 +22,6 @@ import {
 } from 'lucide-react';
 import type {
   AccentPreset,
-  AdBlockStats,
   AppSettings,
   HostVaultSummary,
   LewdZoneAuthState,
@@ -95,9 +96,11 @@ function errorMessage(err: unknown): string {
 /**
  * Settings: optional 7-Zip tool, storage & extraction, appearance/
  * tray/privacy (accent preset, SFW blur, PIN lock, boss key),
- * AdShield stats, Smart Install mirror priority, encrypted host
+ * Smart Install mirror priority, encrypted host
  * credential vault, global excluded tags, cache controls, and the
- * community disclaimer. Account sign-in lives on Profile.
+ * community disclaimer. Account sign-in/logout lives in the LewdZone
+ * Account section below (the standalone Profile page was merged here;
+ * favorites/history/lists/notifications now live on the Dashboard).
  */
 export function SettingsPage({ settings, authState, onSettingsPatch, navigate }: SettingsPageProps) {
   const isAndroid =
@@ -106,8 +109,12 @@ export function SettingsPage({ settings, authState, onSettingsPatch, navigate }:
   const [vaultDrafts, setVaultDrafts] = useState<Partial<Record<VaultKey, string>>>({});
   const [pinDraft, setPinDraft] = useState('');
   const [notice, setNotice] = useState<string | null>(null);
-  const [adblockStats, setAdblockStats] = useState<AdBlockStats | null>(null);
   const [catalogTags, setCatalogTags] = useState<TagItem[]>([]);
+  const [identifier, setIdentifier] = useState('');
+  const [password, setPassword] = useState('');
+  const [authBusy, setAuthBusy] = useState(false);
+  const [syncBusy, setSyncBusy] = useState(false);
+  const [steamBusy, setSteamBusy] = useState(false);
   const [activeLauncher, setActiveLauncher] = useState<{
     packageName: string;
     name: string;
@@ -121,14 +128,7 @@ export function SettingsPage({ settings, authState, onSettingsPatch, navigate }:
       .getSummary()
       .then(setVault)
       .catch(() => setVault(null));
-    if (!isAndroid) {
-      void window.desktop?.adblock
-        .getStats()
-        .then((s) => {
-          if (alive) setAdblockStats(s);
-        })
-        .catch(() => undefined);
-    } else if (window.desktop?.system.getActiveLauncher) {
+    if (isAndroid && window.desktop?.system.getActiveLauncher) {
       void window.desktop.system
         .getActiveLauncher()
         .then((info) => {
@@ -142,12 +142,72 @@ export function SettingsPage({ settings, authState, onSettingsPatch, navigate }:
         if (alive) setCatalogTags(t);
       })
       .catch(() => undefined);
-    const unsubStats = isAndroid ? undefined : window.desktop?.adblock.onUpdated(setAdblockStats);
     return () => {
       alive = false;
-      unsubStats?.();
     };
   }, [isAndroid]);
+
+  const submitLogin = async (e: FormEvent) => {
+    e.preventDefault();
+    if (!identifier.trim() || !password || authBusy) return;
+    setAuthBusy(true);
+    try {
+      await window.desktop?.auth.loginWithCredentials(identifier.trim(), password);
+      setPassword('');
+      setNotice('Signed in — community mirrors are unlocked.');
+    } catch (err: unknown) {
+      setNotice(errorMessage(err));
+    } finally {
+      setAuthBusy(false);
+    }
+  };
+
+  // Two-way favorites sync: local changes stay on this device until
+  // this runs. The bridge compares both sides against the last-synced
+  // baseline, so removals propagate too instead of resurrecting.
+  const runTwoWaySync = async () => {
+    if (syncBusy || !authState.isAuthenticated) return;
+    setSyncBusy(true);
+    try {
+      const res = await window.desktop?.auth.syncFavorites();
+      const pushed = res?.pushed ?? 0;
+      const pulled = res?.pulled ?? 0;
+      const conflicts = res?.conflicts ?? 0;
+      setNotice(
+        `Two-way sync complete — pushed ${pushed} change(s) to your account, pulled ${pulled} change(s) into your library${
+          conflicts > 0 ? `; ${conflicts} conflict(s) resolved local-wins` : ''
+        }.`
+      );
+    } catch (err: unknown) {
+      setNotice(errorMessage(err));
+    } finally {
+      setSyncBusy(false);
+    }
+  };
+
+  const logout = async () => {
+    setAuthBusy(true);
+    try {
+      await window.desktop?.auth.logout();
+      setNotice('Signed out.');
+    } catch (err: unknown) {
+      setNotice(errorMessage(err));
+    } finally {
+      setAuthBusy(false);
+    }
+  };
+
+  const refreshSession = async () => {
+    setAuthBusy(true);
+    try {
+      await window.desktop?.auth.refresh();
+      setNotice('Session refreshed.');
+    } catch (err: unknown) {
+      setNotice(errorMessage(err));
+    } finally {
+      setAuthBusy(false);
+    }
+  };
 
   const supportedPriority = settings.mirrorPriority.filter((slug) => isSupportedHost(slug));
   const moveHost = (idx: number, delta: -1 | 1) => {
@@ -204,7 +264,7 @@ export function SettingsPage({ settings, authState, onSettingsPatch, navigate }:
         <p>
           {isAndroid
             ? 'Configure downloads, Smart Install mirror ranking, Android app drawer integration, privacy, and content filters.'
-            : 'Configure game storage, Smart Install mirror ranking, AdShield, privacy, and default content filters.'}
+            : 'Configure game storage, Smart Install mirror ranking, privacy, and default content filters.'}
         </p>
       </div>
 
@@ -218,6 +278,94 @@ export function SettingsPage({ settings, authState, onSettingsPatch, navigate }:
       )}
 
       <div className={styles.cardsGrid}>
+      <section className={`${styles.card} ${styles.cardWide}`}>
+        <h2>
+          <ShieldCheck size={16} /> LewdZone Account
+        </h2>
+
+        <div className={styles.row}>
+          <div className={styles.rowInfo}>
+            <span>
+              {authState.isAuthenticated && authState.user
+                ? `Signed in as ${authState.user.name} — community mirrors unlocked.`
+                : 'Sign in to unlock community download hosts. The password is never stored — only the session cookie and an optional username hint.'}
+            </span>
+          </div>
+          {authState.isAuthenticated && authState.user ? (
+            <div className={styles.accountActions}>
+              <Button
+                variant="secondary"
+                size="sm"
+                onClick={() => void window.desktop?.app.openExternal(authState.user?.profileUrl || '')}
+              >
+                <ExternalLink size={13} /> Web Profile
+              </Button>
+              <Button variant="ghost" size="sm" disabled={authBusy} onClick={() => void refreshSession()}>
+                <RefreshCw size={13} /> Refresh
+              </Button>
+              <Button variant="danger" size="sm" disabled={authBusy} onClick={() => void logout()}>
+                <LogOut size={13} /> Sign Out
+              </Button>
+            </div>
+          ) : (
+            <>
+            <form className={styles.loginForm} onSubmit={(e) => void submitLogin(e)}>
+              <input
+                type="text"
+                placeholder="Username or email"
+                value={identifier}
+                onChange={(e) => setIdentifier(e.target.value)}
+                disabled={authBusy}
+                autoComplete="username"
+                aria-label="Username or email"
+              />
+              <input
+                type="password"
+                placeholder="Password"
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                disabled={authBusy}
+                autoComplete="current-password"
+                aria-label="Password"
+              />
+              <Button type="submit" variant="primary" disabled={authBusy || !identifier.trim() || !password}>
+                {authBusy ? 'Signing in…' : 'Sign In'}
+              </Button>
+            </form>
+            </>
+          )}
+        </div>
+        {authState.isAuthenticated && (
+          <div className={styles.row}>
+            <div className={styles.rowInfo}>
+              <strong>Two-Way Sync</strong>
+              <span>
+                Favorite changes stay on this device until you sync. Sync pushes local favorites to your LewdZone account and pulls remote favorites into your library — removals sync too, so unfavoriting on either side removes it on the other instead of resurrecting it.
+              </span>
+            </div>
+            <Button variant="primary" size="sm" disabled={syncBusy} onClick={() => void runTwoWaySync()}>
+              <RefreshCw size={13} /> {syncBusy ? 'Syncing…' : 'Sync Now'}
+            </Button>
+          </div>
+        )}
+        {!authState.isAuthenticated && (
+          <div className={styles.row}>
+            <div className={styles.rowInfo}>
+              <span>
+                No account?{' '}
+                <button
+                  type="button"
+                  className={styles.inlineLink}
+                  onClick={() => void window.desktop?.app.openExternal('https://lewdzone.com/register/')}
+                >
+                  Register on LewdZone
+                </button>
+              </span>
+            </div>
+          </div>
+        )}
+      </section>
+
       <section className={`${styles.card} ${styles.cardWide}`}>
         <h2>
           <FolderCog size={16} /> {isAndroid ? 'Downloads & Platform Defaults' : 'Storage & Extraction'}
@@ -302,6 +450,35 @@ export function SettingsPage({ settings, authState, onSettingsPatch, navigate }:
 
         <div className={styles.row}>
           <div className={styles.rowInfo}>
+            <strong>
+              <Gamepad2 size={13} /> Steam Library (LewdZone Collection)
+            </strong>
+            <span>Add every installed game to Steam as a shortcut in the “LewdZone” collection, with cover artwork. Existing shortcuts are kept and deduplicated.</span>
+          </div>
+          <Button
+            variant="secondary"
+            size="sm"
+            disabled={steamBusy}
+            onClick={() =>
+              void (async () => {
+                setSteamBusy(true);
+                try {
+                  const res = await window.desktop?.library.addAllToSteam();
+                  setNotice(res?.message || 'Steam integration handled.');
+                } catch (err: unknown) {
+                  setNotice(errorMessage(err));
+                } finally {
+                  setSteamBusy(false);
+                }
+              })()
+            }
+          >
+            {steamBusy ? 'Adding…' : 'Add All to Steam'}
+          </Button>
+        </div>
+
+        <div className={styles.row}>
+          <div className={styles.rowInfo}>
             <strong>Default Storefront Platform</strong>
             <span>Pre-selected OS filter when browsing the catalog.</span>
           </div>
@@ -344,13 +521,6 @@ export function SettingsPage({ settings, authState, onSettingsPatch, navigate }:
             ))}
           </div>
         </div>
-
-        {toggleRow(
-          'SFW Cover Blur',
-          'Blur game covers and screenshots until hovered, for browsing in shared spaces.',
-          settings.sfwBlurCovers,
-          () => void onSettingsPatch({ sfwBlurCovers: !settings.sfwBlurCovers })
-        )}
 
         {!isAndroid &&
           toggleRow(
@@ -465,23 +635,9 @@ export function SettingsPage({ settings, authState, onSettingsPatch, navigate }:
             )}
           </div>
         </div>
-
-        <div className={styles.row}>
-          <div className={styles.rowInfo}>
-            <strong>LewdZone Account</strong>
-            <span>
-              {authState.isAuthenticated && authState.user
-                ? `Signed in as ${authState.user.name} — community mirrors unlocked.`
-                : 'Sign in on the Profile page to unlock community download hosts.'}
-            </span>
-          </div>
-          <Button variant="secondary" size="sm" onClick={() => navigate({ page: 'profile' })}>
-            Open Profile
-          </Button>
-        </div>
       </section>
 
-      {isAndroid ? (
+      {isAndroid && (
         <section className={styles.card}>
           <h2>
             <EyeOff size={16} /> Android App Drawer &amp; Hidden Apps
@@ -534,58 +690,7 @@ export function SettingsPage({ settings, authState, onSettingsPatch, navigate }:
             </Button>
           </div>
         </section>
-      ) : (
-        <section className={styles.card}>
-          <h2>
-            <ShieldCheck size={16} className={styles.successIcon} /> Built-In AdShield & Popup Blocker
-          </h2>
-
-          <div className={styles.row}>
-            <div className={styles.rowInfo}>
-              <strong>AdShield Network & Popup Protection</strong>
-              <span>
-                Blocks EasyList/EasyPrivacy trackers, JuicyAds, Clickadu rotating pop-unders, and off-host redirects in
-                Web Games.
-              </span>
-            </div>
-            <Button
-              variant={settings.adBlockEnabled ? 'success' : 'danger'}
-              size="sm"
-              onClick={() => void onSettingsPatch({ adBlockEnabled: !settings.adBlockEnabled })}
-            >
-              {settings.adBlockEnabled ? 'Active' : 'Disabled'}
-            </Button>
-          </div>
-
-          <div className={styles.statsGrid}>
-            <div className={styles.statBox}>
-              <strong>{adblockStats?.blockedRequests ?? 0}</strong>
-              <span>Ad & Tracker Requests Blocked</span>
-            </div>
-            <div className={styles.statBox}>
-              <strong>{adblockStats?.blockedPopups ?? 0}</strong>
-              <span>Pop-Under Windows Killed</span>
-            </div>
-            <div className={styles.statBox}>
-              <strong>{adblockStats?.blockedNavigations ?? 0}</strong>
-              <span>Shady Redirects Prevented</span>
-            </div>
-          </div>
-
-          <div className={styles.resetRow}>
-            <Button
-              variant="ghost"
-              size="sm"
-              onClick={() =>
-                void window.desktop?.adblock.resetStats().then(() => setNotice('AdShield counters reset.'))
-              }
-            >
-              <RotateCcw size={13} /> Reset Counters
-            </Button>
-          </div>
-        </section>
       )}
-
       <section className={styles.card}>
         <div className={styles.cardHeader}>
           <h2>
@@ -625,7 +730,7 @@ export function SettingsPage({ settings, authState, onSettingsPatch, navigate }:
         </div>
       </section>
 
-      <section className={styles.card}>
+      <section className={`${styles.card} ${styles.cardWide}`}>
         <h2>
           <KeyRound size={16} /> Optional Local Host Credentials Vault
         </h2>

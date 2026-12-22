@@ -1,9 +1,9 @@
 # CI — thin trigger into the org test gate (helix-test-lab), profile
-# `electron`: install, global suite, typecheck, lint on Windows + Linux.
-# Packaging does NOT happen here: release.yml publishes first, then
-# its per-platform packaging jobs attach assets; release-scan.yml is
-# the schedule-only daily backup. The test suite never
-# packages (electron-package profile retired; quality lanes only).
+# `tauri`: install, global suite, frontend typecheck + build on
+# Windows + Linux. Packaging does NOT happen here: release.yml publishes
+# first, then its per-platform Tauri bundle jobs attach assets;
+# release-scan.yml is the schedule-only hourly backup. The test suite
+# never packages (quality lanes only).
 # Manual dispatch on a tag validates that tag's tree (no packaging).
 name: CI
 run-name: "CI · ${{ github.event_name }} · ${{ github.ref_name }}"
@@ -13,15 +13,11 @@ on:
     branches: [main]
     paths:
       - 'src/**'
-      - 'scripts/**'
+      - 'src-tauri/**'
       - 'package.json'
       - 'package-lock.json'
-      - 'VERSION'
       - 'tsconfig.json'
-      - 'tsconfig.electron.json'
       - 'vite.config.mts'
-      - 'capacitor.config.ts'
-      - 'android/**'
       - 'eslint.config.mjs'
       - '.github/workflows/ci.yml'
       - '.github/workflows/release-scan.yml'
@@ -30,15 +26,11 @@ on:
   pull_request:
     paths:
       - 'src/**'
-      - 'scripts/**'
+      - 'src-tauri/**'
       - 'package.json'
       - 'package-lock.json'
-      - 'VERSION'
       - 'tsconfig.json'
-      - 'tsconfig.electron.json'
       - 'vite.config.mts'
-      - 'capacitor.config.ts'
-      - 'android/**'
       - 'eslint.config.mjs'
       - '.github/workflows/ci.yml'
       - '.github/workflows/release-scan.yml'
@@ -55,5 +47,5 @@ jobs:
     with:
       repository: ${{ github.repository }}
       ref: ${{ github.sha }}
-      profile: electron
+      profile: tauri
     secrets: inherit

@@ -20,7 +20,6 @@
  * deliberately have NO channels yet — they land with their sections.
  */
 import type {
-  AdBlockStats,
   AppInfo,
   AppSettings,
   AzGameEntry,
@@ -187,10 +186,6 @@ export const IpcChannel = {
     clearCredential: 'vault:clearCredential',
   },
 
-  adblock: {
-    getStats: 'adblock:getStats',
-    resetStats: 'adblock:resetStats',
-  },
 } as const;
 
 /** Server → renderer push channels. */
@@ -200,7 +195,6 @@ export const IpcEvent = {
   libraryCollections: 'library:collections',
   libraryRunning: 'library:running',
   authUpdated: 'auth:updated',
-  adblockUpdated: 'adblock:updated',
   privacyBossKey: 'privacy:bossKey',
   privacyLockRequested: 'privacy:lockRequested',
 } as const;
@@ -275,6 +269,9 @@ export interface DesktopBridge {
     getState: () => Promise<LewdZoneAuthState>;
     refresh: () => Promise<LewdZoneAuthState>;
     loginWithCredentials: (usernameOrEmail: string, password: string) => Promise<LewdZoneAuthState>;
+    syncFavorites: () => Promise<{ pushed: number; pulled: number; conflicts: number }>;
+    /** Interactive sign-in in a visible window (Google / Discord / password on the site's own login page); resolves when the harvested session authenticates. */
+    loginWithWindow: () => Promise<LewdZoneAuthState>;
     logout: () => Promise<LewdZoneAuthState>;
     reportBrokenLink: (payload: {
       versionId: number;
@@ -332,6 +329,21 @@ export interface DesktopBridge {
     createCollection: (name: string, color?: string) => Promise<LibraryCollection>;
     deleteCollection: (id: string) => Promise<void>;
     uninstall: (slug: string, deleteFiles: boolean) => Promise<void>;
+    addToLibrary: (
+      payload: {
+        slug: string;
+        title: string;
+        developer: string;
+        engine: string;
+        coverUrl: string;
+        version: string;
+        tags: string[];
+        platform?: string;
+      },
+      collectionIds?: string[]
+    ) => Promise<LibraryGame>;
+    removeFromLibrary: (slug: string) => Promise<void>;
+    addAllToSteam: () => Promise<{ ok: boolean; message: string; added: number; skipped: number }>;
     importLocal: (payload: ImportLocalPayload) => Promise<LibraryGame>;
     updateAll: () => Promise<{
       checked: number;
@@ -393,9 +405,4 @@ export interface DesktopBridge {
     clearCredential: (key: string) => Promise<HostVaultSummary>;
   };
 
-  adblock: {
-    getStats: () => Promise<AdBlockStats>;
-    resetStats: () => Promise<AdBlockStats>;
-    onUpdated: (cb: (stats: AdBlockStats) => void) => Unsubscribe;
-  };
 }

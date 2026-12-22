@@ -348,7 +348,8 @@ function parseLegacyCompactCard($: cheerio.CheerioAPI, el: Element): GameSummary
 export function buildCatalogUrl(query: CatalogQuery): { page: number; url: string } {
   const page = Math.max(1, query.page || 1);
   const params = new URLSearchParams();
-  if (query.q && query.q.trim()) params.set('q', query.q.trim());
+  const q = query.q?.trim();
+  if (q) params.set('q', q);
   if (query.platform && query.platform !== 'All') params.set('platform', query.platform);
   if (query.engine && query.engine !== 'All') params.set('engine', query.engine);
   if (query.state && query.state !== 'All') params.set('state', query.state);
@@ -357,6 +358,13 @@ export function buildCatalogUrl(query: CatalogQuery): { page: number; url: strin
   for (const t of query.excludeTags || []) params.append('tags-exclude[]', t);
 
   const qs = params.toString();
+  // Keyword search lives on /search/ (the /games/ listing ignores
+  // ?q= — verified live 2026-12-21: /search/?q=…&page=N returns the
+  // filtered result set, /games/?q=… returns the unfiltered listing).
+  if (q) {
+    if (page > 1) params.set('page', String(page));
+    return { page, url: `${LEWDZONE_BASE_URL}/search/?${params.toString()}` };
+  }
   const pathPart = page > 1 ? `/games/page/${page}/` : '/games/';
   return { page, url: `${LEWDZONE_BASE_URL}${pathPart}${qs ? `?${qs}` : ''}` };
 }

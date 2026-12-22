@@ -474,6 +474,10 @@ export function LibraryPage({
                         <Badge overlay tone="success">
                           Running
                         </Badge>
+                      ) : !game.executablePath ? (
+                        <Badge overlay tone="info">
+                          Bookmarked
+                        </Badge>
                       ) : game.hasUpdate ? (
                         <Badge overlay tone="accent">
                           Update: v{game.latestKnownVersion}
@@ -510,7 +514,11 @@ export function LibraryPage({
                   </div>
 
                   <div className={styles.actions}>
-                    {isRunning ? (
+                    {!game.executablePath ? (
+                      <Button variant="primary" size="sm" fullWidth onClick={() => openGame(game.slug)}>
+                        <Download size={13} /> Download
+                      </Button>
+                    ) : isRunning ? (
                       <Button
                         variant="danger"
                         size="sm"

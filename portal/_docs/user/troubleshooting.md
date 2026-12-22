@@ -15,11 +15,11 @@ weight: 6
 ### A mirror fails with "Quota exceeded" or "Rate limited"
 Cloud hosts like Pixeldrain (free daily transfer cap) and MEGA enforce IP-based download quotas.
 - **Automatic Fix**: Use **Smart Install**—the launcher marks the mirror as `quota` for the current session and automatically fails over to the next healthy mirror.
-- **Manual Fix**: Open **Choose Mirror** and pick an alternative host (e.g., **Gofile**, **FileKnot**, **Transfaze**, or **Buzzheavier**).
+- **Manual Fix**: Open **Choose Mirror** and pick an alternative host (e.g., **Gofile**, **FileKnot**, **Transfaze**, **Anonzip**, or **Catbox**).
 - **Optional Vault**: If you have a Pixeldrain API key, Gofile token, or FileKnot/Transfaze session cookie, add it in **Settings → Host Credentials Vault**.
 
-### Safe Download View opens for Buzzheavier / MediaFire / Vikingfile
-This is expected behavior. These hosts enforce Cloudflare Turnstile or interactive human verification, which LZ Launcher respects rather than attempting to bypass. Complete the check and click the host's download button inside the ad-blocked window—the launcher will intercept the stream automatically.
+### A host is missing from the mirror list
+Hosts that require popup windows or interactive human verification (Buzzheavier, MediaFire, Vikingfile, and similar) are intentionally not supported: LZ Launcher resolves every download programmatically in-process and never opens child windows for downloads. Pick one of the supported mirrors (Pixeldrain, Gofile, FileKnot, Transfaze, Anonzip, Catbox) instead. MEGA mirrors are listed but currently report as unsupported because their payloads are encrypted end-to-end.
 
 ### A split-part game failed partway through
 Open **Choose Mirror**, locate the split archive group (e.g., `Part 1`–`Part 4`), and click **Install All Parts**. If one host fails on a specific part, try another host offering the same split set.

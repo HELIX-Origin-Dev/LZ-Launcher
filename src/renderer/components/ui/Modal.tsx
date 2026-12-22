@@ -12,7 +12,14 @@ interface ModalProps {
 export function Modal({ open, title, onClose, children }: ModalProps) {
   if (!open) return null;
   return (
-    <div className={styles.backdrop} onClick={onClose} role="presentation">
+    <div
+      className={styles.backdrop}
+      onClick={(e) => {
+        e.stopPropagation();
+        onClose();
+      }}
+      role="presentation"
+    >
       <div
         className={styles.modal}
         role="dialog"

@@ -67,6 +67,29 @@ export async function rasterize(scene, outPath, engine = 'auto') {
         } finally {
           fs.rmSync(svgPath, { force: true });
         }
+        // Raster `image` ops (official artwork with no vector form) are
+        // stamped onto the rasterized scene at their final geometry —
+        // SVG <image> embedding is not reliably rendered by every
+        // ImageMagick SVG delegate, and the raster must never be
+        // converted/vectorized. The stamped result is identical to
+        // embedding for square sources.
+        for (const op of scene.ops) {
+          if (op.op !== 'image' || !op.file) continue;
+          const w = Math.max(1, Math.round(op.w));
+          const h = Math.max(1, Math.round(op.h));
+          // Force truecolor first: scenes whose only color op is the
+          // raster image rasterize to gray+alpha PNGs, and compositing
+          // into a gray base downgrades the stamp to grayscale.
+          const srgbPath = outPath.replace(/\.png$/, '.srgb.png');
+          execFileSync('magick', [outPath, `PNG32:${srgbPath}`], { stdio: 'inherit' });
+          execFileSync('magick', [
+            srgbPath,
+            '(', op.file, '-resize', `${w}x${h}!`, ')',
+            '-geometry', `+${Math.round(op.x)}+${Math.round(op.y)}`,
+            '-composite', `PNG32:${outPath}`,
+          ], { stdio: 'inherit' });
+          fs.rmSync(srgbPath, { force: true });
+        }
       } else if (tier === 'wasm') {
         const wasm = await import('./render-wasm.mjs');
         fs.writeFileSync(outPath, await wasm.sceneToPng(scene));

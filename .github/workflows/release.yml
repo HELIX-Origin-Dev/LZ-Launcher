@@ -1,4 +1,8 @@
-# Release workflow — publish first, then package in-workflow.
+# Release workflow (Tauri v2) — publish first, then package in-workflow.
+# Builds go through the Tauri CLI (tauri build) from this repo's graduated
+# src-tauri app; assets are normalized to version-free canonical names:
+# lz-launcher-windows-<arch>-setup.exe / .msi, lz-launcher-linux-<arch>.{deb,AppImage,rpm},
+# lz-launcher-macos-<arch>.dmg, lz-launcher-android.{apk,aab}.
 # Creates the release (Latest) with asset-free template notes and
 # pre-appended packaging slots, then the per-platform matrix jobs
 # below build and attach each platform's assets AS SOON AS that
@@ -158,7 +162,7 @@ jobs:
             echo "## 🤖 Android builds"
             echo ""
             echo "<!-- slot:android-apk -->"
-            echo '**apk**: *`Pending package upload.`*'
+            echo '**apk/aab**: *`Pending package upload.`*'
             echo "<!-- /slot:android-apk -->"
 
           } > .release-notes.md
@@ -210,20 +214,20 @@ jobs:
           has() { echo "$ASSETS" | grep -q -- "$1"; }
           LEGS='[]'
           add_leg() {
-            LEGS=$(echo "$LEGS" | jq -c --arg platform "$1" --arg label "$2" --arg os "$3" --arg target "$4" \
-              '. + [{platform: $platform, label: $label, os: $os, target: $target}]')
+            LEGS=$(echo "$LEGS" | jq -c --arg platform "$1" --arg label "$2" --arg os "$3" --arg target "$4" --arg rust "$5" \
+              '. + [{platform: $platform, label: $label, os: $os, target: $target, rust_target: $rust}]')
           }
-          # Windows: x64 Setup (non-arm) + arm64 Setup
-          echo "$ASSETS" | grep -E 'setup\.exe$' | grep -qv -- '-arm64\.exe$' || add_leg windows x64 windows-latest win
-          has '-arm64\.exe$' || add_leg windows arm64 windows-11-arm win
-          # Linux: deb/AppImage/tarball per arch
-          { has '_amd64\.deb$' && has 'x86_64\.AppImage$' && has '-linux-x64\.tar\.gz$'; } || add_leg linux x64 ubuntu-latest linux
-          { has '_arm64\.deb$' && has 'aarch64\.AppImage$' && has '-linux-arm64\.tar\.gz$'; } || add_leg linux arm64 ubuntu-24.04-arm linux
+          # Windows: NSIS setup + MSI per arch (version-free canonical names)
+          { has '-windows-x64-setup\.exe$' && has '-windows-x64\.msi$'; } || add_leg windows x64 windows-latest win x86_64-pc-windows-msvc
+          { has '-windows-arm64-setup\.exe$' && has '-windows-arm64\.msi$'; } || add_leg windows arm64 windows-11-arm win aarch64-pc-windows-msvc
+          # Linux: deb/AppImage/rpm per arch
+          { has '-linux-x64\.deb$' && has '-linux-x64\.AppImage$' && has '-linux-x64\.rpm$'; } || add_leg linux x64 ubuntu-latest linux x86_64-unknown-linux-gnu
+          { has '-linux-arm64\.deb$' && has '-linux-arm64\.AppImage$' && has '-linux-arm64\.rpm$'; } || add_leg linux arm64 ubuntu-24.04-arm linux aarch64-unknown-linux-gnu
           # macOS: DMG per arch
-          has '-macos-x64\.dmg$' || add_leg macos x64 macos-15-intel mac
-          has '-macos-arm64\.dmg$' || add_leg macos arm64 macos-15 mac
-          # Android: Universal APK
-          has '-android\.apk$' || add_leg android apk ubuntu-latest android
+          has '-macos-x64\.dmg$' || add_leg macos x64 macos-15-intel mac x86_64-apple-darwin
+          has '-macos-arm64\.dmg$' || add_leg macos arm64 macos-15 mac aarch64-apple-darwin
+          # Android: APK + AAB
+          { has '-android\.apk$' && has '-android\.aab$'; } || add_leg android apk ubuntu-latest android ''
           MATRIX=$(echo "$LEGS" | jq -c '{include: .}')
           echo "matrix: $MATRIX"
           WIN=$(echo "$LEGS" | jq -r '[.[] | select(.platform=="windows")] | length > 0')
@@ -269,6 +273,22 @@ jobs:
           node-version: lts/*
           cache: npm
 
+      - name: Setup Rust (Tauri v2)
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.rust_target }}
+
+      - name: Cache Rust build
+        uses: actions/cache@v6
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            src-tauri/target
+          key: ${{ runner.os }}-${{ matrix.label }}-cargo-${{ hashFiles('src-tauri/Cargo.lock') }}
+          restore-keys: |
+            ${{ runner.os }}-${{ matrix.label }}-cargo-
+
       - name: Cache installed dependencies
         id: node_modules_cache
         uses: actions/cache@v6
@@ -276,31 +296,16 @@ jobs:
           path: node_modules
           key: ${{ runner.os }}-${{ runner.arch }}-node-modules-${{ hashFiles('package-lock.json') }}
 
-      - name: Cache Electron binary download
-        if: steps.node_modules_cache.outputs.cache-hit != 'true'
-        uses: actions/cache@v6
-        with:
-          path: .electron-cache
-          key: ${{ runner.os }}-${{ runner.arch }}-electron-${{ hashFiles('package-lock.json') }}
-          restore-keys: |
-            ${{ runner.os }}-${{ runner.arch }}-electron-
-
       - name: Install dependencies
         if: steps.node_modules_cache.outputs.cache-hit != 'true'
         env:
-          electron_config_cache: ${{ github.workspace }}/.electron-cache
+          NODE_AUTH_TOKEN: ${{ secrets.NODE_AUTH_TOKEN }}
         run: npm ci
 
-      - name: Install Electron binary
-        if: steps.node_modules_cache.outputs.cache-hit != 'true'
-        env:
-          electron_config_cache: ${{ github.workspace }}/.electron-cache
-        run: npx install-electron
-
-      - name: Verify TypeScript & Build
+      - name: Verify TypeScript & Frontend Build
         run: |
-          node scripts/check/typecheck.mjs
-          node scripts/build/all.mjs --no-package
+          npm run typecheck
+          npm run build
 
       - name: Prepare Windows Code Signing Certificate
         shell: pwsh
@@ -341,17 +346,36 @@ jobs:
         shell: pwsh
         run: choco install nsis -y --no-progress
 
-      - name: Build & Package
+      - name: Build & Package (Tauri bundles)
         shell: bash
         env:
           PLATFORM: ${{ matrix.platform }}
-          TARGET: ${{ matrix.target }}
+          LABEL: ${{ matrix.label }}
+          RUST_TARGET: ${{ matrix.rust_target }}
         run: |
-          if [ "$PLATFORM" = "windows" ] && [ "${HELIX_SIGNING_PREPARED:-}" = "true" ]; then
-            node scripts/build/all.mjs --target="$TARGET" --sign
+          set -euo pipefail
+          mkdir -p release-assets
+          BUNDLE="src-tauri/target/$RUST_TARGET/release/bundle"
+          if [ "$PLATFORM" = "windows" ]; then
+            npx tauri build --target "$RUST_TARGET" --bundles nsis,msi
+            cp "$BUNDLE"/nsis/*-setup.exe "release-assets/lz-launcher-windows-$LABEL-setup.exe"
+            cp "$BUNDLE"/msi/*.msi "release-assets/lz-launcher-windows-$LABEL.msi"
+            if [ "${HELIX_SIGNING_PREPARED:-}" = "true" ]; then
+              for f in release-assets/*; do
+                osslsigncode sign -pkcs12 "$HELIX_CODESIGN_PFX" -pass "$HELIX_CODESIGN_PASSWORD" -in "$f" -out "$f.signed" && mv "$f.signed" "$f"
+              done
+            fi
+          elif [ "$PLATFORM" = "linux" ]; then
+            npx tauri build --target "$RUST_TARGET" --bundles deb,appimage,rpm
+            cp "$BUNDLE"/deb/*.deb "release-assets/lz-launcher-linux-$LABEL.deb"
+            cp "$BUNDLE"/appimage/*.AppImage "release-assets/lz-launcher-linux-$LABEL.AppImage"
+            cp "$BUNDLE"/rpm/*.rpm "release-assets/lz-launcher-linux-$LABEL.rpm"
           else
-            node scripts/build/all.mjs --target="$TARGET"
+            npx tauri build --target "$RUST_TARGET" --bundles dmg
+            cp "$BUNDLE"/dmg/*.dmg "release-assets/lz-launcher-macos-$LABEL.dmg"
           fi
+          ls -la release-assets
+
 
       - name: Verify Windows Code Signatures
         if: env.HELIX_SIGNING_PREPARED == 'true'
@@ -359,9 +383,9 @@ jobs:
         env:
           WINDOWS_CODESIGN_CERT_THUMBPRINT: ${{ secrets.WINDOWS_CODESIGN_CERT_THUMBPRINT }}
         run: |
-          $files = Get-ChildItem -Path "build\installer\release" -Filter "*.exe" -ErrorAction SilentlyContinue
+          $files = Get-ChildItem -Path "release-assets" -Filter "*.exe" -ErrorAction SilentlyContinue
           if (-not $files) {
-            throw "No Windows .exe artifacts found in build/installer/release/ to verify."
+            throw "No Windows .exe artifacts found in release-assets/ to verify."
           }
           $expected = ($env:WINDOWS_CODESIGN_CERT_THUMBPRINT -replace '\s+', '').ToUpperInvariant()
           foreach ($f in $files) {
@@ -389,7 +413,7 @@ jobs:
         uses: actions/upload-artifact@v7
         with:
           name: windows-${{ matrix.label }}
-          path: build/installer/release/*.exe
+          path: release-assets/*
           if-no-files-found: error
 
 
@@ -416,6 +440,22 @@ jobs:
           node-version: lts/*
           cache: npm
 
+      - name: Setup Rust (Tauri v2)
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.rust_target }}
+
+      - name: Cache Rust build
+        uses: actions/cache@v6
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            src-tauri/target
+          key: ${{ runner.os }}-${{ matrix.label }}-cargo-${{ hashFiles('src-tauri/Cargo.lock') }}
+          restore-keys: |
+            ${{ runner.os }}-${{ matrix.label }}-cargo-
+
       - name: Cache installed dependencies
         id: node_modules_cache
         uses: actions/cache@v6
@@ -423,46 +463,57 @@ jobs:
           path: node_modules
           key: ${{ runner.os }}-${{ runner.arch }}-node-modules-${{ hashFiles('package-lock.json') }}
 
-      - name: Cache Electron binary download
-        if: steps.node_modules_cache.outputs.cache-hit != 'true'
-        uses: actions/cache@v6
-        with:
-          path: .electron-cache
-          key: ${{ runner.os }}-${{ runner.arch }}-electron-${{ hashFiles('package-lock.json') }}
-          restore-keys: |
-            ${{ runner.os }}-${{ runner.arch }}-electron-
-
       - name: Install dependencies
         if: steps.node_modules_cache.outputs.cache-hit != 'true'
         env:
-          electron_config_cache: ${{ github.workspace }}/.electron-cache
+          NODE_AUTH_TOKEN: ${{ secrets.NODE_AUTH_TOKEN }}
         run: npm ci
 
-      - name: Install Electron binary
-        if: steps.node_modules_cache.outputs.cache-hit != 'true'
-        env:
-          electron_config_cache: ${{ github.workspace }}/.electron-cache
-        run: npx install-electron
-
-      - name: Verify TypeScript & Build
+      - name: Verify TypeScript & Frontend Build
         run: |
-          node scripts/check/typecheck.mjs
-          node scripts/build/all.mjs --no-package
+          npm run typecheck
+          npm run build
 
 
 
 
-      - name: Build & Package
+      - name: Install Linux Tauri build dependencies
+        shell: bash
+        run: |
+          set -euo pipefail
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libgtk-3-dev libayatana-appindicator3-dev librsvg2-dev patchelf rpm
+
+      - name: Build & Package (Tauri bundles)
         shell: bash
         env:
           PLATFORM: ${{ matrix.platform }}
-          TARGET: ${{ matrix.target }}
+          LABEL: ${{ matrix.label }}
+          RUST_TARGET: ${{ matrix.rust_target }}
         run: |
-          if [ "$PLATFORM" = "windows" ] && [ "${HELIX_SIGNING_PREPARED:-}" = "true" ]; then
-            node scripts/build/all.mjs --target="$TARGET" --sign
+          set -euo pipefail
+          mkdir -p release-assets
+          BUNDLE="src-tauri/target/$RUST_TARGET/release/bundle"
+          if [ "$PLATFORM" = "windows" ]; then
+            npx tauri build --target "$RUST_TARGET" --bundles nsis,msi
+            cp "$BUNDLE"/nsis/*-setup.exe "release-assets/lz-launcher-windows-$LABEL-setup.exe"
+            cp "$BUNDLE"/msi/*.msi "release-assets/lz-launcher-windows-$LABEL.msi"
+            if [ "${HELIX_SIGNING_PREPARED:-}" = "true" ]; then
+              for f in release-assets/*; do
+                osslsigncode sign -pkcs12 "$HELIX_CODESIGN_PFX" -pass "$HELIX_CODESIGN_PASSWORD" -in "$f" -out "$f.signed" && mv "$f.signed" "$f"
+              done
+            fi
+          elif [ "$PLATFORM" = "linux" ]; then
+            npx tauri build --target "$RUST_TARGET" --bundles deb,appimage,rpm
+            cp "$BUNDLE"/deb/*.deb "release-assets/lz-launcher-linux-$LABEL.deb"
+            cp "$BUNDLE"/appimage/*.AppImage "release-assets/lz-launcher-linux-$LABEL.AppImage"
+            cp "$BUNDLE"/rpm/*.rpm "release-assets/lz-launcher-linux-$LABEL.rpm"
           else
-            node scripts/build/all.mjs --target="$TARGET"
+            npx tauri build --target "$RUST_TARGET" --bundles dmg
+            cp "$BUNDLE"/dmg/*.dmg "release-assets/lz-launcher-macos-$LABEL.dmg"
           fi
+          ls -la release-assets
+
 
 
 
@@ -470,10 +521,7 @@ jobs:
         uses: actions/upload-artifact@v7
         with:
           name: linux-${{ matrix.label }}
-          path: |
-            build/app/*.deb
-            build/app/*.AppImage
-            build/app/*.tar.gz
+          path: release-assets/*
           if-no-files-found: error
 
 
@@ -499,6 +547,22 @@ jobs:
           node-version: lts/*
           cache: npm
 
+      - name: Setup Rust (Tauri v2)
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.rust_target }}
+
+      - name: Cache Rust build
+        uses: actions/cache@v6
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            src-tauri/target
+          key: ${{ runner.os }}-${{ matrix.label }}-cargo-${{ hashFiles('src-tauri/Cargo.lock') }}
+          restore-keys: |
+            ${{ runner.os }}-${{ matrix.label }}-cargo-
+
       - name: Cache installed dependencies
         id: node_modules_cache
         uses: actions/cache@v6
@@ -506,46 +570,50 @@ jobs:
           path: node_modules
           key: ${{ runner.os }}-${{ runner.arch }}-node-modules-${{ hashFiles('package-lock.json') }}
 
-      - name: Cache Electron binary download
-        if: steps.node_modules_cache.outputs.cache-hit != 'true'
-        uses: actions/cache@v6
-        with:
-          path: .electron-cache
-          key: ${{ runner.os }}-${{ runner.arch }}-electron-${{ hashFiles('package-lock.json') }}
-          restore-keys: |
-            ${{ runner.os }}-${{ runner.arch }}-electron-
-
       - name: Install dependencies
         if: steps.node_modules_cache.outputs.cache-hit != 'true'
         env:
-          electron_config_cache: ${{ github.workspace }}/.electron-cache
+          NODE_AUTH_TOKEN: ${{ secrets.NODE_AUTH_TOKEN }}
         run: npm ci
 
-      - name: Install Electron binary
-        if: steps.node_modules_cache.outputs.cache-hit != 'true'
-        env:
-          electron_config_cache: ${{ github.workspace }}/.electron-cache
-        run: npx install-electron
-
-      - name: Verify TypeScript & Build
+      - name: Verify TypeScript & Frontend Build
         run: |
-          node scripts/check/typecheck.mjs
-          node scripts/build/all.mjs --no-package
+          npm run typecheck
+          npm run build
 
 
 
 
-      - name: Build & Package
+      - name: Build & Package (Tauri bundles)
         shell: bash
         env:
           PLATFORM: ${{ matrix.platform }}
-          TARGET: ${{ matrix.target }}
+          LABEL: ${{ matrix.label }}
+          RUST_TARGET: ${{ matrix.rust_target }}
         run: |
-          if [ "$PLATFORM" = "windows" ] && [ "${HELIX_SIGNING_PREPARED:-}" = "true" ]; then
-            node scripts/build/all.mjs --target="$TARGET" --sign
+          set -euo pipefail
+          mkdir -p release-assets
+          BUNDLE="src-tauri/target/$RUST_TARGET/release/bundle"
+          if [ "$PLATFORM" = "windows" ]; then
+            npx tauri build --target "$RUST_TARGET" --bundles nsis,msi
+            cp "$BUNDLE"/nsis/*-setup.exe "release-assets/lz-launcher-windows-$LABEL-setup.exe"
+            cp "$BUNDLE"/msi/*.msi "release-assets/lz-launcher-windows-$LABEL.msi"
+            if [ "${HELIX_SIGNING_PREPARED:-}" = "true" ]; then
+              for f in release-assets/*; do
+                osslsigncode sign -pkcs12 "$HELIX_CODESIGN_PFX" -pass "$HELIX_CODESIGN_PASSWORD" -in "$f" -out "$f.signed" && mv "$f.signed" "$f"
+              done
+            fi
+          elif [ "$PLATFORM" = "linux" ]; then
+            npx tauri build --target "$RUST_TARGET" --bundles deb,appimage,rpm
+            cp "$BUNDLE"/deb/*.deb "release-assets/lz-launcher-linux-$LABEL.deb"
+            cp "$BUNDLE"/appimage/*.AppImage "release-assets/lz-launcher-linux-$LABEL.AppImage"
+            cp "$BUNDLE"/rpm/*.rpm "release-assets/lz-launcher-linux-$LABEL.rpm"
           else
-            node scripts/build/all.mjs --target="$TARGET"
+            npx tauri build --target "$RUST_TARGET" --bundles dmg
+            cp "$BUNDLE"/dmg/*.dmg "release-assets/lz-launcher-macos-$LABEL.dmg"
           fi
+          ls -la release-assets
+
 
 
 
@@ -553,7 +621,7 @@ jobs:
         uses: actions/upload-artifact@v7
         with:
           name: macos-${{ matrix.label }}
-          path: build/app/*.dmg
+          path: release-assets/*
           if-no-files-found: error
 
 
@@ -588,7 +656,7 @@ jobs:
           TAG: ${{ needs.check.outputs.tag }}
         run: |
           set -euo pipefail
-          FILES=$(find all-artifacts -name '*.exe' | sort)
+          FILES=$(find all-artifacts \( -name '*.exe' -o -name '*.msi' \) | sort)
           echo "built files:"; echo "$FILES"
           if [ -n "$FILES" ]; then
             mkdir -p existing-assets
@@ -596,7 +664,7 @@ jobs:
             # gh exits 1 with "no assets to download"; tolerate it.
             gh release download "$TAG" -R "${{ github.repository }}" -D existing-assets --clobber || true
             rm -f existing-assets/SHA256SUMS.txt
-            find all-artifacts -name '*.exe' -exec cp -v {} existing-assets/ \;
+            find all-artifacts \( -name '*.exe' -o -name '*.msi' \) -exec cp -v {} existing-assets/ \;
             (cd existing-assets && sha256sum ./* > ../SHA256SUMS.txt)
             cat SHA256SUMS.txt
             # shellcheck disable=SC2046
@@ -639,7 +707,7 @@ jobs:
                   # when several formats exist for several arches).
                   gen = [f'**{arch}**']
                   for f in attached:
-                      fmt = '.tar.gz' if f.endswith('.tar.gz') else '.' + f.rsplit('.', 1)[-1]
+                      fmt = '.' + f.rsplit('.', 1)[-1]
                       gen.append(f'- `{fmt}`: `{f}`')
               else:
                   gen = [f"**{arch}**: `{attached[0]}`"]
@@ -706,8 +774,8 @@ jobs:
           PYEOF
             mv updated-notes.md current-notes.md
           }
-          fill_arch windows-x64 '## 🪟 Windows builds' x64 'setup\.exe$' '-arm64\.exe$' 'node scripts/build/all.mjs --target=win'
-          fill_arch windows-arm64 '## 🪟 Windows builds' arm64 '-arm64\.exe$' '' 'node scripts/build/all.mjs --target=win'
+          fill_arch windows-x64 '## 🪟 Windows builds' x64 'windows-x64(-setup\.exe|\.msi)$' '' 'npx tauri build --bundles nsis,msi'
+          fill_arch windows-arm64 '## 🪟 Windows builds' arm64 'windows-arm64(-setup\.exe|\.msi)$' '' 'npx tauri build --bundles nsis,msi'
           gh release edit "$TAG" -R "${{ github.repository }}" --notes-file current-notes.md
           echo "release notes published (per-arch slot fills applied independently)."
           if [ -n "$FILL_FAILURES" ]; then
@@ -747,7 +815,7 @@ jobs:
           TAG: ${{ needs.check.outputs.tag }}
         run: |
           set -euo pipefail
-          FILES=$(find all-artifacts \( -name '*.deb' -o -name '*.AppImage' -o -name '*.tar.gz' \) | sort)
+          FILES=$(find all-artifacts \( -name '*.deb' -o -name '*.AppImage' -o -name '*.rpm' \) | sort)
           echo "built files:"; echo "$FILES"
           if [ -n "$FILES" ]; then
             mkdir -p existing-assets
@@ -755,7 +823,7 @@ jobs:
             # gh exits 1 with "no assets to download"; tolerate it.
             gh release download "$TAG" -R "${{ github.repository }}" -D existing-assets --clobber || true
             rm -f existing-assets/SHA256SUMS.txt
-            find all-artifacts \( -name '*.deb' -o -name '*.AppImage' -o -name '*.tar.gz' \) -exec cp -v {} existing-assets/ \;
+            find all-artifacts \( -name '*.deb' -o -name '*.AppImage' -o -name '*.rpm' \) -exec cp -v {} existing-assets/ \;
             (cd existing-assets && sha256sum ./* > ../SHA256SUMS.txt)
             cat SHA256SUMS.txt
             # shellcheck disable=SC2046
@@ -798,7 +866,7 @@ jobs:
                   # when several formats exist for several arches).
                   gen = [f'**{arch}**']
                   for f in attached:
-                      fmt = '.tar.gz' if f.endswith('.tar.gz') else '.' + f.rsplit('.', 1)[-1]
+                      fmt = '.' + f.rsplit('.', 1)[-1]
                       gen.append(f'- `{fmt}`: `{f}`')
               else:
                   gen = [f"**{arch}**: `{attached[0]}`"]
@@ -865,8 +933,8 @@ jobs:
           PYEOF
             mv updated-notes.md current-notes.md
           }
-          fill_arch linux-x64 '## 🐧 Linux builds' x64 '(_amd64\.deb|x86_64\.AppImage|-linux-x64\.tar\.gz)$' '' 'node scripts/build/all.mjs --target=linux'
-          fill_arch linux-arm64 '## 🐧 Linux builds' arm64 '(_arm64\.deb|aarch64\.AppImage|-linux-arm64\.tar\.gz)$' '' 'node scripts/build/all.mjs --target=linux'
+          fill_arch linux-x64 '## 🐧 Linux builds' x64 '-linux-x64\.(deb|AppImage|rpm)$' '' 'npx tauri build --bundles deb,appimage,rpm'
+          fill_arch linux-arm64 '## 🐧 Linux builds' arm64 '-linux-arm64\.(deb|AppImage|rpm)$' '' 'npx tauri build --bundles deb,appimage,rpm'
           gh release edit "$TAG" -R "${{ github.repository }}" --notes-file current-notes.md
           echo "release notes published (per-arch slot fills applied independently)."
           if [ -n "$FILL_FAILURES" ]; then
@@ -957,7 +1025,7 @@ jobs:
                   # when several formats exist for several arches).
                   gen = [f'**{arch}**']
                   for f in attached:
-                      fmt = '.tar.gz' if f.endswith('.tar.gz') else '.' + f.rsplit('.', 1)[-1]
+                      fmt = '.' + f.rsplit('.', 1)[-1]
                       gen.append(f'- `{fmt}`: `{f}`')
               else:
                   gen = [f"**{arch}**: `{attached[0]}`"]
@@ -1024,10 +1092,10 @@ jobs:
           PYEOF
             mv updated-notes.md current-notes.md
           }
-          fill_arch macos-x64 '## 🍎 macOS builds' x64 '-macos-x64\.dmg$' '' 'node scripts/build/all.mjs --target=mac'
-          fill_arch macos-arm64 '## 🍎 macOS builds' arm64 '-macos-arm64\.dmg$' '' 'node scripts/build/all.mjs --target=mac'
+          fill_arch macos-x64 '## 🍎 macOS builds' x64 '-macos-x64\.dmg$' '' 'npx tauri build --bundles dmg'
+          fill_arch macos-arm64 '## 🍎 macOS builds' arm64 '-macos-arm64\.dmg$' '' 'npx tauri build --bundles dmg'
           if grep -q '^## 🤖 Android builds' current-notes.md; then
-            fill_arch android-apk '## 🤖 Android builds' apk '-android\.apk$' '' 'node scripts/build/android.mjs --apk'
+            fill_arch android-apk '## 🤖 Android builds' 'apk/aab' '-android\.(apk|aab)$' '' 'npx tauri android build --apk --aab'
           fi
           gh release edit "$TAG" -R "${{ github.repository }}" --notes-file current-notes.md
           echo "release notes published (per-arch slot fills applied independently)."
@@ -1065,6 +1133,11 @@ jobs:
           distribution: temurin
           java-version: '21'
 
+      - name: Setup Rust (Tauri v2, Android targets)
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-linux-android,armv7-linux-androideabi,i686-linux-android,x86_64-linux-android
+
       - name: Accept Android SDK licenses
         run: |
           SDK_DIR="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
@@ -1080,7 +1153,12 @@ jobs:
       - name: Install dependencies
         env:
           npm_config_cache: ${{ github.workspace }}/.npm-cache
+          NODE_AUTH_TOKEN: ${{ secrets.NODE_AUTH_TOKEN }}
         run: npm ci
+
+      - name: Init Android project and patch manifest (permissions, queries, FileProvider)
+        shell: bash
+        run: node scripts/android/patch-manifest.mjs
 
       - name: Build & Package Android APK
         env:
@@ -1088,6 +1166,8 @@ jobs:
           HELIX_ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
           HELIX_ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
           HELIX_ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: |
           set -euo pipefail
           KEYSTORE_FILE=""
@@ -1097,21 +1177,26 @@ jobs:
             fi
           }
           trap cleanup EXIT
+          [ -d src-tauri/gen/android ] || npx tauri android init
           if [ -n "$KEYSTORE_B64" ]; then
             KEYSTORE_FILE="$RUNNER_TEMP/helix-release.keystore"
             printf '%s' "$KEYSTORE_B64" | base64 --decode > "$KEYSTORE_FILE"
-            export HELIX_ANDROID_KEYSTORE_PATH="$KEYSTORE_FILE"
-            node scripts/build/android.mjs --apk --release
+            export ANDROID_KEYSTORE_PATH="$KEYSTORE_FILE"
+            npx tauri android build --apk --aab
           else
-            echo "::warning::ANDROID_KEYSTORE_BASE64 secret is not set; Android APK will be packaged without release signing."
-            node scripts/build/android.mjs --apk
+            echo "::warning::ANDROID_KEYSTORE_BASE64 secret is not set; Android APK/AAB will be packaged without release signing."
+            npx tauri android build --apk --aab
           fi
+          mkdir -p release-assets
+          cp "$(find src-tauri/gen/android/app/build/outputs/apk -name '*.apk' | head -n 1)" release-assets/lz-launcher-android.apk
+          cp "$(find src-tauri/gen/android/app/build/outputs/bundle -name '*.aab' | head -n 1)" release-assets/lz-launcher-android.aab
+          ls -la release-assets
 
       - name: Upload Android Artifacts
         uses: actions/upload-artifact@v7
         with:
           name: android-${{ matrix.label }}
-          path: build/app/*-android.apk
+          path: release-assets/*
           if-no-files-found: error
 
   attach-android:
@@ -1142,13 +1227,13 @@ jobs:
           TAG: ${{ needs.check.outputs.tag }}
         run: |
           set -euo pipefail
-          FILES=$(find all-artifacts -name '*.apk' | sort)
+          FILES=$(find all-artifacts \( -name '*.apk' -o -name '*.aab' \) | sort)
           echo "built files:"; echo "$FILES"
           if [ -n "$FILES" ]; then
             mkdir -p existing-assets
             gh release download "$TAG" -R "${{ github.repository }}" -D existing-assets --clobber || true
             rm -f existing-assets/SHA256SUMS.txt
-            find all-artifacts -name '*.apk' -exec cp -v {} existing-assets/ \;
+            find all-artifacts \( -name '*.apk' -o -name '*.aab' \) -exec cp -v {} existing-assets/ \;
             (cd existing-assets && sha256sum ./* > ../SHA256SUMS.txt)
             # shellcheck disable=SC2046
             gh release upload "$TAG" $FILES SHA256SUMS.txt -R "${{ github.repository }}" --clobber
@@ -1166,9 +1251,9 @@ jobs:
             exit 0
           fi
           ASSETS_AFTER=$(gh release view "$TAG" -R "${{ github.repository }}" --json assets --jq '.assets[].name')
-          ATTACHED_CSV=$(echo "$ASSETS_AFTER" | grep -E -- '-android\.apk$' | sort | paste -sd ',' - || true)
-          SLOT_NAME=android-apk HEADING='## 🤖 Android builds' ARCH_LABEL=apk MATCH_REGEX='-android\.apk$' \
-          MANUAL_CMD='node scripts/build/android.mjs --apk' ATTACHED_CSV="$ATTACHED_CSV" RUN_URL="$RUN_URL" \
+          ATTACHED_CSV=$(echo "$ASSETS_AFTER" | grep -E -- '-android\.(apk|aab)$' | sort | paste -sd ',' - || true)
+          SLOT_NAME=android-apk HEADING='## 🤖 Android builds' ARCH_LABEL='apk/aab' MATCH_REGEX='-android\.(apk|aab)$' \
+          MANUAL_CMD='npx tauri android build --apk --aab' ATTACHED_CSV="$ATTACHED_CSV" RUN_URL="$RUN_URL" \
           python3 - <<'PYEOF'
           import os, re, sys
           slot = os.environ['SLOT_NAME']
@@ -1180,7 +1265,10 @@ jobs:
           start_marker = f'<!-- slot:{slot} -->'
           end_marker = f'<!-- /slot:{slot} -->'
           lines = open('current-notes.md', encoding='utf-8').read().splitlines()
-          gen = [f"**{arch}**: `{attached[0]}`"] if attached else [f'**{arch}**: Build from source: `{manual}`']
+          if attached:
+              gen = [f'**{arch}**'] + [f'- `{"." + f.rsplit(".", 1)[-1]}`: `{f}`' for f in attached]
+          else:
+              gen = [f'**{arch}**: Build from source: `{manual}`']
           try:
               h = lines.index(heading)
           except ValueError:
@@ -1279,7 +1367,7 @@ jobs:
                   # when several formats exist for several arches).
                   gen = [f'**{arch}**']
                   for f in attached:
-                      fmt = '.tar.gz' if f.endswith('.tar.gz') else '.' + f.rsplit('.', 1)[-1]
+                      fmt = '.' + f.rsplit('.', 1)[-1]
                       gen.append(f'- `{fmt}`: `{f}`')
               else:
                   gen = [f"**{arch}**: `{attached[0]}`"]
@@ -1346,14 +1434,14 @@ jobs:
           PYEOF
             mv updated-notes.md current-notes.md
           }
-          fill_arch windows-x64 '## 🪟 Windows builds' x64 'setup\.exe$' '-arm64\.exe$' 'node scripts/build/all.mjs --target=win'
-          fill_arch windows-arm64 '## 🪟 Windows builds' arm64 '-arm64\.exe$' '' 'node scripts/build/all.mjs --target=win'
-          fill_arch linux-x64 '## 🐧 Linux builds' x64 '(_amd64\.deb|x86_64\.AppImage|-linux-x64\.tar\.gz)$' '' 'node scripts/build/all.mjs --target=linux'
-          fill_arch linux-arm64 '## 🐧 Linux builds' arm64 '(_arm64\.deb|aarch64\.AppImage|-linux-arm64\.tar\.gz)$' '' 'node scripts/build/all.mjs --target=linux'
-          fill_arch macos-x64 '## 🍎 macOS builds' x64 '-macos-x64\.dmg$' '' 'node scripts/build/all.mjs --target=mac'
-          fill_arch macos-arm64 '## 🍎 macOS builds' arm64 '-macos-arm64\.dmg$' '' 'node scripts/build/all.mjs --target=mac'
+          fill_arch windows-x64 '## 🪟 Windows builds' x64 'windows-x64(-setup\.exe|\.msi)$' '' 'npx tauri build --bundles nsis,msi'
+          fill_arch windows-arm64 '## 🪟 Windows builds' arm64 'windows-arm64(-setup\.exe|\.msi)$' '' 'npx tauri build --bundles nsis,msi'
+          fill_arch linux-x64 '## 🐧 Linux builds' x64 '-linux-x64\.(deb|AppImage|rpm)$' '' 'npx tauri build --bundles deb,appimage,rpm'
+          fill_arch linux-arm64 '## 🐧 Linux builds' arm64 '-linux-arm64\.(deb|AppImage|rpm)$' '' 'npx tauri build --bundles deb,appimage,rpm'
+          fill_arch macos-x64 '## 🍎 macOS builds' x64 '-macos-x64\.dmg$' '' 'npx tauri build --bundles dmg'
+          fill_arch macos-arm64 '## 🍎 macOS builds' arm64 '-macos-arm64\.dmg$' '' 'npx tauri build --bundles dmg'
           if grep -q '^## 🤖 Android builds' current-notes.md; then
-            fill_arch android-apk '## 🤖 Android builds' apk '-android\.apk$' '' 'node scripts/build/android.mjs --apk'
+            fill_arch android-apk '## 🤖 Android builds' 'apk/aab' '-android\.(apk|aab)$' '' 'npx tauri android build --apk --aab'
           fi
           gh release edit "$TAG" -R "${{ github.repository }}" --notes-file current-notes.md || echo "::warning::final notes sweep publish failed"
           if [ -n "$FILL_FAILURES" ]; then echo "::warning::final notes sweep fills failed for: $FILL_FAILURES (attach jobs already reported their own fills)"; fi

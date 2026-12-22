@@ -4,6 +4,25 @@ All notable changes to **LZ Launcher** will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.11.0] - 2026-12-22
+
+### Breaking changes
+
+- **Engine swap: Electron → Taurifier (Tauri v2 native webviews):** the app shell, IPC bridge, downloads, and packaging are rebuilt on Tauri v2 via Taurifier template methods. The React storefront UI is ported onto the Taurifier runtime (native platform webview, stock platform user agent); the Electron main process, hidden-browser extraction, and the custom Electron installer shell are removed. Release assets now use Tauri's own bundle installers (Windows NSIS + MSI, macOS DMG, Linux deb/AppImage/rpm, Android APK/AAB; x64 + arm64 where supported). Existing installs must uninstall and reinstall once — app data carries over via the same stable identifier.
+- **SFW blur is now an age/login gate:** there is no SFW toggle anymore. Unauthenticated sessions are always blurred, and any click outside Settings while signed out goes straight to the login section. Signing in lifts the blur (the boss key still forces it instantly).
+
+### Added
+
+- **Durable persistence:** API cache and library/settings persist in the SQLite store (write-through + hydrate on launch); in-flight downloads restore from per-game sidecar records and resume after relaunch (paused stays paused); installed games are rediscovered by scanning the library/downloads folders against `lz-metadata.cbz` sidecars.
+- **Steam bulk-add (Settings → Storage & Extraction):** one action adds every installed game to Steam as a shortcut in the "LewdZone" collection with grid artwork (icon/portrait/wide/hero from the cover), deduplicated, with a timestamped `shortcuts.vdf.bak` written first.
+- **Programmatic download resolvers:** per-host plugins (Pixeldrain, Gofile, FileKnot, Transfaze, Anonzip, Catbox) resolve transfer links fully in-process — no popup/child windows in the download flow.
+
+### Changed
+
+- **Settings:** account/login card moved to the top; aligned card grid with wide Vault card (no empty slot); flat accent swatches in the exact preset color; default storefront platform is now derived from the user's OS.
+- **App icon:** new no-glass bevel icon (official LewdZone artwork on a black tile) for the app bundle and in-app branding.
+- **Release workflows:** `release.yml`/`release-scan.yml` remade for Tauri v2 (publish-first slots, per-platform Tauri bundle legs, hourly scan backfill); `ci.yml` now runs the lab `tauri` gate profile.
+
 ## [0.10.0] - 2026-12-18
 
 ### Added

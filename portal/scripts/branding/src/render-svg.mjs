@@ -118,6 +118,12 @@ function opSvg(op, defs, w, h) {
       const ls = op.letterSpacing ? ` letter-spacing="${num(op.letterSpacing)}"` : '';
       return `<text x="${num(op.x)}" y="${num(op.y)}" font-family="${esc(op.fontFamily ?? 'Segoe UI')}, sans-serif" font-size="${num(op.size)}" font-weight="${op.weight === 'bold' ? 700 : 400}" fill="${esc(op.color)}" text-anchor="${ALIGN[op.align] ?? 'start'}"${ls}>${body}</text>`;
     }
+    case 'image': {
+      // Raster logo op (official artwork that has no vector form).
+      // `dataUri` is resolved from `src` at spec load (generate.mjs).
+      if (!op.dataUri) throw new Error('image op requires dataUri (resolved from src at spec load)');
+      return `<image x="${num(op.x)}" y="${num(op.y)}" width="${num(op.w)}" height="${num(op.h)}" href="${op.dataUri}" preserveAspectRatio="xMidYMid slice"/>`;
+    }
     default:
       throw new Error(`unknown scene op: ${op.op}`);
   }

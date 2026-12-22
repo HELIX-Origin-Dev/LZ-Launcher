@@ -7,10 +7,7 @@ export type Route =
   | { page: 'game'; slug: string; version?: string }
   | { page: 'library' }
   | { page: 'downloads' }
-  | { page: 'settings' }
-  | { page: 'profile' }
-  | { page: 'community' }
-  | { page: 'requests' };
+  | { page: 'settings' };
 
 export type Navigate = (route: Route) => void;
 export type OpenGame = (slug: string, version?: string) => void;

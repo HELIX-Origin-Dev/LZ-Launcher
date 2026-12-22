@@ -1,7 +1,7 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { ChevronLeft, ChevronRight, LayoutGrid, List, RefreshCw, SearchX } from 'lucide-react';
 import type { AppSettings, CatalogQuery, LzFeedPageResponse, TagItem } from '../../shared/types';
-import { useIsMobile } from '../app/useIsMobile';
+import { useGridColumns } from '../app/useGridColumns';
 import { FilterBar } from '../components/FilterBar';
 import { GameCard } from '../components/GameCard';
 import { Button } from '../components/ui/Button';
@@ -15,7 +15,10 @@ interface CatalogPageProps {
   settings: AppSettings | null;
   onSettingsPatch: (patch: Partial<AppSettings>) => Promise<void>;
   installedSlugs: Set<string>;
+  bookmarkedSlugs: Set<string>;
   openGame: OpenGame;
+  /** Publishes pagination controls into the shell dock (bottom bar frame). */
+  onPagination?: (node: ReactNode | null) => void;
 }
 
 function errorMessage(err: unknown): string {
@@ -25,11 +28,10 @@ function errorMessage(err: unknown): string {
 /**
  * Live LewdZone catalog: keyword/platform/engine/status/sort/tag
  * filters (FilterBar), persisted grid/list view mode, and
- * pagination backed by the main-process Dual-Phase API Engine
- * (4×8 = 32 slots on desktop; single column × 8 items on mobile).
+ * pagination backed by the main-process Dual-Phase API Engine.
+ * Smart grid (NH Reader pattern): pageSize = rendered cols × 4 rows
+ * from useGridColumns, so pages always fill complete rows.
  */
-const DESKTOP_PAGE_SIZE = 32;
-const MOBILE_PAGE_SIZE = 8;
 
 export function CatalogPage({
   query,
@@ -37,10 +39,11 @@ export function CatalogPage({
   settings,
   onSettingsPatch,
   installedSlugs,
+  bookmarkedSlugs,
   openGame,
+  onPagination,
 }: CatalogPageProps) {
-  const isMobile = useIsMobile();
-  const pageSize = isMobile ? MOBILE_PAGE_SIZE : DESKTOP_PAGE_SIZE;
+  const { pageSize } = useGridColumns();
   const [result, setResult] = useState<LzFeedPageResponse | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -93,6 +96,48 @@ export function CatalogPage({
 
   const totalPages = result?.totalPages || 1;
 
+  // Resizing can change pageSize and shrink totalPages below the
+  // current page — clamp back into range (refetch follows via deps).
+  useEffect(() => {
+    if (result && page > totalPages) {
+      onQueryChange({ ...query, page: totalPages });
+    }
+  }, [result, page, totalPages, query, onQueryChange]);
+
+  // Pagination lives in the shell dock (bottom-bar frame), directly
+  // attached — never an in-flow/sticky bar that drifts while scrolling.
+  useEffect(() => {
+    if (!onPagination) return;
+    if (!result || result.games.length === 0) {
+      onPagination(null);
+      return;
+    }
+    onPagination(
+      <div className={styles.pagination}>
+        <Button
+          variant="secondary"
+          size="sm"
+          disabled={page <= 1}
+          onClick={() => onQueryChange({ ...query, page: page - 1 })}
+        >
+          <ChevronLeft size={14} /> Previous
+        </Button>
+        <span className={styles.pageInfo}>
+          Page {page} / {totalPages.toLocaleString()}
+        </span>
+        <Button
+          variant="secondary"
+          size="sm"
+          disabled={page >= totalPages}
+          onClick={() => onQueryChange({ ...query, page: page + 1 })}
+        >
+          Next <ChevronRight size={14} />
+        </Button>
+      </div>,
+    );
+    return () => onPagination(null);
+  }, [result, page, totalPages, query, onQueryChange, onPagination]);
+
   return (
     <div className={styles.page}>
       <div className={styles.header}>
@@ -133,7 +178,7 @@ export function CatalogPage({
 
       {loading ? (
         <div className={styles.grid}>
-          {Array.from({ length: 12 }).map((_, i) => (
+          {Array.from({ length: pageSize }).map((_, i) => (
             <div key={i} className={styles.skeleton} />
           ))}
         </div>
@@ -158,31 +203,10 @@ export function CatalogPage({
         <>
           <div className={isList ? styles.listLayout : styles.grid}>
             {result.games.map((g) => (
-              <GameCard key={g.slug} game={g} listMode={isList} installed={installedSlugs.has(g.slug)} onOpen={openGame} />
+              <GameCard key={g.slug} game={g} listMode={isList} installed={installedSlugs.has(g.slug)} bookmarked={bookmarkedSlugs.has(g.slug)} onOpen={openGame} />
             ))}
           </div>
 
-          <div className={styles.pagination}>
-            <Button
-              variant="secondary"
-              size="sm"
-              disabled={page <= 1}
-              onClick={() => onQueryChange({ ...query, page: page - 1 })}
-            >
-              <ChevronLeft size={14} /> Previous
-            </Button>
-            <span className={styles.pageInfo}>
-              Page {page} / {totalPages.toLocaleString()}
-            </span>
-            <Button
-              variant="secondary"
-              size="sm"
-              disabled={page >= totalPages}
-              onClick={() => onQueryChange({ ...query, page: page + 1 })}
-            >
-              Next <ChevronRight size={14} />
-            </Button>
-          </div>
         </>
       )}
     </div>

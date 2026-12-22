@@ -1,0 +1,5 @@
+# LZ Launcher — macOS platform config (merged over tauri.conf.json;
+# arrays replace wholesale, so icon/targets are repeated here).
+[bundle]
+targets = ["dmg", "app"]
+icon = ["icons/icon.icns", "icons/icon.png"]

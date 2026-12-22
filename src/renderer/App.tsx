@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type MouseEvent as ReactMouseEvent, type ReactNode } from 'react';
 import {
   ArrowLeft,
   Download,
@@ -9,7 +9,6 @@ import {
   Settings as SettingsIcon,
   Sparkles,
   User,
-  Users,
 } from 'lucide-react';
 import type {
   AppInfo,
@@ -27,9 +26,6 @@ import { GameDetailPage } from './pages/GameDetailPage';
 import { LibraryPage } from './pages/LibraryPage';
 import { DownloadsPage } from './pages/DownloadsPage';
 import { SettingsPage } from './pages/SettingsPage';
-import { ProfilePage } from './pages/ProfilePage';
-import { CommunityPage } from './pages/CommunityPage';
-import { RequestsPage } from './pages/RequestsPage';
 import appIcon from './assets/app-icon.png';
 
 /** Accent preset triplets applied as CSS variables on the shell. */
@@ -70,10 +66,7 @@ const NAV_ITEMS: { page: Route['page']; label: string; icon: typeof LayoutDashbo
   { page: 'catalog', label: 'Catalog', icon: Sparkles },
   { page: 'library', label: 'Library', icon: LibraryBig },
   { page: 'downloads', label: 'Downloads', icon: Download },
-  { page: 'community', label: 'Community', icon: Users },
-  { page: 'requests', label: 'Requests', icon: Inbox },
   { page: 'settings', label: 'Settings', icon: SettingsIcon },
-  { page: 'profile', label: 'Profile', icon: User },
 ];
 
 type MobileTabId = 'home' | 'store' | 'library' | 'downloads' | 'account';
@@ -83,17 +76,14 @@ const MOBILE_NAV_ITEMS: { id: MobileTabId; page: Route['page']; label: string; i
   { id: 'store', page: 'catalog', label: 'Store', icon: Sparkles },
   { id: 'library', page: 'library', label: 'Library', icon: LibraryBig },
   { id: 'downloads', page: 'downloads', label: 'Queue', icon: Download },
-  { id: 'account', page: 'profile', label: 'Account', icon: User },
+  { id: 'account', page: 'settings', label: 'Account', icon: User },
 ];
 
-const STORE_SUB_TABS: { page: 'catalog' | 'community' | 'requests'; label: string }[] = [
+const STORE_SUB_TABS: { page: 'catalog'; label: string }[] = [
   { page: 'catalog', label: 'Catalog' },
-  { page: 'community', label: 'Community' },
-  { page: 'requests', label: 'Requests' },
 ];
 
-const ACCOUNT_SUB_TABS: { page: 'profile' | 'settings'; label: string }[] = [
-  { page: 'profile', label: 'Profile' },
+const ACCOUNT_SUB_TABS: { page: 'settings'; label: string }[] = [
   { page: 'settings', label: 'Settings' },
 ];
 
@@ -118,6 +108,7 @@ export default function App() {
   const [library, setLibrary] = useState<LibraryGame[]>([]);
   const [downloads, setDownloads] = useState<DownloadTask[]>([]);
   const [authState, setAuthState] = useState<LewdZoneAuthState>({ isAuthenticated: false, user: null });
+  const [authResolved, setAuthResolved] = useState(false);
   const [runningSlugs, setRunningSlugs] = useState<Set<string>>(new Set());
   const [collections, setCollections] = useState<LibraryCollection[]>([]);
   const [routeStack, setRouteStack] = useState<Route[]>([{ page: 'dashboard' }]);
@@ -129,6 +120,9 @@ export default function App() {
   const [pinInput, setPinInput] = useState('');
   const [pinError, setPinError] = useState<string | null>(null);
   const [toast, setToast] = useState<string | null>(null);
+  // Page-provided bottom-bar segment (catalog pagination lives in
+  // the dock frame, attached directly — never a floating bar).
+  const [dockPagination, setDockPagination] = useState<ReactNode>(null);
 
   const notify = useCallback((message: string) => {
     setToast(message);
@@ -207,7 +201,10 @@ export default function App() {
       .then((value) => {
         if (!cancelled) setAuthState(value);
       })
-      .catch(() => undefined);
+      .catch(() => undefined)
+      .finally(() => {
+        if (!cancelled) setAuthResolved(true);
+      });
     void window.desktop?.privacy
       .hasPin()
       .then((has) => {
@@ -281,7 +278,14 @@ export default function App() {
     [navigate]
   );
 
-  const installedSlugs = useMemo(() => new Set(library.map((g) => g.slug)), [library]);
+  const installedSlugs = useMemo(
+    () => new Set(library.filter((g) => g.executablePath).map((g) => g.slug)),
+    [library]
+  );
+  const bookmarkedSlugs = useMemo(
+    () => new Set(library.filter((g) => !g.executablePath).map((g) => g.slug)),
+    [library]
+  );
 
   const activeDownloadsCount = useMemo(
     () =>
@@ -308,17 +312,34 @@ export default function App() {
 
   const isMobile = useIsMobile();
   const customControls = info?.windowControls === 'custom' && !isMobile;
-  const sfwBlur = Boolean(settings?.sfwBlurCovers) || bossBlur;
+  // Age/login gate: unauthenticated sessions are always SFW-blurred;
+  // signing in (or the boss key, inversely) controls it. There is no
+  // user toggle anymore — the gate IS the blur state.
+  const sfwBlur = !authState.isAuthenticated || bossBlur;
+
+  // Signed-out click redirect (age gate): any click outside the
+  // Settings page bounces to Settings (login section on top) instead
+  // of acting. Exceptions: the Settings dock item and the window
+  // caption controls. While auth state is still loading, clicks pass.
+  const handleSignedOutClickCapture = (event: ReactMouseEvent) => {
+    if (!authResolved || authState.isAuthenticated || route.page === 'settings' || locked) return;
+    const target = event.target as HTMLElement;
+    if (target.closest('[data-testid="dock-settings"]')) return;
+    if (target.closest('[data-testid="window-controls"]')) return;
+    event.preventDefault();
+    event.stopPropagation();
+    navigate({ page: 'settings' });
+  };
   const accentVars = ACCENT_VARS[settings?.accentPreset || 'crimson'] as CSSProperties | undefined;
 
   const isStoreSection =
-    route.page === 'catalog' || route.page === 'community' || route.page === 'requests' || route.page === 'game';
-  const isAccountSection = route.page === 'profile' || route.page === 'settings';
+    route.page === 'catalog' || route.page === 'game';
+  const isAccountSection = route.page === 'settings';
 
   return (
-    <div className={styles.shell} data-sfw={sfwBlur ? 'true' : 'false'} style={accentVars}>
+    <div className={styles.shell} data-sfw={sfwBlur ? 'true' : 'false'} style={accentVars} onClickCapture={handleSignedOutClickCapture}>
       <header className={`${styles.titlebar} ${isMobile ? styles.titlebarMobile : ''}`}>
-        {!isMobile && <div className={styles.titlebarDrag} aria-hidden="true" />}
+        {!isMobile && <div className={styles.titlebarDrag} data-tauri-drag-region="true" aria-hidden="true" />}
         <div className={styles.titlebarLeft}>
           <button
             type="button"
@@ -337,7 +358,7 @@ export default function App() {
         </div>
         <div className={styles.titlebarRight}>
           {customControls && (
-            <div className={styles.captionControls}>
+            <div className={styles.captionControls} data-testid="window-controls">
               <button
                 type="button"
                 className={styles.captionButton}
@@ -426,6 +447,7 @@ export default function App() {
               downloads={downloads}
               authState={authState}
               installedSlugs={installedSlugs}
+              bookmarkedSlugs={bookmarkedSlugs}
               navigate={navigate}
               openGame={openGame}
             />
@@ -436,7 +458,9 @@ export default function App() {
               settings={settings}
               onSettingsPatch={patchSettings}
               installedSlugs={installedSlugs}
+              bookmarkedSlugs={bookmarkedSlugs}
               openGame={openGame}
+              onPagination={setDockPagination}
             />
           ) : route.page === 'game' ? (
             <GameDetailPage
@@ -448,6 +472,7 @@ export default function App() {
               runningSlugs={runningSlugs}
               authState={authState}
               installedSlugs={installedSlugs}
+              bookmarkedSlugs={bookmarkedSlugs}
               navigate={navigate}
               openGame={openGame}
             />
@@ -474,18 +499,13 @@ export default function App() {
             ) : (
               <LoadingPage title="Settings" />
             )
-          ) : route.page === 'community' ? (
-            <CommunityPage
-              openGame={openGame}
-              blur={Boolean(settings?.sfwBlurCovers)}
-              notify={notify}
-            />
-          ) : route.page === 'requests' ? (
-            <RequestsPage authState={authState} navigate={navigate} notify={notify} />
           ) : (
-            <ProfilePage
-              authState={authState}
+            <DashboardPage
               library={library}
+              downloads={downloads}
+              authState={authState}
+              installedSlugs={installedSlugs}
+              bookmarkedSlugs={bookmarkedSlugs}
               navigate={navigate}
               openGame={openGame}
             />
@@ -523,6 +543,7 @@ export default function App() {
               return (
                 <button
                   key={item.id}
+                  data-testid={`dock-${item.page}`}
                   type="button"
                   className={`${styles.dockButton} ${active ? styles.dockActive : ''}`}
                   onClick={() => navigate({ page: item.page } as Route)}
@@ -548,6 +569,7 @@ export default function App() {
               return (
                 <button
                   key={item.page}
+                  data-testid={`dock-${item.page}`}
                   type="button"
                   className={`${styles.dockButton} ${active ? styles.dockActive : ''}`}
                   onClick={() => navigate({ page: item.page } as Route)}
@@ -560,6 +582,7 @@ export default function App() {
                 </button>
               );
             })}
+        {dockPagination ? <div className={styles.dockPagination}>{dockPagination}</div> : null}
       </nav>
     </div>
   );
