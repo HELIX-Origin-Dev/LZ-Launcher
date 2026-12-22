@@ -19,11 +19,15 @@ mod adblock;
 // injects, adblock, store) are used unchanged.
 mod commands;
 mod generated_inject;
+// Menu/tray are desktop-only Tauri surfaces (cfg(desktop) in tauri);
+// mobile targets must not compile them.
+#[cfg(desktop)]
 mod menu;
 mod navigation;
 mod options;
 mod platform;
 mod store;
+#[cfg(desktop)]
 mod tray;
 mod window;
 
@@ -137,6 +141,7 @@ pub fn run() {
 
     let mut builder = tauri::Builder::default();
 
+    #[cfg(desktop)]
     if options.single_instance {
         builder = builder.plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
             if let Some(window) = app.get_webview_window("main") {
@@ -195,6 +200,8 @@ pub fn run() {
     // LZ template customization: the global-shortcut plugin is always
     // initialized (the frontend registers its boss key at runtime);
     // --global-shortcuts entries still dispatch through the handler.
+    // Desktop-only plugin surface.
+    #[cfg(desktop)]
     {
         let handlers = shortcut_entries.clone();
         builder = builder.plugin(
@@ -224,9 +231,15 @@ pub fn run() {
         .plugin(tauri_plugin_fs::init())
         .plugin(tauri_plugin_http::init())
         .plugin(tauri_plugin_notification::init())
-        .plugin(tauri_plugin_clipboard_manager::init())
-        .plugin(tauri_plugin_window_state::Builder::default().build())
-        .plugin(tauri_plugin_autostart::Builder::new().build());
+        .plugin(tauri_plugin_clipboard_manager::init());
+
+    // Desktop-only plugins (unavailable on mobile targets).
+    #[cfg(desktop)]
+    {
+        builder = builder
+            .plugin(tauri_plugin_window_state::Builder::default().build())
+            .plugin(tauri_plugin_autostart::Builder::new().build());
+    }
 
     let has_protocol = options
         .protocol
@@ -241,6 +254,11 @@ pub fn run() {
     // Discord Rich Presence is a plain rust client on its own
     // background thread (see setup), not a Tauri plugin.
 
+    #[cfg(desktop)]
+    {
+        builder = builder.on_menu_event(menu::handle_menu_event);
+    }
+
     builder
         // SQLite storage is included by default: the generated app's
         // local frontend uses it for cache + secure auth storage
@@ -248,7 +266,6 @@ pub fn run() {
         // content gets no SQL capability (see capabilities/default.json).
         .plugin(tauri_plugin_sql::Builder::default().build())
         .plugin(tauri_plugin_opener::init())
-        .on_menu_event(menu::handle_menu_event)
         .on_window_event(move |window, event| match event {
             WindowEvent::CloseRequested { api, .. } => {
                 if tray_enabled && !fast_quit {
@@ -305,6 +322,7 @@ pub fn run() {
                 let supplement = options.adguard_supplement.clone().unwrap_or_default();
                 adblock::init_async(data_dir.clone(), supplement);
             }
+            #[cfg(desktop)]
             if let Some(bookmarks) = &options.bookmarks_menu {
                 let flat = menu::flatten_bookmarks(bookmarks);
                 let map: std::collections::HashMap<String, String> = flat
@@ -315,10 +333,13 @@ pub fn run() {
                 app.manage(menu::BookmarkUrls(map));
             }
             let window = window::create_main_window(app.handle(), &options)?;
+            #[cfg(desktop)]
             menu::attach_menu(app, &window, &options)?;
+            #[cfg(desktop)]
             if tray_enabled {
                 tray::create_tray(app, &options.app_name())?;
             }
+            #[cfg(desktop)]
             if !shortcut_entries.is_empty() {
                 use tauri_plugin_global_shortcut::GlobalShortcutExt;
                 for (accel, _js) in &shortcut_entries {
@@ -327,6 +348,7 @@ pub fn run() {
                     }
                 }
             }
+            #[cfg(desktop)]
             if options.autostart {
                 use tauri_plugin_autostart::ManagerExt;
                 if let Err(e) = app.autolaunch().enable() {

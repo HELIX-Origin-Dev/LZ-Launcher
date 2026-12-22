@@ -974,7 +974,7 @@ mod android_ops {
         ("com.google.android.apps.nexuslauncher", LauncherProfile { display_name: "Pixel Launcher", hidden_activities: &[], settings_activities: &[], hint: "Home settings (or Private Space on Android 15+)" }),
     ];
 
-    fn with_env<R>(f: impl FnOnce(&mut JNIEnv, &JObject) -> Result<R, String>) -> Result<R, String> {
+    fn with_env<R>(f: impl for<'a> FnOnce(&mut JNIEnv<'a>, &JObject<'a>) -> Result<R, String>) -> Result<R, String> {
         let ctx = ndk_context::android_context();
         let vm = unsafe { jni::JavaVM::from_raw(ctx.vm() as *mut _) }
             .map_err(|e| format!("jni vm: {e}"))?;
@@ -991,7 +991,7 @@ mod android_ops {
         }
     }
 
-    fn call<'a>(env: &mut JNIEnv<'a>, obj: &JObject<'a>, name: &str, sig: &str, args: &[JValue<'a>]) -> Result<JObject<'a>, String> {
+    fn call<'a>(env: &mut JNIEnv<'a>, obj: &JObject<'a>, name: &str, sig: &str, args: &[JValue<'a, 'a>]) -> Result<JObject<'a>, String> {
         match env.call_method(obj, name, sig, args) {
             Ok(v) => v.l().map_err(|e| format!("{name}: {e}")),
             Err(e) => {
@@ -1005,7 +1005,7 @@ mod android_ops {
         call(env, ctx, "getPackageManager", "()Landroid/content/pm/PackageManager;", &[])
     }
 
-    fn jstring(env: &mut JNIEnv, obj: &JObject) -> Result<String, String> {
+    fn jstring<'a>(env: &mut JNIEnv<'a>, obj: &JObject<'a>) -> Result<String, String> {
         match env.call_method(obj, "toString", "()Ljava/lang/String;", &[]) {
             Ok(v) => {
                 let s: JString = v.l().map_err(|e| e.to_string())?.into();
@@ -1015,7 +1015,7 @@ mod android_ops {
         }
     }
 
-    fn new_intent(env: &mut JNIEnv, action: Option<&str>) -> Result<JObject<'_>, String> {
+    fn new_intent<'a>(env: &mut JNIEnv<'a>, action: Option<&str>) -> Result<JObject<'a>, String> {
         let cls = env.find_class("android/content/Intent").map_err(|e| e.to_string())?;
         match action {
             Some(a) => {
@@ -1027,11 +1027,11 @@ mod android_ops {
         }
     }
 
-    fn add_flags(env: &mut JNIEnv, intent: &JObject, flags: i32) -> Result<(), String> {
+    fn add_flags<'a>(env: &mut JNIEnv<'a>, intent: &JObject<'a>, flags: i32) -> Result<(), String> {
         call(env, intent, "addFlags", "(I)Landroid/content/Intent;", &[JValue::Int(flags)]).map(|_| ())
     }
 
-    fn start_activity(env: &mut JNIEnv, ctx: &JObject, intent: &JObject) -> Result<(), String> {
+    fn start_activity<'a>(env: &mut JNIEnv<'a>, ctx: &JObject<'a>, intent: &JObject<'a>) -> Result<(), String> {
         add_flags(env, intent, FLAG_ACTIVITY_NEW_TASK)?;
         env.call_method(ctx, "startActivity", "(Landroid/content/Intent;)V", &[JValue::Object(intent)])
             .map(|_| ())
@@ -1122,7 +1122,7 @@ mod android_ops {
         })
     }
 
-    fn active_launcher_pkg(env: &mut JNIEnv, ctx: &JObject) -> Result<(String, String), String> {
+    fn active_launcher_pkg<'a>(env: &mut JNIEnv<'a>, ctx: &JObject<'a>) -> Result<(String, String), String> {
         let pm = package_manager(env, ctx)?;
         let intent = new_intent(env, Some("android.intent.action.MAIN"))?;
         let cat = env.new_string("android.intent.category.HOME").map_err(|e| e.to_string())?;
@@ -1154,7 +1154,7 @@ mod android_ops {
         }
     }
 
-    fn try_component_intent(env: &mut JNIEnv, ctx: &JObject, pkg: &str, class: &str) -> bool {
+    fn try_component_intent<'a>(env: &mut JNIEnv<'a>, ctx: &JObject<'a>, pkg: &str, class: &str) -> bool {
         let pkg_s = match env.new_string(pkg) { Ok(v) => v, Err(_) => return false };
         let cls_s = match env.new_string(class) { Ok(v) => v, Err(_) => return false };
         let cn_cls = match env.find_class("android/content/ComponentName") { Ok(c) => c, Err(_) => return false };

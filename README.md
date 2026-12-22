@@ -44,16 +44,36 @@ version-free (e.g. `lz-launcher-windows-x64-setup.exe`).
 
 Prerequisites: Node LTS, npm, and Rust (for standalone Tauri builds; the Taurifier CLI bootstraps its own managed toolchain in its shared cache).
 
-The `@helix-origin-dev/taurifier` devDependency resolves from GitHub Packages (see `.npmrc`), which requires an access token with `read:packages` — GitHub Packages requires authentication for npm installs even for public packages. Create your own GitHub token with the `read:packages` scope and provide it as the `NODE_AUTH_TOKEN` environment variable (the placeholder in `.npmrc` expands from it; org maintainers and CI use the org secret of the same name). Without any token, `npm ci --omit=dev` installs everything needed for frontend dev/build (the Taurifier dependency is only needed for `npm run build:app`), and the full app build works token-free via the release tarball: download `taurifier.tgz` from the [Taurifier v53.0.0 GitHub Release](https://github.com/HELIX-Origin-Dev/taurifier/releases/tag/v53.0.0), run `npm install -g ./taurifier.tgz`, then `npm run build:app` (the build script falls back to the global install, or set `TAURIFIER_CLI` to any Taurifier `lib/cli.js`).
+### Install with a token (maintainers & CI)
+
+The `@helix-origin-dev/taurifier` devDependency resolves from GitHub Packages (see `.npmrc`), which requires an access token with `read:packages` — GitHub Packages requires authentication for npm installs even for public packages. Create your own GitHub token with the `read:packages` scope and provide it as the `NODE_AUTH_TOKEN` environment variable (the placeholder in `.npmrc` expands from it; org maintainers and CI use the org secret of the same name).
 
 ```bash
-npm ci                # frontend dependencies (needs NODE_AUTH_TOKEN, see above)
+npm ci                # all dependencies incl. Taurifier (devDependency)
 npm run typecheck     # tsc --noEmit
 npm run build         # Vite production frontend -> dist/
 npm run tauri dev     # Tauri dev shell (src-tauri)
 ```
 
-Package a release build either way:
+### Install without a token (normal users)
+
+Frontend work only — `--omit=dev` skips the Taurifier devDependency entirely:
+
+```bash
+npm ci --omit=dev
+npm run typecheck
+npm run build
+```
+
+Full app build, token-free via the release tarball (download `taurifier.tgz` from the [Taurifier v53.0.0 GitHub Release](https://github.com/HELIX-Origin-Dev/taurifier/releases/tag/v53.0.0) first):
+
+```bash
+npm install -g ./taurifier.tgz
+npm run build:app       # falls back to the global install
+                        # (or set TAURIFIER_CLI to any Taurifier lib/cli.js)
+```
+
+### Package a release build
 
 - **Standalone Tauri:** `npx tauri build --bundles nsis,msi` (from the repo root; per-platform bundle lists live in `.github/workflows/release.yml`).
 - **Via Taurifier:** `npm run build:app` (uses the local Taurifier dependency, or a global tarball install as described above; see `taurifier-options.json` defaults baked into `src-tauri/`).

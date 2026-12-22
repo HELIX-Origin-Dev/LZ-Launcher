@@ -125,7 +125,6 @@ pub fn create_main_window<R: tauri::Runtime>(
         f64::from(options.width.unwrap_or(1280)),
         f64::from(options.height.unwrap_or(800)),
     )
-    .maximized(options.maximize)
     .fullscreen(options.full_screen)
     .always_on_top(options.always_on_top)
     .decorations(false)
@@ -278,6 +277,8 @@ pub fn create_main_window<R: tauri::Runtime>(
 
     // Counter badge (--counter / --bounce): dock badge from the first
     // number in the document title; bounce the dock icon when it grows.
+    // Desktop-only (dock badges have no mobile surface).
+    #[cfg(desktop)]
     if options.counter {
         let last_count = Arc::new(AtomicI64::new(-1));
         let bounce = options.bounce;
@@ -298,6 +299,12 @@ pub fn create_main_window<R: tauri::Runtime>(
                 let _ = window.set_badge_count(None);
             }
         });
+    }
+
+    // Maximized-at-start is desktop-only (no such builder method on mobile).
+    #[cfg(desktop)]
+    {
+        builder = builder.maximized(options.maximize);
     }
 
     let window = builder.build()?;

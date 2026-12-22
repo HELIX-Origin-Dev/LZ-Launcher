@@ -21,7 +21,7 @@ pub fn apply_title_bar_style<'a, R: tauri::Runtime, M: Manager<R>>(
     builder: WebviewWindowBuilder<'a, R, M>,
     style: Option<&str>,
 ) -> WebviewWindowBuilder<'a, R, M> {
-    use tauri::window::TitleBarStyle;
+    use tauri::TitleBarStyle;
     match style {
         Some("hidden") => builder.title_bar_style(TitleBarStyle::Hidden),
         Some("hiddenInset") => builder.title_bar_style(TitleBarStyle::HiddenInset),

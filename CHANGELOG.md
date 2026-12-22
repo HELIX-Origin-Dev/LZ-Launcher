@@ -4,6 +4,13 @@ All notable changes to **LZ Launcher** will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.11.1] - 2026-12-22
+
+### Fixed
+
+- **Android release build:** desktop-only surfaces (menu, tray, global-shortcut/single-instance/window-state/autostart plugins, maximized-at-start, dock counter badge) are now `cfg(desktop)`-gated so mobile targets compile, and the Android JNI helpers' lifetime signatures are corrected for jni 0.21.
+- **macOS release build:** `TitleBarStyle` import corrected to the Tauri 2.13 crate-root path (`tauri::TitleBarStyle`).
+
 ## [0.11.0] - 2026-12-22
 
 ### Breaking changes
