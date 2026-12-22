@@ -41,13 +41,13 @@ Open **Settings → Global Excluded Tags & Cache** and click **Clear Cache** (or
 
 ## Android Games
 
-ADB sideloading is not in this build yet: for `.apk` titles, **Play** (or the APK action on the card) opens the containing folder so you can install or transfer the APK yourself. One-click ADB install arrives in a later release.
+On desktop builds, **Play** (or the APK action on the card) for `.apk` titles opens the containing folder so you can transfer the APK to a device; the Tauri Android shell installs APKs in-app via package-installer intents (compile-verified in CI, pending real-device verification).
 
 ---
 
 ## Reporting Issues
 
-- **Broken Game Links on LewdZone**: use the report/broken-link control on the game's LewdZone page in your browser (in-app reporting arrives in a later release).
+- **Broken Game Links on LewdZone**: use the **Report Broken Link** action on the game's page in the launcher (sign-in required for the report to post).
 - **Launcher Bugs or Feature Requests**: Open an issue on [GitHub Issues](https://github.com/HELIX-Origin-Dev/lz-launcher/issues/new/choose).
 - **Security Vulnerabilities**: Follow [SECURITY.md](https://github.com/HELIX-Origin-Dev/lz-launcher/blob/main/SECURITY.md) and use GitHub Private Vulnerability Reporting.
 

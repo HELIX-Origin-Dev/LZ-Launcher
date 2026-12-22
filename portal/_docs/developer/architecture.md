@@ -87,7 +87,7 @@ All renderer-to-native interactions pass through the typed `DesktopBridge` inter
 | --- | --- |
 | `app` | App info, safe in-app external open, quit |
 | `window` | Caption controls, maximized state, in-app web games, open folder, directory/executable pickers |
-| `store` | `getHome`, `getCatalog`, `getGameDetail`, `getTags`, quick search, version notes, game stats/comments, community fetchers, cache clear/stats |
+| `store` | `getHome`, `getCatalog`, `getGameDetail`, `getTags`, quick search, version notes, game stats, cache clear/stats |
 | `sevenzip` | Managed full-7-Zip status/download + progress feed |
 | `auth` | Password sign-in state, session refresh, credentials login (visible in-app sign-in window fallback), logout, state-change feed |
 | `downloads` | Smart/mirror/split installs, pause/resume/reorder/cancel/remove, clear finished, mirror health, live update feed |
@@ -98,7 +98,7 @@ All renderer-to-native interactions pass through the typed `DesktopBridge` inter
 | `vault` | Host credential summary/set/clear (local SQLite store) |
 | `adblock` | Bundled adblocking is compiled in by the taurifier-adblock crate; stats surface is read-only |
 
-Deferred sections (save manager, mod installer, remote profile collections/comments/reviews) have **no bridge channels yet** — they land with their sections. Google/Discord OAuth buttons are removed until browser-session sync works; sign-in is username/password only, with a visible in-app window as fallback. No system-browser cookie extraction exists anywhere.
+Save management (detect/backup/restore/delete), mod/extra installs, collections, and update checks are implemented in the bridge. Comments, written reviews, community pages, requests, and notifications have bridge contract methods but no UI by design (user, 2026-12-22) — they are site features, not launcher features; star ratings remain, score-only. Google/Discord OAuth buttons are removed until dedicated per-provider login modules exist; sign-in is username/password only, with a visible in-app window as fallback. No system-browser cookie extraction exists anywhere.
 
 ---
 

@@ -13,8 +13,9 @@ LZ Launcher is a local-first desktop app. Its security posture:
   No CDP or hidden-browser surfaces exist.
 - **Secrets at rest.** Credentials (account session, privacy PIN) never
   live in plaintext config, logs, or settings files. The PIN is stored as
-  a salted PBKDF2 hash; host credentials live in the SQLite store under the
-  per-user app-data directory, and the sign-in password is never stored.
+  a salted PBKDF2 hash; remembered host credentials live in the SQLite
+  store under the per-user app-data directory, AES-GCM encrypted with an
+  OS-keystore device key — session-only logins are never persisted.
 - **Local-only state.** Library, downloads, and settings live
   on-device in the per-OS application directories.
 - **Logging is opt-in in production.** Packaged builds are silent

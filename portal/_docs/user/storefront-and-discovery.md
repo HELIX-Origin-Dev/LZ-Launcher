@@ -12,9 +12,9 @@ LZ Launcher transforms LewdZone's 24,200+ title catalog into a fast, native stor
 
 ---
 
-## Community & Requests
+## Ratings, Reports & Sync
 
-The **Community** page brings LewdZone's community surfaces into the app: **Developers**, **Member Lists**, **Blog & News**, the **A–Z Index**, and the **Leaderboard** — lists open in-app as game collections. The **Requests** page lists game requests with voting (mark your interest; your vote state syncs with your account when signed in). Game pages also carry community content in-app: comments you can post (held for moderation), **Rate & Review** with your star rating and written review, and a **Report Broken Link** action when a mirror stops working.
+Social surfaces stay on the LewdZone site, not in the launcher: there are no in-app comments, written reviews, Community, or Requests pages. What the game page does carry is a **score-only star rating** (sign-in required) and a **Report Broken Link** action when a mirror stops working. Your **Favorites sync two ways** with your LewdZone account from the Settings sync button — local changes stay on this device until you sync, and removals propagate in both directions (the last-synced baseline stops deleted favorites from resurrecting on either side).
 
 ---
 

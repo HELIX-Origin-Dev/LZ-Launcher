@@ -34,7 +34,7 @@ Nothing outside `_tokens.scss` hard-codes a color, radius, or duration.
 
 ## App State & Routing
 
-The shell (`App.tsx`) owns all cross-page state — route, settings, library, downloads, auth, running games, collections — initialises it from the bridge, then subscribes to bridge push feeds (`library.onUpdated`, `downloads.onUpdated`, `auth.onStateChanged`, …). Pages receive narrow props. The route is a typed value (`src/renderer/routes.ts`), not a URL: `dashboard | catalog | game | library | downloads | community | requests | settings` (profile/account tabs live on the Dashboard; login sits at the top of Settings). The shell also owns the SFW age gate: unauthenticated sessions are always blurred (`data-sfw`), and signed-out clicks outside Settings redirect to the login section.
+The shell (`App.tsx`) owns all cross-page state — route, settings, library, downloads, auth, running games, collections — initialises it from the bridge, then subscribes to bridge push feeds (`library.onUpdated`, `downloads.onUpdated`, `auth.onStateChanged`, …). Pages receive narrow props. The route is a typed value (`src/renderer/routes.ts`), not a URL: `dashboard | catalog | game | library | downloads | settings` (the login/account card sits at the top of Settings; there is no separate profile page). The shell also owns the SFW age gate: unauthenticated sessions are always blurred (`data-sfw`), and signed-out clicks outside Settings redirect to the login section.
 
 ### Shell
 

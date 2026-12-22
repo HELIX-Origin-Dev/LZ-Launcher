@@ -38,8 +38,8 @@ hero:
 - **Smart Install**: ranked mirrors with automatic failover, live mirror health, checksum verification, and pause/resume that survives restarts.
 - **Programmatic downloads**: every supported host resolves in-process (per-host plugins, token flows included) — no popup or child windows in the download flow, ever.
 - **Library**: engine-aware launch-target detection, playtime tracking, collections, and local favorites.
-- **Polished Game Detail**: historical version selector with per-version notes, screenshot gallery, read-only community comments, and related games.
-- **Community & Requests**: browse LewdZone developer spotlights, blog posts, member profiles, and community game requests in-app.
+- **Polished Game Detail**: historical version selector with per-version notes, screenshot gallery, score-only star ratings, and related games.
+- **Two-way sync**: favorites sync both ways with your LewdZone account from Settings — removals included, via a last-synced baseline.
 
 ---
 
