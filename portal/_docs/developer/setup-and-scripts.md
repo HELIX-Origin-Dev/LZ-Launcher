@@ -30,7 +30,7 @@ npm run tauri dev
 
 On an already-open shell where stale npm env vars break per-project caches, prefix npm commands with `set NPM_CONFIG_CACHE= && set NPM_CONFIG_PREFIX= &&` (cmd) or the PowerShell equivalent.
 
-The `@helix-origin-dev/taurifier` devDependency resolves from GitHub Packages (repo `.npmrc` scope mapping), which requires a token with `read:packages` in `NODE_AUTH_TOKEN` — org maintainers and CI (org secret, all repos) have one; normal users do not. Tokenless paths: `npm ci --omit=dev` skips the Taurifier dependency entirely (frontend dev/build only), and the full app build runs from the version-free `taurifier.tgz` release asset (`npm install -g ./taurifier.tgz` from the Taurifier v53.0.0 GitHub Release, then `npm run build:app` — the build script falls back to the global install, or set `TAURIFIER_CLI`).
+The `@helix-origin-dev/taurifier` devDependency resolves from GitHub Packages (repo `.npmrc` scope mapping), and GitHub Packages requires authentication for npm installs even when packages are public: create your own GitHub token with the `read:packages` scope and provide it as `NODE_AUTH_TOKEN` (the `.npmrc` placeholder expands from that variable; org maintainers and CI use the org secret of the same name). Tokenless paths: `npm ci --omit=dev` skips the Taurifier dependency entirely (frontend dev/build only), and the full app build runs from the version-free `taurifier.tgz` release asset (`npm install -g ./taurifier.tgz` from the Taurifier v53.0.0 GitHub Release, then `npm run build:app` — the build script falls back to the global install, or set `TAURIFIER_CLI`).
 
 ---
 
