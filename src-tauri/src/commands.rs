@@ -991,7 +991,7 @@ mod android_ops {
         }
     }
 
-    fn call<'a>(env: &mut JNIEnv<'a>, obj: &JObject<'a>, name: &str, sig: &str, args: &[JValue<'a, 'a>]) -> Result<JObject<'a>, String> {
+    fn call<'e, 'o>(env: &mut JNIEnv<'e>, obj: &JObject<'e>, name: &str, sig: &str, args: &[JValue<'e, 'o>]) -> Result<JObject<'e>, String> {
         match env.call_method(obj, name, sig, args) {
             Ok(v) => v.l().map_err(|e| format!("{name}: {e}")),
             Err(e) => {
@@ -1061,7 +1061,7 @@ mod android_ops {
         let pkg = package.to_string();
         with_env(|env, ctx| {
             let pm = package_manager(env, ctx)?;
-            let name = env.new_string(pkg).map_err(|e| e.to_string())?;
+            let name = env.new_string(pkg.as_str()).map_err(|e| e.to_string())?;
             let intent = call(env, &pm, "getLaunchIntentForPackage", "(Ljava/lang/String;)Landroid/content/Intent;", &[JValue::Object(&name.into())])?;
             if intent.is_null() {
                 let _ = env.exception_clear();
