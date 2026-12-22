@@ -3,3 +3,16 @@ dist/
 src-tauri/target/
 src-tauri/gen/
 adblock/target/
+portal/_site/
+portal/data/*.json
+profile-test/
+*.log
+logs/
+
+# ── Agent artifacts (untracked, local only) ──
+/.opencode/
+AGENTS.md
+HANDOFF.md
+CLAUDE.md
+/.cursor/
+/.continue/

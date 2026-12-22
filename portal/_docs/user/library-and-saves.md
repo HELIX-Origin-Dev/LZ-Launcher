@@ -35,7 +35,7 @@ Organize large libraries with user-defined shelves:
 
 - Starter collections (**Playing**, **Backlog**, **Completed**) are ready immediately.
 - Create custom color-coded collections directly from the **Library** filter bar.
-- Assign each title to one or more collections inside **Game Properties** (the save-properties button on the card). Hearting a game marks it as a local favorite, shown on the **Profile** page.
+- Assign each title to one or more collections inside **Game Properties** (the save-properties button on the card), or use the bookmark picker on any card/game page to manage Favorite + collections together. Favorites sync with your LewdZone account from Settings (see [Storefront & Discovery](/user/storefront-and-discovery/)).
 - Toggle between **Grid** and **Compact List** layouts to suit your library size.
 
 ---

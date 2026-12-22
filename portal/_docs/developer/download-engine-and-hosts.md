@@ -39,7 +39,7 @@ export interface HostMeta {
 }
 ```
 
-Third-party providers that require child popup windows or interactive human-verification modals are intentionally excluded (`isSupportedHost()` returns `false`), keeping every download automated in-app. Resolvers run real token flows in-process (e.g. Gofile's obfuscated token script, FileKnot's JSON-decoded `nextLink`, Transfaze's `tfz_cd` token + page countdown). MEGA is registered but honestly throws unsupported until a megajs-backed resolver lands — encrypted payloads cannot be resolved with plain HTTP.
+Third-party providers that require child popup windows or interactive human-verification modals are intentionally excluded (`isSupportedHost()` returns `false`), keeping every download automated in-app. Resolvers run real token flows in-process (e.g. Gofile's obfuscated token script, FileKnot's JSON-decoded `nextLink`, Transfaze's `tfz_cd` token + page countdown). MEGA cannot be resolved with plain HTTP (encrypted payloads), so its plugin streams in-process via megajs: file attributes, largest-file pick for folders, `.part` + byte-range resume, throttled writes, and size verification.
 
 ### Adding a New Native Host
 

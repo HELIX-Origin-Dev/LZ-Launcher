@@ -15,11 +15,15 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 - **Durable persistence:** API cache and library/settings persist in the SQLite store (write-through + hydrate on launch); in-flight downloads restore from per-game sidecar records and resume after relaunch (paused stays paused); installed games are rediscovered by scanning the library/downloads folders against `lz-metadata.cbz` sidecars.
 - **Steam bulk-add (Settings → Storage & Extraction):** one action adds every installed game to Steam as a shortcut in the "LewdZone" collection with grid artwork (icon/portrait/wide/hero from the cover), deduplicated, with a timestamped `shortcuts.vdf.bak` written first.
-- **Programmatic download resolvers:** per-host plugins (Pixeldrain, Gofile, FileKnot, Transfaze, Anonzip, Catbox) resolve transfer links fully in-process — no popup/child windows in the download flow.
+- **Programmatic download resolvers:** per-host plugins (Pixeldrain, Gofile, FileKnot, Transfaze, Anonzip, Catbox, MEGA via megajs streaming) resolve transfer links fully in-process — no popup/child windows in the download flow.
+- **Two-way favorites sync:** the Settings sync button pushes/pulls favorite changes against the last-synced baseline, so removals propagate in both directions instead of resurrecting; conflicts resolve local-wins and are reported.
+- **Add-to-Library picker:** one bookmark-style picker on cards and the game page manages Favorite + collection membership (Playing/Backlog/Completed/custom) without sideloading to the site.
+- **Smart grids:** dashboard rails and the catalog size from the actual viewport (CSS auto-fill + JS column slicing, the NH Reader system), so item grids fill complete rows cleanly at any window size, device, or resolution.
 
 ### Changed
 
 - **Settings:** account/login card moved to the top; aligned card grid with wide Vault card (no empty slot); flat accent swatches in the exact preset color; default storefront platform is now derived from the user's OS.
+- **Social surfaces removed:** comments, written reviews, the Community page, and the Requests page are gone (site features, not launcher features); star ratings remain, score-only. The Dashboard's remote profile panel is replaced by a fixed-size Updates Available card, and Continue Playing/Downloads are fixed-size paired cards.
 - **App icon:** new no-glass bevel icon (official LewdZone artwork on a black tile) for the app bundle and in-app branding.
 - **Release workflows:** `release.yml`/`release-scan.yml` remade for Tauri v2 (publish-first slots, per-platform Tauri bundle legs, hourly scan backfill); `ci.yml` now runs the lab `tauri` gate profile.
 

@@ -34,6 +34,7 @@ LZ Launcher enforces platform-appropriate security baselines across **Windows**,
 `ci.yml` is a thin caller into the org test lab's reusable `test-matrix.yml` with `profile: tauri` (path-scoped to `src/`, `src-tauri/`, and root config files — docs/portal-only pushes skip app CI):
 
 - **Validation only** on `windows-latest` and `ubuntu-latest`: dependency install, the global org-standards audit (including the tauri audit module: graduated conf/Cargo identity, no Electron remnants, native-webview rule), frontend typecheck, and frontend build. Branch/PR CI never compiles Rust or packages distributables.
+- **Scoped package auth**: the `@helix-origin-dev/taurifier` devDependency resolves from GitHub Packages, so every `npm ci` (lab gate install lane and release jobs) runs with `NODE_AUTH_TOKEN` from the org secret (ALL repos); manual installs need your own `read:packages` token in that variable (see the README).
 
 ### Releases (`release.yml` + `release-scan.yml`)
 

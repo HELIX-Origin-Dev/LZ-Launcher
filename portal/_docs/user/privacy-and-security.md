@@ -70,9 +70,9 @@ Customize the interface live with zero reload in **Settings → Appearance**:
 
 Signing in is optional and unlocks community mirrors (and lifts the SFW age gate). It lives at the top of the **Settings** page with **username/email + password** only:
 
-- Credentials are sent directly to LewdZone's own Auth.js credentials endpoint. The launcher **never stores your password** — there is no session-token import either.
+- Credentials are sent directly to LewdZone's own Auth.js credentials endpoint. The persisted credential/session material is AES-GCM encrypted at rest with an OS-keystore device key — never plaintext, never logged — and there is no session-token import.
 - The resulting session state lives in the app's local SQLite store under your per-user app-data directory, never in plaintext config files or logs.
-- Optional username hint is kept locally so the sign-in form can remember who you are — the password is never written anywhere.
+- Optional username hint is kept locally so the sign-in form can remember who you are; the password itself only ever persists inside that encrypted vault.
 - Google/Discord OAuth buttons are not offered: sign-in happens in-app with username/password (with a visible in-app sign-in window as fallback) until browser-session sync is available.
 - Signing out clears the LewdZone session and immediately re-enables the SFW age gate.
 

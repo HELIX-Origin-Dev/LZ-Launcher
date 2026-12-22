@@ -22,7 +22,7 @@ AES-GCM encrypted at rest with an OS-keystore device key) to unlock
 community mirrors, and install games through Smart Install's ranked
 mirrors with automatic failover. Downloads resolve fully in-process
 (per-host plugins for Pixeldrain, Gofile, FileKnot, Transfaze, Anonzip,
-Catbox) — no popup or child windows anywhere in the download flow.
+Catbox) plus MEGA via megajs streaming — no popup or child windows anywhere in the download flow.
 
 ## Highlights
 
@@ -30,6 +30,7 @@ Catbox) — no popup or child windows anywhere in the download flow.
 - **Age gate** — signed-out sessions are always SFW-blurred; any click outside Settings goes straight to the login section. Signing in lifts the blur (the boss key `Ctrl+Shift+B` still forces it instantly).
 - **Durable persistence** — settings/library/API cache persist in the SQLite store; interrupted downloads restore from per-game sidecars and resume after relaunch; installed games are rediscovered by scanning the library/downloads folders.
 - **Steam bulk-add** — Settings → Storage & Extraction adds every installed game to Steam as a shortcut in the "LewdZone" collection, with grid artwork.
+- **Two-way sync** — favorites sync both ways with your LewdZone account from Settings (removals included, via a last-synced baseline), and item grids (Dashboard rails, Catalog) size smartly from the actual viewport so they fill complete rows at any resolution.
 
 ## Platforms & installers
 
