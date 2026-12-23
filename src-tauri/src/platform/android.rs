@@ -22,6 +22,7 @@ const FLAG_ACTIVITY_NEW_TASK: i32 = 0x1000_0000;
 const FLAG_GRANT_READ_URI_PERMISSION: i32 = 0x0000_0001;
 const MATCH_DEFAULT_ONLY: i32 = 0x0001_0000;
 
+#[allow(dead_code)]
 pub struct LauncherProfile {
     pub display_name: &'static str,
     pub hidden_activities: &'static [&'static str],
@@ -284,6 +285,7 @@ pub fn hidden_apps_menu() -> Result<bool, String> {
 
 /// No browser-process argument surface on Android (no-op hook,
 /// mirroring macos.rs; see platform/mod.rs dispatch).
+#[allow(dead_code)]
 pub fn apply_browser_args<'a, R: tauri::Runtime, M: tauri::Manager<R>>(
     builder: tauri::webview::WebviewWindowBuilder<'a, R, M>,
     _args: &str,
@@ -292,6 +294,7 @@ pub fn apply_browser_args<'a, R: tauri::Runtime, M: tauri::Manager<R>>(
 }
 
 /// No title-bar styling surface on Android (no-op hook).
+#[allow(dead_code)]
 pub fn apply_title_bar_style<'a, R: tauri::Runtime, M: tauri::Manager<R>>(
     builder: tauri::webview::WebviewWindowBuilder<'a, R, M>,
     _style: Option<&str>,

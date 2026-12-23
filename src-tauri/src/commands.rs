@@ -303,6 +303,7 @@ pub fn steam_userdata_dirs(app: AppHandle) -> Vec<String> {
     #[cfg(any(target_os = "macos", target_os = "linux"))]
     use tauri::Manager;
     let _ = &app;
+    #[allow(unused_mut)]
     let mut roots: Vec<std::path::PathBuf> = Vec::new();
     #[cfg(windows)]
     {

@@ -4,7 +4,7 @@ All notable changes to **LZ Launcher** will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [0.11.1] - 2026-12-23
+## [0.11.2] - 2026-12-23
 
 ### Fixed
 
@@ -12,6 +12,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - **Custom NSIS installer template** (`src-tauri/nsis/installer.nsi`, forked from Tauri's default): adds a maintenance page when a previous installation is detected — Update/Upgrade, Repair/Reinstall (uninstalls the old version first, then installs fresh), Uninstall (with optional delete-all-app-data), and Portable (user-chosen folder, no shortcuts or registry entries) — replacing Tauri's two-option reinstall page.
 - **Workflows:** `actions/setup-java` bumped v4 → v6 (Node 24 LTS actions runtime; v4 targeted the deprecated Node 20 runtime).
 - **Dependencies (majors, verified by typecheck + production build):** TypeScript 5.9 → 7.1 and Sass 1.x → 2.2; no source changes were required.
+- **Warnings cleanup:** Android-target lib warnings fixed (unused-mut allows on cfg-gated locals in commands.rs/window.rs, _window rename, dead-code allows on to_accelerator, LauncherProfile, and the Android platform hooks) — the app lib now compiles warning-free on Android and desktop.
+- **Installer polish:** maintenance-page radio/checkbox text uses transparent backgrounds (fixes ghosted/doubled delete-all-data text) and the finish-page desktop-shortcut row is themed dark like the rest of the installer.
 
 ## [0.11.0] - 2026-12-22
 

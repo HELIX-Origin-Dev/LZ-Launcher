@@ -197,6 +197,7 @@ pub fn create_main_window<R: tauri::Runtime>(
     }
     builder = platform::apply_title_bar_style(builder, options.title_bar_style.as_deref());
 
+    #[allow(unused_mut)]
     let mut args = browser_args(options);
     // Browser extensions (--browser-extensions): Windows/WebView2
     // best-effort via the Chromium --load-extension flag against the

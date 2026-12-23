@@ -397,6 +397,8 @@ Function FinishShow
     SetCtlColors $mui.FinishPage.Text ${DARK_FGCOLOR} ${DARK_BGCOLOR_1}
     System::Call 'uxtheme::SetWindowTheme(p$mui.FinishPage.Run, w" ", w" ")'
     SetCtlColors $mui.FinishPage.Run ${DARK_FGCOLOR} ${DARK_BGCOLOR_1}
+    System::Call 'uxtheme::SetWindowTheme(p$mui.FinishPage.ShowReadme, w" ", w" ")'
+    SetCtlColors $mui.FinishPage.ShowReadme ${DARK_FGCOLOR} transparent
   ${EndIf}
 FunctionEnd
 
@@ -545,11 +547,11 @@ Function PageMaintenance
     ${If} $DarkMode = 1
       SetCtlColors $MaintDialog ${DARK_FGCOLOR} ${DARK_BGCOLOR_0}
       SetCtlColors $MaintLabel ${DARK_FGCOLOR} ${DARK_BGCOLOR_0}
-      SetCtlColors $MaintUpdateOption ${DARK_FGCOLOR} ${DARK_BGCOLOR_0}
-      SetCtlColors $MaintRepairOption ${DARK_FGCOLOR} ${DARK_BGCOLOR_0}
-      SetCtlColors $MaintUninstallOption ${DARK_FGCOLOR} ${DARK_BGCOLOR_0}
-      SetCtlColors $MaintPortableOption ${DARK_FGCOLOR} ${DARK_BGCOLOR_0}
-      SetCtlColors $MaintDeleteDataCheck ${DARK_FGCOLOR} ${DARK_BGCOLOR_0}
+      SetCtlColors $MaintUpdateOption ${DARK_FGCOLOR} transparent
+      SetCtlColors $MaintRepairOption ${DARK_FGCOLOR} transparent
+      SetCtlColors $MaintUninstallOption ${DARK_FGCOLOR} transparent
+      SetCtlColors $MaintPortableOption ${DARK_FGCOLOR} transparent
+      SetCtlColors $MaintDeleteDataCheck ${DARK_FGCOLOR} transparent
       System::Call 'uxtheme::SetWindowTheme(p$MaintUpdateOption, w" ", w" ")'
       System::Call 'uxtheme::SetWindowTheme(p$MaintRepairOption, w" ", w" ")'
       System::Call 'uxtheme::SetWindowTheme(p$MaintUninstallOption, w" ", w" ")'
