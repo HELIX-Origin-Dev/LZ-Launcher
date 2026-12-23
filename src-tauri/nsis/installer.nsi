@@ -140,6 +140,8 @@ Var MaintDeleteDataCheck
 Var MaintSelection
 Var MaintPageCheck
 Var MaintMessageText
+Var MaintNoPrevious
+Var MaintUpdateText
 
 ; Macros and variables only, with no instructions and no dependency on installer
 ; state, so that they stay safe to include from anywhere in a template
@@ -356,7 +358,9 @@ Function PageMaintenance
 
   ReadRegStr $ExistingUninstallKeyValue SHCTX "${UNINSTKEY}" ""
   ReadRegStr $ExistingUninstallString SHCTX "${UNINSTKEY}" "UninstallString"
-  ${IfThen} "$ExistingUninstallKeyValue$ExistingUninstallString" == "" ${|} Abort ${|}
+  ${If} "$ExistingUninstallKeyValue$ExistingUninstallString" == ""
+    StrCpy $MaintNoPrevious 1
+  ${EndIf}
 
   maint_compare_version:
   ${If} $WixUninstallKey != ""
@@ -368,12 +372,16 @@ Function PageMaintenance
   nsis_tauri_utils::SemverCompare "${VERSION}" $ExistingVersion
   Pop $VersionCompareResult
 
-  ${If} $ExistingVersion != ""
+  ${If} $MaintNoPrevious = 1
+    StrCpy $MaintMessageText "${PRODUCTNAME} is not installed yet. Choose how to install:"
+    !insertmacro MUI_HEADER_TEXT "$(maintFreshTitle)" "$(maintFreshSub)"
+  ${ElseIf} $ExistingVersion != ""
     StrCpy $MaintMessageText "A previous version ($ExistingVersion) of ${PRODUCTNAME} is installed. Choose what to do:"
+    !insertmacro MUI_HEADER_TEXT "$(alreadyInstalled)" "$(chooseMaintenanceOption)"
   ${Else}
     StrCpy $MaintMessageText "A previous version of ${PRODUCTNAME} is installed. Choose what to do:"
+    !insertmacro MUI_HEADER_TEXT "$(alreadyInstalled)" "$(chooseMaintenanceOption)"
   ${EndIf}
-  !insertmacro MUI_HEADER_TEXT "$(alreadyInstalled)" "$(chooseMaintenanceOption)"
 
   ${If} $PassiveMode = 1
     Call PageLeaveMaintenance
@@ -385,7 +393,12 @@ Function PageMaintenance
     ${NSD_CreateLabel} 0 0 100% 24u $MaintMessageText
     Pop $MaintLabel
 
-    ${NSD_CreateRadioButton} 30u 46u -30u 8u "$(maintUpdate)"
+    ${If} $MaintNoPrevious = 1
+      StrCpy $MaintUpdateText "$(maintInstallNormal)"
+    ${Else}
+      StrCpy $MaintUpdateText "$(maintUpdate)"
+    ${EndIf}
+    ${NSD_CreateRadioButton} 30u 46u -30u 8u $MaintUpdateText
     Pop $MaintUpdateOption
     ${NSD_OnClick} $MaintUpdateOption PageMaintenanceUpdateSelection
 
@@ -400,6 +413,11 @@ Function PageMaintenance
     ${NSD_CreateRadioButton} 30u 100u -30u 8u "$(maintPortable)"
     Pop $MaintPortableOption
     ${NSD_OnClick} $MaintPortableOption PageMaintenanceUpdateSelection
+
+    ${If} $MaintNoPrevious = 1
+      EnableWindow $MaintRepairOption 0
+      EnableWindow $MaintUninstallOption 0
+    ${EndIf}
 
     ${NSD_CreateCheckBox} 30u 122u -30u 8u "$(maintDeleteData)"
     Pop $MaintDeleteDataCheck
@@ -549,6 +567,9 @@ LangString maintRepair 0 "Repair / Reinstall - uninstall the existing version, t
 LangString maintUninstall 0 "Uninstall - remove $(^Name) from this computer"
 LangString maintPortable 0 "Portable - install into a folder you choose, without shortcuts or registry entries"
 LangString maintDeleteData 0 "Also delete all app data (settings, library and downloads metadata)"
+LangString maintInstallNormal 0 "Install - install $(^Name) normally (shortcuts and registry entries)"
+LangString maintFreshTitle 0 "Install $(^Name)"
+LangString maintFreshSub 0 "Choose how to install"
 {{/each}}
 !insertmacro MUI_RESERVEFILE_LANGDLL
 {{#each language_files}}
@@ -560,6 +581,7 @@ Function .onInit
   StrCpy $PortableMode 0
   StrCpy $DeleteAllData 0
   StrCpy $MaintPageCheck 1
+  StrCpy $MaintNoPrevious 0
   ${GetParameters} $InstallerArgs
   ${GetOptions} $InstallerArgs "/P" $PassiveMode
   ${IfNot} ${Errors}
