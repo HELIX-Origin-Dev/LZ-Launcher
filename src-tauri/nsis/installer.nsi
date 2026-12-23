@@ -88,12 +88,14 @@ ${StrLoc}
 !define ESTIMATEDSIZE "{{estimated_size}}"
 !define STARTMENUFOLDER "{{start_menu_folder}}"
 
-; HELIX dark palette (NSIS color ints are 0xBBGGRR; values below are the
-; org palette converted: FG #E8EEF7, BG0 #090B12, BG1 #131627, BG2 #1E2436)
-!define DARK_FGCOLOR 0xF7EEE8
-!define DARK_BGCOLOR_0 0x120B09
-!define DARK_BGCOLOR_1 0x271613
-!define DARK_BGCOLOR_2 0x36241E
+; Windows 11 dark-mode palette (neutral gunmetal greys, R=G=B so the
+; scheme reads correctly regardless of channel-order interpretation):
+; FG #F2F2F2, BG0 #202020 (Win11 dark app background), BG1 #272727
+; (header/footer surface), BG2 #2C2C2C (inset controls).
+!define DARK_FGCOLOR 0xF2F2F2
+!define DARK_BGCOLOR_0 0x202020
+!define DARK_BGCOLOR_1 0x272727
+!define DARK_BGCOLOR_2 0x2C2C2C
 
 # additional plugins
 ;
