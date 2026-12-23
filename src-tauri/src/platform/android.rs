@@ -281,3 +281,20 @@ pub fn hidden_apps_menu() -> Result<bool, String> {
         Ok(false)
     })
 }
+
+/// No browser-process argument surface on Android (no-op hook,
+/// mirroring macos.rs; see platform/mod.rs dispatch).
+pub fn apply_browser_args<'a, R: tauri::Runtime, M: tauri::Manager<R>>(
+    builder: tauri::webview::WebviewWindowBuilder<'a, R, M>,
+    _args: &str,
+) -> tauri::webview::WebviewWindowBuilder<'a, R, M> {
+    builder
+}
+
+/// No title-bar styling surface on Android (no-op hook).
+pub fn apply_title_bar_style<'a, R: tauri::Runtime, M: tauri::Manager<R>>(
+    builder: tauri::webview::WebviewWindowBuilder<'a, R, M>,
+    _style: Option<&str>,
+) -> tauri::webview::WebviewWindowBuilder<'a, R, M> {
+    builder
+}

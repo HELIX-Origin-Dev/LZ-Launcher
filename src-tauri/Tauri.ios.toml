@@ -1,0 +1,7 @@
+# LZ Launcher — iOS platform config (merged over tauri.conf.json).
+# iOS packages are produced by `tauri ios build`, not bundle.targets —
+# this file carries the icon set only. (Unsigned/ad-hoc IPA builds for
+# sideloading via AltStore/SideStore-style resigners need no paid
+# Apple Developer license; App Store builds add signing config here.)
+[bundle]
+icon = ["icons/icon.png"]

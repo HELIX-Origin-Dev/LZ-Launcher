@@ -8,6 +8,8 @@ pub mod linux;
 pub mod macos;
 #[cfg(target_os = "android")]
 pub mod android;
+#[cfg(target_os = "ios")]
+pub mod ios;
 #[cfg(target_os = "windows")]
 pub mod windows;
 
@@ -31,7 +33,15 @@ pub fn apply_browser_args<'a, R: tauri::Runtime, M: Manager<R>>(
     {
         linux::apply_browser_args(builder, _args)
     }
-    #[cfg(not(any(target_os = "windows", target_os = "macos", target_os = "linux")))]
+    #[cfg(target_os = "android")]
+    {
+        android::apply_browser_args(builder, _args)
+    }
+    #[cfg(target_os = "ios")]
+    {
+        ios::apply_browser_args(builder, _args)
+    }
+    #[cfg(not(any(target_os = "windows", target_os = "macos", target_os = "linux", target_os = "android", target_os = "ios")))]
     {
         builder
     }

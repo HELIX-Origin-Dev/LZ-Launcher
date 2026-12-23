@@ -1486,21 +1486,3 @@ jobs:
           fi
           echo "No genuine packaging leg failures (capacity skips only, if any — noted in slots)."
 
-  autofix:
-    name: Attempt safe release fix PR
-    needs: [report]
-    if: always() && needs.report.outputs.issue_number != ''
-    permissions:
-      contents: write
-      actions: read
-      issues: write
-      pull-requests: write
-    uses: HELIX-Origin-Dev/helix-test-lab/.github/workflows/release-autofix.yml@main
-    with:
-      repository: ${{ github.repository }}
-      tag: ${{ needs.report.outputs.tag }}
-      run_id: ${{ github.run_id }}
-      issue_number: ${{ needs.report.outputs.issue_number }}
-      scope: packaging
-      max_attempts: 3
-    secrets: inherit
