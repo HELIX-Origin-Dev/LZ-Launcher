@@ -4,6 +4,15 @@ All notable changes to **LZ Launcher** will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.11.1] - 2026-12-23
+
+### Fixed
+
+- **Installer icon:** the generated icon set was bad (gradient placeholder artwork) — regenerated every icon (ICO multi-frame, ICNS multi-size, PNG/Square/Android/iOS sets) from `src-tauri/icons/source.png`, and pinned `installerIcon`/`uninstallerIcon` explicitly in the NSIS config.
+- **Custom NSIS installer template** (`src-tauri/nsis/installer.nsi`, forked from Tauri's default): adds a maintenance page when a previous installation is detected — Update/Upgrade, Repair/Reinstall (uninstalls the old version first, then installs fresh), Uninstall (with optional delete-all-app-data), and Portable (user-chosen folder, no shortcuts or registry entries) — replacing Tauri's two-option reinstall page.
+- **Workflows:** `actions/setup-java` bumped v4 → v6 (Node 24 LTS actions runtime; v4 targeted the deprecated Node 20 runtime).
+- **Dependencies (majors, verified by typecheck + production build):** TypeScript 5.9 → 7.1 and Sass 1.x → 2.2; no source changes were required.
+
 ## [0.11.0] - 2026-12-22
 
 ### Breaking changes
