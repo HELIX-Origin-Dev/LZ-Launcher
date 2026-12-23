@@ -31,7 +31,9 @@ mod store;
 mod tray;
 mod window;
 
-use tauri::{AppHandle, Manager, WindowEvent};
+use tauri::{Manager, WindowEvent};
+#[cfg(desktop)]
+use tauri::AppHandle;
 
 /// Apply `--process-envs` and portable-mode data-dir redirection
 /// before the Tauri builder resolves any paths.
@@ -152,6 +154,8 @@ pub fn run() {
     }
 
     // Global shortcuts (--global-shortcuts JSON): accelerator -> JS dispatch.
+    // Desktop-only (handler + registration are cfg(desktop) below).
+    #[cfg(desktop)]
     let shortcut_entries: Vec<(String, String)> = options
         .global_shortcuts
         .as_ref()

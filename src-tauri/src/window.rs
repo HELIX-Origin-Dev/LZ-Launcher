@@ -3,7 +3,9 @@
 //! Svelte shell is build-time fallback only), with navigation and
 //! new-window (popup) routing via `navigation::NavRules`.
 
+#[cfg(desktop)]
 use std::sync::atomic::{AtomicI64, Ordering};
+#[cfg(desktop)]
 use std::sync::Arc;
 
 use tauri::{
@@ -13,6 +15,7 @@ use tauri::{
 use tauri_plugin_dialog::DialogExt;
 use tauri_plugin_opener::OpenerExt;
 
+#[cfg(desktop)]
 fn parse_counter(title: &str) -> Option<i64> {
     let mut digits = String::new();
     for ch in title.chars() {
@@ -125,8 +128,6 @@ pub fn create_main_window<R: tauri::Runtime>(
         f64::from(options.width.unwrap_or(1280)),
         f64::from(options.height.unwrap_or(800)),
     )
-    .always_on_top(options.always_on_top)
-    .decorations(false)
     .visible(!start_in_tray)
     .initialization_script(build_init_script(options))
     .on_navigation(move |url: &Url| {
@@ -300,11 +301,15 @@ pub fn create_main_window<R: tauri::Runtime>(
         });
     }
 
-    // Maximized/fullscreen-at-start are desktop-only (no such builder
-    // methods on mobile).
+    // Maximized/fullscreen/always-on-top/decorations are desktop-only
+    // (no such builder methods on mobile).
     #[cfg(desktop)]
     {
-        builder = builder.maximized(options.maximize).fullscreen(options.full_screen);
+        builder = builder
+            .maximized(options.maximize)
+            .fullscreen(options.full_screen)
+            .always_on_top(options.always_on_top)
+            .decorations(false);
     }
 
     let window = builder.build()?;

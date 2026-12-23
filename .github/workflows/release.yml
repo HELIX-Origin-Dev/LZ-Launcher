@@ -205,9 +205,14 @@ jobs:
           TAG_IN: ${{ inputs.tag }}
         run: |
           set -uo pipefail
-          if [ -n "$TAG_IN" ]; then TAG="$TAG_IN"; else
-            TAG=$(gh release view -R "${{ github.repository }}" --json tagName --jq .tagName)
-          fi
+          # Tag pushes resolve to THAT tag (github.ref_name) — never the
+          # latest release by date, which can be a different release
+          # whose assets/commitish would leak into this run (skipped
+          # legs that succeeded on the previous release, stale checkouts
+          # after a tag move). Dispatch without input falls back to latest.
+          if [ -n "$TAG_IN" ]; then TAG="$TAG_IN";
+          elif [ "${{ github.event_name }}" = "push" ]; then TAG="${{ github.ref_name }}";
+          else TAG=$(gh release view -R "${{ github.repository }}" --json tagName --jq .tagName); fi
           echo "target release: $TAG"
           ASSETS=$(gh release view "$TAG" -R "${{ github.repository }}" --json assets --jq '.assets[].name')
           echo "$ASSETS"

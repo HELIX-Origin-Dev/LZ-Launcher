@@ -1,7 +1,7 @@
 {
   "name": "lz-launcher",
   "productName": "LZ Launcher",
-  "version": "0.11.1",
+  "version": "0.11.0",
   "description": "LZ Launcher — LewdZone desktop app built with Taurifier (Tauri v2 + React storefront UI)",
   "homepage": "https://lz-launcher.helix-origin.club/",
   "private": true,

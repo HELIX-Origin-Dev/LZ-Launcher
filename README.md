@@ -1,7 +1,7 @@
 <p align="center">
   <picture>
-    <source media="(prefers-color-scheme: light)" srcset=".github/branding/banners/readme-banner-1280x320-light.png">
-    <img src=".github/branding/banners/readme-banner-1280x320-dark.png" alt="LZ Launcher Banner" width="100%">
+    <source media="(prefers-color-scheme: light)" srcset="https://raw.githubusercontent.com/HELIX-Origin-Dev/lz-launcher/main/.github/branding/banners/readme-banner-1280x320-light.png">
+    <img src="https://raw.githubusercontent.com/HELIX-Origin-Dev/lz-launcher/main/.github/branding/banners/readme-banner-1280x320-dark.png" alt="LZ Launcher Banner" width="100%">
   </picture>
 </p>
 
@@ -10,7 +10,7 @@
 <p>
   <a href="https://github.com/HELIX-Origin-Dev/lz-launcher/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/HELIX-Origin-Dev/lz-launcher/ci.yml?branch=main&amp;label=CI&amp;style=plastic&amp;labelColor=090b12" alt="CI" height="22" /></a>
   <a href="https://lz-launcher.helix-origin.club/"><img src="https://img.shields.io/github/actions/workflow/status/HELIX-Origin-Dev/lz-launcher/pages.yml?branch=main&amp;label=Docs&amp;style=plastic&amp;labelColor=090b12" alt="Docs" height="22" /></a>
-  <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-38bdf8?style=plastic&amp;labelColor=090b12" alt="License: MIT" height="22" /></a>
+  <a href="https://github.com/HELIX-Origin-Dev/lz-launcher/blob/main/LICENSE"><img src="https://img.shields.io/badge/License-MIT-38bdf8?style=plastic&amp;labelColor=090b12" alt="License: MIT" height="22" /></a>
 </p>
 
 Cross-platform desktop storefront, multi-host download manager, and game library for [LewdZone.com](https://lewdzone.com/), built with [Taurifier](https://github.com/HELIX-Origin-Dev/taurifier) (Tauri v2 native webviews + React).
@@ -65,7 +65,7 @@ npm run typecheck
 npm run build
 ```
 
-Full app build, token-free via the release tarball (download `taurifier.tgz` from the [Taurifier v53.0.0 GitHub Release](https://github.com/HELIX-Origin-Dev/taurifier/releases/tag/v53.0.0) first):
+Full app build, token-free via the release tarball (download `taurifier.tgz` from the [latest Taurifier GitHub Release](https://github.com/HELIX-Origin-Dev/taurifier/releases/latest) first):
 
 ```bash
 npm install -g ./taurifier.tgz
