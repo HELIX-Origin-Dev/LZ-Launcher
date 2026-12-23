@@ -1,0 +1,62 @@
+# Dependabot auto-merge: waits for required checks, then squash-merges
+# PATCH updates only (branch deleted). Only safe updates auto-merge:
+# minors and majors can require code changes to work against, so
+# anything above a patch is never auto-merged: its PR is left open
+# for manual review and tracked by the linked issue from
+# dependabot-linked-issue.yml — this workflow does nothing for
+# non-patch updates. PR comments follow the org
+# comment standards (emoji-headed sections, verification evidence,
+# no checkbox lists in follow-up comments).
+name: Dependabot auto-merge
+run-name: "Dependabot auto-merge · ${{ github.event_name }} · ${{ github.ref_name }}"
+
+on:
+  pull_request:
+
+permissions:
+  contents: write
+  pull-requests: write
+
+concurrency:
+  group: dependabot-auto-merge-${{ github.event.pull_request.number }}
+  cancel-in-progress: false
+
+jobs:
+  auto-merge:
+    name: Auto-merge Dependabot patch-only updates
+    if: github.actor == 'dependabot[bot]' && github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    steps:
+      - name: Fetch Dependabot metadata
+        id: meta
+        uses: dependabot/fetch-metadata@v2
+
+      - name: Wait for required checks (patch updates only)
+        if: steps.meta.outputs.update-type == 'semver-patch'
+        env:
+          GH_TOKEN: ${{ secrets.PAT_TOKEN || github.token }}
+        run: gh pr checks "${{ github.event.pull_request.number }}" --repo "${{ github.repository }}" --watch --fail-fast
+
+      - name: Comment + squash-merge patch updates
+        if: steps.meta.outputs.update-type == 'semver-patch'
+        env:
+          GH_TOKEN: ${{ secrets.PAT_TOKEN || github.token }}
+          UPDATE_TYPE: ${{ steps.meta.outputs.update-type }}
+          DEP_NAME: ${{ steps.meta.outputs.dependency-names }}
+        run: |
+          gh pr comment "${{ github.event.pull_request.number }}" --repo "${{ github.repository }}" --body "## 🔍 Dependabot update
+
+          $DEP_NAME ($UPDATE_TYPE) — all required checks passed on this PR.
+
+          ## 🧪 Verification
+
+          | Check | Result |
+          |---|---|
+          | Required CI checks | passed (gate watched to completion) |
+          | Update type | \`$UPDATE_TYPE\` (patch-only auto-merge policy) |
+
+          ## 🤖 Automation
+
+          Squash-merging now and deleting the branch per org Dependabot policy."
+          gh pr merge "${{ github.event.pull_request.number }}" --repo "${{ github.repository }}" --squash --delete-branch
+

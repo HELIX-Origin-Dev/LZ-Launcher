@@ -1,0 +1,81 @@
+# Dependabot release automation: when a Dependabot PR merges to
+# main (patch updates auto-merge; anything above a patch stays open
+# for manual review/merge — merging it manually triggers this too,
+# via its Bump commit), cut a patch release automatically: bump
+# the version (patch), add the
+# RELEASE changelog entry naming the update, commit, and tag — the
+# tag push then runs the repo's normal release workflow.
+#
+# REPLACE markers:
+#   - VERSION_FILES: version stamps beyond VERSION + package.json
+#     (e.g. src-tauri/Cargo.toml version=, src-tauri/tauri.conf.json
+#     "version") — edit them in the bump step with sed.
+# Guards: only Dependabot merge commits (message matches the squash
+# "Bump <dep> from <a> to <b> (#<pr>)" shape); release/bump commits
+# themselves never retrigger; concurrency serializes bumps.
+name: Dependabot release
+run-name: "Dependabot release · ${{ github.event_name }} · ${{ github.ref_name }}"
+
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: write
+  pull-requests: read
+
+concurrency:
+  group: dependabot-release-${{ github.repository }}
+  cancel-in-progress: false
+
+jobs:
+  release:
+    name: Patch-release Dependabot merge
+    if: github.event_name == 'push' && contains(github.event.head_commit.message, 'Bump ') && contains(github.event.head_commit.message, ' from ') && !contains(github.event.head_commit.message, 'release:')
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout main
+        uses: actions/checkout@v7
+        with:
+          token: ${{ secrets.PAT_TOKEN || secrets.GITHUB_TOKEN }}
+          fetch-depth: 1
+
+      - name: Bump patch version + changelog + tag
+        env:
+          GH_TOKEN: ${{ secrets.PAT_TOKEN || github.token }}
+          COMMIT_SUBJECT: ${{ github.event.head_commit.message }}
+        run: |
+          set -euo pipefail
+          # Current version: VERSION file wins, else package.json.
+          if [ -f VERSION ]; then CUR=$(tr -d ' \r\n' < VERSION); else CUR=$(node -p "require('./package.json').version"); fi
+          IFS=. read -r MAJ MIN PAT <<< "$CUR"
+          NEXT="$MAJ.$MIN.$((PAT + 1))"
+          echo "version: $CUR -> $NEXT"
+          echo "$NEXT" > VERSION
+          if [ -f package.json ]; then npm version "$NEXT" --no-git-tag-version >/dev/null; fi
+          sed -i "s/^version = \".*\"/version = \"$NEXT\"/" src-tauri/Cargo.toml
+          sed -i "s/\"version\": \".*\"/\"version\": \"$NEXT\"/" src-tauri/tauri.conf.json
+          SUBJECT=$(printf '%s' "$COMMIT_SUBJECT" | head -n 1)
+          DATE=$(date -u +%F)
+          awk -v ver="$NEXT" -v date="$DATE" -v subj="$SUBJECT" '
+            BEGIN { inserted = 0 }
+            /^## \[/ && !inserted {
+              print "## [" ver "] - " date
+              print ""
+              print "### Changed"
+              print ""
+              print "- **Dependencies:** " subj " (automated Dependabot patch release)"
+              print ""
+              inserted = 1
+            }
+            { print }
+            END { if (!inserted) { print "## [" ver "] - " date; print ""; print "### Changed"; print ""; print "- **Dependencies:** " subj " (automated Dependabot patch release)" } }
+          ' CHANGELOG.md > CHANGELOG.tmp && mv CHANGELOG.tmp CHANGELOG.md
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          if git diff --cached --quiet; then echo "no version changes to commit"; exit 0; fi
+          git commit -m "release: v$NEXT - Dependabot update ($SUBJECT)"
+          git tag -a "v$NEXT" -m "Release v$NEXT"
+          git push origin HEAD:main "refs/tags/v$NEXT"
+          echo "tagged v$NEXT — release workflow will publish it."

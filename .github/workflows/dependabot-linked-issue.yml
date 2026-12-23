@@ -1,0 +1,122 @@
+# Dependabot linked issues (org policy, user 2026-12-22): Dependabot
+# opens the PR either way, so every Dependabot PR gets its OWN linked
+# tracking issue — major, minor, or patch alike (issue -> PR in the
+# body, PR comment -> issue).
+# Patch updates auto-merge after checks pass
+# (dependabot-auto-merge.yml). Anything above a patch (minor/major)
+# is NEVER auto-merged: its PR stays open for manual review/merge,
+# tracked by the linked issue. Idempotent via body markers; follow-up
+# comments carry no checkbox lists (org comment standards).
+name: Dependabot linked issue
+run-name: "Dependabot linked issue · ${{ github.event_name }} · ${{ github.ref_name }}"
+
+on:
+  pull_request:
+    types: [opened]
+
+permissions:
+  contents: read
+  issues: write
+  pull-requests: write
+
+jobs:
+  route:
+    name: Open linked tracking issue for Dependabot PR
+    if: github.actor == 'dependabot[bot]' && github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    steps:
+      - name: Fetch Dependabot metadata
+        id: meta
+        uses: dependabot/fetch-metadata@v2
+
+      - name: Patch update — open linked issue + comment PR
+        if: steps.meta.outputs.update-type == 'semver-patch'
+        env:
+          GH_TOKEN: ${{ secrets.PAT_TOKEN || github.token }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          PR_TITLE: ${{ github.event.pull_request.title }}
+          PR_URL: ${{ github.event.pull_request.html_url }}
+        run: |
+          set -euo pipefail
+          MARKER="dependabot-linked-issue:${{ github.repository }}:${PR_NUMBER}"
+          EXISTING=$(gh issue list -R "${{ github.repository }}" --state all --search "$MARKER in:body" --json number --jq '.[0].number' 2>/dev/null || echo "")
+          if [ -n "$EXISTING" ]; then
+            echo "Linked issue #$EXISTING already exists — nothing to do."
+            exit 0
+          fi
+          cat > .linked-issue-body.md <<EOF
+          <!-- $MARKER -->
+          ## 🔗 Linked pull request
+
+          [$PR_TITLE]($PR_URL)
+
+          ## 📦 Update
+
+          Dependabot opened this patch update as a pull request; this issue tracks it alongside the PR. The auto-merge workflow merges it after required checks pass (patch-only = safe updates; anything above a patch is never auto-merged and waits here for manual review).
+
+          ## 🧪 Verification
+
+          Required checks on the linked PR are the gate (see the Dependabot auto-merge workflow). Note the outcome here when the PR merges or is closed unmerged.
+          EOF
+          ISSUE_URL=$(gh issue create -R "${{ github.repository }}" --title "🔗 Dependabot: $PR_TITLE (#$PR_NUMBER)" --body-file .linked-issue-body.md)
+          gh pr comment "$PR_NUMBER" --repo "${{ github.repository }}" --body "## 🔗 Linked tracking issue
+
+          $ISSUE_URL
+
+          This issue tracks the update alongside this PR (status, verification notes, follow-ups)."
+          echo "linked issue: $ISSUE_URL"
+
+      - name: Above-patch update — linked issue, PR left open (no auto-merge)
+        if: steps.meta.outputs.update-type != 'semver-patch'
+        env:
+          GH_TOKEN: ${{ secrets.PAT_TOKEN || github.token }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          PR_TITLE: ${{ github.event.pull_request.title }}
+          PR_URL: ${{ github.event.pull_request.html_url }}
+          UPDATE_TYPE: ${{ steps.meta.outputs.update-type }}
+          DEP_NAMES: ${{ steps.meta.outputs.dependency-names }}
+          UPDATED_JSON: ${{ steps.meta.outputs.updated-dependencies }}
+        run: |
+          set -euo pipefail
+          OLD_VER=$(printf '%s' "$UPDATED_JSON" | jq -r '.[0]["old-version"] // "?"' 2>/dev/null || echo "?")
+          NEW_VER=$(printf '%s' "$UPDATED_JSON" | jq -r '.[0]["new-version"] // "?"' 2>/dev/null || echo "?")
+          # Own linked issue per PR (same PR-scoped marker as patch) —
+          # never shared/deduped across PRs for the same update.
+          MARKER="dependabot-linked-issue:${{ github.repository }}:${PR_NUMBER}"
+          EXISTING=$(gh issue list -R "${{ github.repository }}" --state all --search "$MARKER in:body" --json number,url --jq '.[0] // empty | "\(.number) \(.url)"' 2>/dev/null || echo "")
+          if [ -n "$EXISTING" ]; then
+            EXISTING_NUM=$(printf '%s' "$EXISTING" | cut -d' ' -f1)
+            EXISTING_URL=$(printf '%s' "$EXISTING" | cut -d' ' -f2)
+            echo "Update issue #$EXISTING_NUM already exists — linking it."
+          else
+            {
+              echo "<!-- $MARKER -->"
+              echo "## 🔍 Update details"
+              echo ""
+              echo "| Field | Value |"
+              echo "|---|---|"
+              echo "| Dependency | \`$DEP_NAMES\` |"
+              echo "| Update type | \`$UPDATE_TYPE\` |"
+              echo "| Version | $OLD_VER → $NEW_VER (first dependency; full list below) |"
+              echo ""
+              echo '```json'
+              printf '%s\n' "$UPDATED_JSON" | jq . 2>/dev/null || printf '%s\n' "$UPDATED_JSON"
+              echo '```'
+              echo ""
+              echo "## 🔗 Linked pull request (left open)"
+              echo ""
+              echo "[$PR_TITLE]($PR_URL) — not auto-merged: anything above a patch can break APIs or require code changes to work against, so the PR stays open for manual review. Merge it manually when ready (after changelog scan and any code adaptation), or close it unmerged and note why here."
+              echo ""
+              echo "## 🧪 Verification / next steps"
+              echo ""
+              echo "Note the outcome here when the PR merges or is closed unmerged."
+            } > .routed-issue-body.md
+            EXISTING_URL=$(gh issue create -R "${{ github.repository }}" --title "📦 Dependabot update (manual review): $DEP_NAMES $OLD_VER → $NEW_VER ($UPDATE_TYPE)" --body-file .routed-issue-body.md)
+            EXISTING_NUM=$(printf '%s' "$EXISTING_URL" | sed 's/.*\///')
+          fi
+          gh pr comment "$PR_NUMBER" --repo "${{ github.repository }}" --body "## 🔗 Linked tracking issue
+
+          $EXISTING_URL
+
+          This update is \`$UPDATE_TYPE\` ($DEP_NAMES $OLD_VER → $NEW_VER). Per org Dependabot policy only safe (patch) updates auto-merge; this PR is left open for manual review and tracked by the issue above."
+          echo "linked issue: $EXISTING_URL (#$EXISTING_NUM); PR #$PR_NUMBER left open."
