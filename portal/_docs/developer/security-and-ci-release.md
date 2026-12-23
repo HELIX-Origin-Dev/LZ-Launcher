@@ -8,7 +8,7 @@ weight: 12
 
 # Cross-OS Security, Signing & Release CI
 
-LZ Launcher enforces platform-appropriate security baselines across **Windows**, **macOS**, **Linux**, and **Android**, backed by the org test gate, optional Authenticode signing, and publish-first per-platform Tauri releases.
+LZ Launcher enforces platform-appropriate security baselines across **Windows**, **macOS**, **Linux**, and **Android** (an iOS platform module and config fragment exist for structural parity; there is no iOS release leg yet), backed by the org test gate, optional Authenticode signing, and publish-first per-platform Tauri releases.
 
 ---
 
