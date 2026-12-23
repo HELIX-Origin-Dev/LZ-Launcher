@@ -31,6 +31,8 @@ ManifestDPIAwareness PerMonitorV2
 !include MUI2.nsh
 !include FileFunc.nsh
 !include x64.nsh
+!include LogicLib.nsh
+!include Util.nsh
 !include WordFunc.nsh
 !include "FileAssociation.nsh"
 !include "Win\COM.nsh"
@@ -85,6 +87,13 @@ ${StrLoc}
 !define UNINSTALLERSIGNCOMMAND "{{uninstaller_sign_cmd}}"
 !define ESTIMATEDSIZE "{{estimated_size}}"
 !define STARTMENUFOLDER "{{start_menu_folder}}"
+
+; HELIX dark palette (NSIS color ints are 0xBBGGRR; values below are the
+; org palette converted: FG #E8EEF7, BG0 #090B12, BG1 #131627, BG2 #1E2436)
+!define DARK_FGCOLOR 0xF7EEE8
+!define DARK_BGCOLOR_0 0x120B09
+!define DARK_BGCOLOR_1 0x271613
+!define DARK_BGCOLOR_2 0x36241E
 
 # additional plugins
 ;
@@ -142,6 +151,7 @@ Var MaintPageCheck
 Var MaintMessageText
 Var MaintNoPrevious
 Var MaintUpdateText
+Var DarkMode
 
 ; Macros and variables only, with no instructions and no dependency on installer
 ; state, so that they stay safe to include from anywhere in a template
@@ -243,9 +253,14 @@ VIAddVersionKey "ProductVersion" "${VERSION}"
 !define MUI_LANGDLL_REGISTRY_KEY "${MANUPRODUCTKEY}"
 !define MUI_LANGDLL_REGISTRY_VALUENAME "Installer Language"
 
+; Dark GUI init (installer + uninstaller share the body via the macro below)
+!define MUI_CUSTOMFUNCTION_GUIINIT HelixDarkGuiInit
+!define MUI_UNCUSTOMFUNCTION_GUIINIT un.HelixDarkGuiInit
+
 ; Installer pages, must be ordered as they appear
 ; 1. Welcome Page
 !define MUI_PAGE_CUSTOMFUNCTION_PRE SkipIfPassive
+!define MUI_PAGE_CUSTOMFUNCTION_SHOW WelcomeShow
 !insertmacro MUI_PAGE_WELCOME
 
 ; 2. License Page (if defined)
@@ -267,6 +282,7 @@ Page custom PageMaintenance PageLeaveMaintenance
 
 ; 5. Choose install directory page
 !define MUI_PAGE_CUSTOMFUNCTION_PRE SkipIfPassive
+!define MUI_PAGE_CUSTOMFUNCTION_SHOW DirectoryShow
 !insertmacro MUI_PAGE_DIRECTORY
 
 ; 6. Start menu shortcut page
@@ -279,6 +295,7 @@ Page custom PageMaintenance PageLeaveMaintenance
 !insertmacro MUI_PAGE_STARTMENU Application $AppStartMenuFolder
 
 ; 7. Installation page
+!define MUI_PAGE_CUSTOMFUNCTION_SHOW InstFilesShow
 !insertmacro MUI_PAGE_INSTFILES
 
 ; 8. Finish page
@@ -294,12 +311,94 @@ Page custom PageMaintenance PageLeaveMaintenance
 !define MUI_FINISHPAGE_RUN
 !define MUI_FINISHPAGE_RUN_FUNCTION RunMainBinary
 !define MUI_PAGE_CUSTOMFUNCTION_PRE SkipIfPassive
+!define MUI_PAGE_CUSTOMFUNCTION_SHOW FinishShow
 ; Allow hooks to `!undef` or redefine the finish page defines above
 !ifmacrodef NSIS_HOOK_PREFINISHPAGE
   !insertmacro NSIS_HOOK_PREFINISHPAGE
 !endif
 !insertmacro MUI_PAGE_FINISH
 
+
+
+; ── HELIX dark mode ───────────────────────────────────────────────────────
+; Technique after qutebrowser's production NSIS dark mode: immersive dark
+; title bar + per-page Show callbacks with SetCtlColors/SetWindowTheme.
+; Scrollbars are intentionally not themed (known NSIS limitation).
+
+!macro HelixDarkGuiInitBody
+  ${If} $DarkMode = 1
+    System::Call 'uxtheme::#135(i1)' ; SetPreferredAppMode(AllowDark)
+    System::Call 'dwmapi::DwmSetWindowAttribute(p$HWNDPARENT, i20, *i1, i4) i.r0' ; immersive dark title (20H1+)
+    ${If} $0 != 0
+      System::Call 'dwmapi::DwmSetWindowAttribute(p$HWNDPARENT, i19, *i1, i4)' ; fallback (19H1)
+    ${EndIf}
+    SetCtlColors $HWNDPARENT ${DARK_FGCOLOR} ${DARK_BGCOLOR_0}
+    SetCtlColors $mui.Header.Image ${DARK_FGCOLOR} ${DARK_BGCOLOR_1}
+    SetCtlColors $mui.Header.Background ${DARK_FGCOLOR} ${DARK_BGCOLOR_1}
+    SetCtlColors $mui.Header.Text ${DARK_FGCOLOR} ${DARK_BGCOLOR_1}
+    SetCtlColors $mui.Header.SubText ${DARK_FGCOLOR} ${DARK_BGCOLOR_1}
+    SetCtlColors $mui.Button.Next '' ${DARK_BGCOLOR_0}
+    System::Call 'uxtheme::SetWindowTheme(p$mui.Button.Next, w"DarkMode_Explorer", n)'
+    SetCtlColors $mui.Button.Back '' ${DARK_BGCOLOR_0}
+    System::Call 'uxtheme::SetWindowTheme(p$mui.Button.Back, w"DarkMode_Explorer", n)'
+    SetCtlColors $mui.Button.Cancel '' ${DARK_BGCOLOR_0}
+    System::Call 'uxtheme::SetWindowTheme(p$mui.Button.Cancel, w"DarkMode_Explorer", n)'
+    SetCtlColors $mui.Branding.Text /BRANDING '' transparent
+  ${EndIf}
+!macroend
+
+Function HelixDarkGuiInit
+  !insertmacro HelixDarkGuiInitBody
+FunctionEnd
+
+Function un.HelixDarkGuiInit
+  !insertmacro HelixDarkGuiInitBody
+FunctionEnd
+
+Function WelcomeShow
+  ${If} $DarkMode = 1
+    SetCtlColors $mui.WelcomePage ${DARK_FGCOLOR} ${DARK_BGCOLOR_1}
+    SetCtlColors $mui.WelcomePage.Title ${DARK_FGCOLOR} ${DARK_BGCOLOR_1}
+    SetCtlColors $mui.WelcomePage.Text ${DARK_FGCOLOR} ${DARK_BGCOLOR_1}
+  ${EndIf}
+FunctionEnd
+
+Function DirectoryShow
+  ${If} $DarkMode = 1
+    SetCtlColors $mui.DirectoryPage ${DARK_FGCOLOR} ${DARK_BGCOLOR_0}
+    SetCtlColors $mui.DirectoryPage.Text ${DARK_FGCOLOR} ${DARK_BGCOLOR_0}
+    System::Call 'uxtheme::SetWindowTheme(p$mui.DirectoryPage.DirectoryBox, w" ", w" ")'
+    SetCtlColors $mui.DirectoryPage.DirectoryBox ${DARK_FGCOLOR} ${DARK_BGCOLOR_0}
+    SetCtlColors $mui.DirectoryPage.Directory ${DARK_FGCOLOR} ${DARK_BGCOLOR_2}
+    System::Call 'uxtheme::SetWindowTheme(p$mui.DirectoryPage.BrowseButton, w"DarkMode_Explorer", n)'
+    SetCtlColors $mui.DirectoryPage.BrowseButton ${DARK_FGCOLOR} ${DARK_BGCOLOR_0}
+    SetCtlColors $mui.DirectoryPage.SpaceRequired ${DARK_FGCOLOR} ${DARK_BGCOLOR_0}
+    SetCtlColors $mui.DirectoryPage.SpaceAvailable ${DARK_FGCOLOR} ${DARK_BGCOLOR_0}
+  ${EndIf}
+FunctionEnd
+
+Function InstFilesShow
+  ${If} $DarkMode = 1
+    SetCtlColors $mui.InstFilesPage ${DARK_FGCOLOR} ${DARK_BGCOLOR_0}
+    SetCtlColors $mui.InstFilesPage.Text ${DARK_FGCOLOR} ${DARK_BGCOLOR_0}
+    System::Call 'uxtheme::SetWindowTheme(p$mui.InstFilesPage.ShowLogButton, w"DarkMode_Explorer", n)'
+    SetCtlColors $mui.InstFilesPage.ShowLogButton ${DARK_FGCOLOR} ${DARK_BGCOLOR_2}
+    System::Call 'uxtheme::SetWindowTheme(p$mui.InstFilesPage.Log, w"DarkMode_Explorer", n)'
+    SendMessage $mui.InstFilesPage.Log ${LVM_SETBKCOLOR} 0 ${DARK_BGCOLOR_2}
+    SendMessage $mui.InstFilesPage.Log ${LVM_SETTEXTCOLOR} 0 ${DARK_FGCOLOR}
+    SendMessage $mui.InstFilesPage.Log ${LVM_SETTEXTBKCOLOR} 0 ${DARK_BGCOLOR_2}
+  ${EndIf}
+FunctionEnd
+
+Function FinishShow
+  ${If} $DarkMode = 1
+    SetCtlColors $mui.FinishPage ${DARK_FGCOLOR} ${DARK_BGCOLOR_1}
+    SetCtlColors $mui.FinishPage.Title ${DARK_FGCOLOR} ${DARK_BGCOLOR_1}
+    SetCtlColors $mui.FinishPage.Text ${DARK_FGCOLOR} ${DARK_BGCOLOR_1}
+    System::Call 'uxtheme::SetWindowTheme(p$mui.FinishPage.Run, w" ", w" ")'
+    SetCtlColors $mui.FinishPage.Run ${DARK_FGCOLOR} ${DARK_BGCOLOR_1}
+  ${EndIf}
+FunctionEnd
 
 ; ── HELIX maintenance page ────────────────────────────────────────────────
 ; Replaces Tauri's two-option reinstall page. Shown only when a previous
@@ -443,6 +542,21 @@ Function PageMaintenance
       SendMessage $MaintUpdateOption ${BM_SETCHECK} ${BST_CHECKED} 0
     ${EndIf}
 
+    ${If} $DarkMode = 1
+      SetCtlColors $MaintDialog ${DARK_FGCOLOR} ${DARK_BGCOLOR_0}
+      SetCtlColors $MaintLabel ${DARK_FGCOLOR} ${DARK_BGCOLOR_0}
+      SetCtlColors $MaintUpdateOption ${DARK_FGCOLOR} ${DARK_BGCOLOR_0}
+      SetCtlColors $MaintRepairOption ${DARK_FGCOLOR} ${DARK_BGCOLOR_0}
+      SetCtlColors $MaintUninstallOption ${DARK_FGCOLOR} ${DARK_BGCOLOR_0}
+      SetCtlColors $MaintPortableOption ${DARK_FGCOLOR} ${DARK_BGCOLOR_0}
+      SetCtlColors $MaintDeleteDataCheck ${DARK_FGCOLOR} ${DARK_BGCOLOR_0}
+      System::Call 'uxtheme::SetWindowTheme(p$MaintUpdateOption, w" ", w" ")'
+      System::Call 'uxtheme::SetWindowTheme(p$MaintRepairOption, w" ", w" ")'
+      System::Call 'uxtheme::SetWindowTheme(p$MaintUninstallOption, w" ", w" ")'
+      System::Call 'uxtheme::SetWindowTheme(p$MaintPortableOption, w" ", w" ")'
+      System::Call 'uxtheme::SetWindowTheme(p$MaintDeleteDataCheck, w" ", w" ")'
+    ${EndIf}
+
     ${NSD_SetFocus} $MaintUpdateOption
     nsDialogs::Show
   ${EndIf}
@@ -582,6 +696,25 @@ Function .onInit
   StrCpy $DeleteAllData 0
   StrCpy $MaintPageCheck 1
   StrCpy $MaintNoPrevious 0
+
+  ; HELIX dark-mode detection: high-contrast wins (stay light), else
+  ; uxtheme ShouldAppsUseDarkMode (#132) with registry fallback.
+  StrCpy $DarkMode 0
+  ${If} ${IsHighContrastModeActive}
+  ${Else}
+    ClearErrors
+    System::Call 'uxtheme::#132() i.r0'
+    ${If} ${Errors}
+      ReadRegDWORD $DarkMode HKCU "Software\Microsoft\Windows\CurrentVersion\Themes\Personalize" AppsUseLightTheme
+      ${If} $DarkMode = 0
+        StrCpy $DarkMode 1
+      ${Else}
+        StrCpy $DarkMode 0
+      ${EndIf}
+    ${Else}
+      StrCpy $DarkMode $0
+    ${EndIf}
+  ${EndIf}
   ${GetParameters} $InstallerArgs
   ${GetOptions} $InstallerArgs "/P" $PassiveMode
   ${IfNot} ${Errors}
