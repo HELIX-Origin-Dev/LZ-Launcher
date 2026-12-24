@@ -421,11 +421,16 @@ jobs:
           end_marker = f'<!-- /slot:{slot} -->'
           lines = open('current-notes.md', encoding='utf-8').read().splitlines()
           plat = {'windows': 'Windows', 'linux': 'Linux', 'macos': 'macOS', 'android': 'Android', 'ios': 'iOS'}.get(slot.split('-')[0], slot.split('-')[0].capitalize())
+          # Manual-build rows for expected-but-missing formats.
+          expected = {'windows': ['.exe', '.msi'], 'linux': ['.deb', '.AppImage', '.rpm'], 'macos': ['.dmg'], 'android': ['.apk', '.aab'], 'ios': ['.ipa']}.get(slot.split('-')[0], [])
+          present = {'.' + f.rsplit('.', 1)[-1] for f in attached}
+          missing_fmts = [e for e in expected if e not in present]
           if attached:
               # One table row per package (platform + arch stay explicit).
               gen = [f'| {plat} | {arch} | `{"." + f.rsplit(".", 1)[-1]}` | `{f}` |' for f in attached]
           else:
-              gen = [f'| {plat} | {arch} | Build from source: `{manual}` | |']
+              gen = []
+          gen += [f'| {plat} | {arch} | `{e}` | Build from source: `{manual}` |' for e in missing_fmts]
           def fail(msg):
               print(f'::error::{msg} — aborting this arch fill without editing notes')
               sys.exit(1)
@@ -603,11 +608,16 @@ jobs:
           end_marker = f'<!-- /slot:{slot} -->'
           lines = open('current-notes.md', encoding='utf-8').read().splitlines()
           plat = {'windows': 'Windows', 'linux': 'Linux', 'macos': 'macOS', 'android': 'Android', 'ios': 'iOS'}.get(slot.split('-')[0], slot.split('-')[0].capitalize())
+          # Manual-build rows for expected-but-missing formats.
+          expected = {'windows': ['.exe', '.msi'], 'linux': ['.deb', '.AppImage', '.rpm'], 'macos': ['.dmg'], 'android': ['.apk', '.aab'], 'ios': ['.ipa']}.get(slot.split('-')[0], [])
+          present = {'.' + f.rsplit('.', 1)[-1] for f in attached}
+          missing_fmts = [e for e in expected if e not in present]
           if attached:
               # One table row per package (platform + arch stay explicit).
               gen = [f'| {plat} | {arch} | `{"." + f.rsplit(".", 1)[-1]}` | `{f}` |' for f in attached]
           else:
-              gen = [f'| {plat} | {arch} | Build from source: `{manual}` | |']
+              gen = []
+          gen += [f'| {plat} | {arch} | `{e}` | Build from source: `{manual}` |' for e in missing_fmts]
           def fail(msg):
               print(f'::error::{msg} — aborting this arch fill without editing notes')
               sys.exit(1)
@@ -783,11 +793,16 @@ jobs:
           end_marker = f'<!-- /slot:{slot} -->'
           lines = open('current-notes.md', encoding='utf-8').read().splitlines()
           plat = {'windows': 'Windows', 'linux': 'Linux', 'macos': 'macOS', 'android': 'Android', 'ios': 'iOS'}.get(slot.split('-')[0], slot.split('-')[0].capitalize())
+          # Manual-build rows for expected-but-missing formats.
+          expected = {'windows': ['.exe', '.msi'], 'linux': ['.deb', '.AppImage', '.rpm'], 'macos': ['.dmg'], 'android': ['.apk', '.aab'], 'ios': ['.ipa']}.get(slot.split('-')[0], [])
+          present = {'.' + f.rsplit('.', 1)[-1] for f in attached}
+          missing_fmts = [e for e in expected if e not in present]
           if attached:
               # One table row per package (platform + arch stay explicit).
               gen = [f'| {plat} | {arch} | `{"." + f.rsplit(".", 1)[-1]}` | `{f}` |' for f in attached]
           else:
-              gen = [f'| {plat} | {arch} | Build from source: `{manual}` | |']
+              gen = []
+          gen += [f'| {plat} | {arch} | `{e}` | Build from source: `{manual}` |' for e in missing_fmts]
           def fail(msg):
               print(f'::error::{msg} — aborting this arch fill without editing notes')
               sys.exit(1)
@@ -937,10 +952,14 @@ jobs:
           end_marker = f'<!-- /slot:{slot} -->'
           lines = open('current-notes.md', encoding='utf-8').read().splitlines()
           plat = {'windows': 'Windows', 'linux': 'Linux', 'macos': 'macOS', 'android': 'Android', 'ios': 'iOS'}.get(slot.split('-')[0], slot.split('-')[0].capitalize())
+          expected = {'windows': ['.exe', '.msi'], 'linux': ['.deb', '.AppImage', '.rpm'], 'macos': ['.dmg'], 'android': ['.apk', '.aab'], 'ios': ['.ipa']}.get(slot.split('-')[0], [])
+          present = {'.' + f.rsplit('.', 1)[-1] for f in attached}
+          missing_fmts = [e for e in expected if e not in present]
           if attached:
               gen = [f'| {plat} | {arch} | `{"." + f.rsplit(".", 1)[-1]}` | `{f}` |' for f in attached]
           else:
-              gen = [f'| {plat} | {arch} | Build from source: `{manual}` | |']
+              gen = []
+          gen += [f'| {plat} | {arch} | `{e}` | Build from source: `{manual}` |' for e in missing_fmts]
           try:
               h = lines.index(heading)
           except ValueError:
@@ -1041,11 +1060,16 @@ jobs:
           end_marker = f'<!-- /slot:{slot} -->'
           lines = open('current-notes.md', encoding='utf-8').read().splitlines()
           plat = {'windows': 'Windows', 'linux': 'Linux', 'macos': 'macOS', 'android': 'Android', 'ios': 'iOS'}.get(slot.split('-')[0], slot.split('-')[0].capitalize())
+          # Manual-build rows for expected-but-missing formats.
+          expected = {'windows': ['.exe', '.msi'], 'linux': ['.deb', '.AppImage', '.rpm'], 'macos': ['.dmg'], 'android': ['.apk', '.aab'], 'ios': ['.ipa']}.get(slot.split('-')[0], [])
+          present = {'.' + f.rsplit('.', 1)[-1] for f in attached}
+          missing_fmts = [e for e in expected if e not in present]
           if attached:
               # One table row per package (platform + arch stay explicit).
               gen = [f'| {plat} | {arch} | `{"." + f.rsplit(".", 1)[-1]}` | `{f}` |' for f in attached]
           else:
-              gen = [f'| {plat} | {arch} | Build from source: `{manual}` | |']
+              gen = []
+          gen += [f'| {plat} | {arch} | `{e}` | Build from source: `{manual}` |' for e in missing_fmts]
           def fail(msg):
               print(f'::error::{msg} — aborting this arch fill without editing notes')
               sys.exit(1)
