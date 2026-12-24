@@ -1,0 +1,128 @@
+# Format-fix automation: hard-wrapped markdown fails the lab audit
+# (tests/shared/modules/markdown.mjs). This workflow runs the repo's
+# local formatter copy (scripts/format-md.mjs, canonical implementation
+# in helix-test-lab) on every markdown push and weekly; when it changes
+# files it opens/updates a formatter-only PR on chore/format-md-unwrap,
+# and the auto-merge job squash-merges it after required checks pass
+# (formatter-only diffs are the safe patch class, same policy shape as
+# Dependabot patch auto-merge). PR comments follow the org comment
+# standards (emoji-headed sections, verification evidence, no checkbox
+# lists in follow-up comments).
+name: Format Markdown
+run-name: "Format Markdown · ${{ github.event_name }} · ${{ github.ref_name }}"
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - '**/*.md'
+  schedule:
+    - cron: '0 12 * * 1'
+  workflow_dispatch:
+  pull_request:
+
+permissions:
+  contents: write
+  pull-requests: write
+
+concurrency:
+  group: format-fix-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  fix:
+    name: Unwrap hard-wrapped markdown
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          token: ${{ secrets.PAT_TOKEN || secrets.GITHUB_TOKEN }}
+          fetch-depth: 0
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: lts/*
+
+      - name: Run markdown formatter (local copy)
+        run: node scripts/format-md.mjs
+
+      - name: Open or update formatter PR
+        env:
+          GH_TOKEN: ${{ secrets.PAT_TOKEN || github.token }}
+        run: |
+          set -euo pipefail
+          if git diff --quiet; then
+            echo "markdown already unwrapped — nothing to do."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout -B chore/format-md-unwrap
+          git add -A
+          git commit -m "fix(docs): unwrap hard-wrapped markdown"
+          git push --force-with-lease origin chore/format-md-unwrap
+          BODY=$(cat <<'EOF'
+          ## 🔍 Root Cause
+
+          Hard-wrapped markdown prose fails the lab markdown audit (org rule: paragraphs/bullets are single lines).
+
+          ## 🛠️ Changes
+
+          Formatter-only diff from `scripts/format-md.mjs` (canonical implementation in helix-test-lab): joins wrapped prose/list continuations to single lines, leaving YAML front matter, code fences, tables, and headings untouched.
+
+          ## 🧪 Verification
+
+          | Check | Result |
+          |---|---|
+          | Formatter run | changes applied by this PR's commit |
+          | Scope | markdown files only, line-joining only |
+
+          ## 🤖 Automation
+
+          Auto-merge is armed for this PR per org format-fix policy: it squash-merges after required checks pass and deletes the branch.
+          EOF
+          )
+          if gh pr view chore/format-md-unwrap --repo "${{ github.repository }}" >/dev/null 2>&1; then
+            gh pr edit chore/format-md-unwrap --repo "${{ github.repository }}" --body "$BODY"
+            echo "formatter PR updated."
+          else
+            gh pr create --repo "${{ github.repository }}" --base main --head chore/format-md-unwrap \
+              --title "fix(docs): unwrap hard-wrapped markdown" --body "$BODY"
+            echo "formatter PR opened."
+          fi
+
+  auto-merge:
+    name: Auto-merge formatter PRs
+    if: >-
+      github.event_name == 'pull_request' &&
+      github.event.pull_request.head.ref == 'chore/format-md-unwrap' &&
+      github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    steps:
+      - name: Wait for required checks
+        env:
+          GH_TOKEN: ${{ secrets.PAT_TOKEN || github.token }}
+        run: gh pr checks "${{ github.event.pull_request.number }}" --repo "${{ github.repository }}" --watch --fail-fast
+
+      - name: Comment + squash-merge formatter PR
+        env:
+          GH_TOKEN: ${{ secrets.PAT_TOKEN || github.token }}
+        run: |
+          gh pr comment "${{ github.event.pull_request.number }}" --repo "${{ github.repository }}" --body "## 🔍 Format fix
+
+          Formatter-only markdown unwrap (scripts/format-md.mjs) — all required checks passed on this PR.
+
+          ## 🧪 Verification
+
+          | Check | Result |
+          |---|---|
+          | Required CI checks | passed (gate watched to completion) |
+          | Diff scope | markdown line-joining only |
+
+          ## 🤖 Automation
+
+          Squash-merging now and deleting the branch per org format-fix policy."
+          gh pr merge "${{ github.event.pull_request.number }}" --repo "${{ github.repository }}" --squash --delete-branch

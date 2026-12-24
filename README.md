@@ -15,14 +15,7 @@
 
 Cross-platform desktop storefront, multi-host download manager, and game library for [LewdZone.com](https://lewdzone.com/), built with [Taurifier](https://github.com/HELIX-Origin-Dev/taurifier) (Tauri v2 native webviews + React).
 
-LZ Launcher replaces ad-heavy transfer interstitials and fragmented cloud
-host workflows with a clean desktop interface: browse the LewdZone catalog,
-sign in optionally (username/password; remembered credentials are
-AES-GCM encrypted at rest with an OS-keystore device key) to unlock
-community mirrors, and install games through Smart Install's ranked
-mirrors with automatic failover. Downloads resolve fully in-process
-(per-host plugins for Pixeldrain, Gofile, FileKnot, Transfaze, Anonzip,
-Catbox) plus MEGA via megajs streaming — no popup or child windows anywhere in the download flow.
+LZ Launcher replaces ad-heavy transfer interstitials and fragmented cloud host workflows with a clean desktop interface: browse the LewdZone catalog, sign in optionally (username/password; remembered credentials are AES-GCM encrypted at rest with an OS-keystore device key) to unlock community mirrors, and install games through Smart Install's ranked mirrors with automatic failover. Downloads resolve fully in-process (per-host plugins for Pixeldrain, Gofile, FileKnot, Transfaze, Anonzip, Catbox) plus MEGA via megajs streaming — no popup or child windows anywhere in the download flow.
 
 ## Highlights
 
@@ -34,11 +27,7 @@ Catbox) plus MEGA via megajs streaming — no popup or child windows anywhere in
 
 ## Platforms & installers
 
-Windows (NSIS setup + MSI), macOS (DMG), Linux (deb / AppImage / rpm),
-Android (APK / AAB), for x64 and arm64 where supported. Releases are
-publish-first: notes publish with per-platform slots, then Tauri bundle
-jobs attach assets as each platform finishes. Asset filenames are
-version-free (e.g. `lz-launcher-windows-x64-setup.exe`).
+Windows (NSIS setup + MSI), macOS (DMG), Linux (deb / AppImage / rpm), Android (APK / AAB), for x64 and arm64 where supported. Releases are publish-first: notes publish with per-platform slots, then Tauri bundle jobs attach assets as each platform finishes. Asset filenames are version-free (e.g. `lz-launcher-windows-x64-setup.exe`).
 
 ## Development
 
@@ -78,17 +67,10 @@ npm run build:app       # falls back to the global install
 - **Standalone Tauri:** `npx tauri build --bundles nsis,msi` (from the repo root; release packaging itself runs through the org lab's Test Matrix — see the developer docs).
 - **Via Taurifier:** `npm run build:app` (uses the local Taurifier dependency, or a global tarball install as described above; forwards `-p <platform> -a <arch> --bundle-targets <list>` for release legs; see `taurifier-options.json` defaults baked into `src-tauri/`).
 
-Layout: React renderer + `window.desktop` bridge in `src/renderer/`
-(`platform/desktopBridge.ts` implements the contract from `src/shared/ipc.ts`
-over the Taurifier store and Rust commands in `src-tauri/src/commands.rs`),
-shared types/parsers in `src/shared/`, host plugins in `src/renderer/hosts/`,
-docs site in `portal/`.
+Layout: React renderer + `window.desktop` bridge in `src/renderer/` (`platform/desktopBridge.ts` implements the contract from `src/shared/ipc.ts` over the Taurifier store and Rust commands in `src-tauri/src/commands.rs`), shared types/parsers in `src/shared/`, host plugins in `src/renderer/hosts/`, docs site in `portal/`.
 
-Documentation: <https://lz-launcher.helix-origin.club/> — source in
-`portal/_docs/` and `portal/_pages/`.
+Documentation: <https://lz-launcher.helix-origin.club/> — source in `portal/_docs/` and `portal/_pages/`.
 
 ## Disclaimer
 
-LZ Launcher is an independent third-party project and is **not associated
-with LewdZone**. For launcher issues, use
-[GitHub Issues](https://github.com/HELIX-Origin-Dev/lz-launcher/issues).
+LZ Launcher is an independent third-party project and is **not associated with LewdZone**. For launcher issues, use [GitHub Issues](https://github.com/HELIX-Origin-Dev/lz-launcher/issues).

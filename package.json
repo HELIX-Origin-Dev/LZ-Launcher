@@ -12,6 +12,7 @@
     "preview": "vite preview",
     "typecheck": "tsc --noEmit",
     "build:app": "node scripts/build-app.mjs",
+    "format:md": "node scripts/format-md.mjs",
     "tauri": "tauri"
   },
   "dependencies": {

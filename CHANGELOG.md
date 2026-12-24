@@ -295,8 +295,4 @@ Ground-up rebuild of LZ Launcher on the HELIX Electron standard (Windows/macOS/L
 - Propagated optional Credentials Vault cookies across multi-step FileKnot and Transfaze resolution requests.
 - Cleaned stale queue IDs on download removal/clear and unified all UI accent styles onto live `--lz-accent*` CSS custom properties.
 
-[Unreleased]: https://github.com/HELIX-Origin-Dev/lz-launcher/compare/v0.3.0...HEAD
-[0.3.0]: https://github.com/HELIX-Origin-Dev/lz-launcher/compare/v0.2.0...v0.3.0
-[0.2.0]: https://github.com/HELIX-Origin-Dev/lz-launcher/compare/v0.1.1...v0.2.0
-[0.1.1]: https://github.com/HELIX-Origin-Dev/lz-launcher/compare/v0.1.0...v0.1.1
-[0.1.0]: https://github.com/HELIX-Origin-Dev/lz-launcher/releases/tag/v0.1.0
+[Unreleased]: https://github.com/HELIX-Origin-Dev/lz-launcher/compare/v0.3.0...HEAD [0.3.0]: https://github.com/HELIX-Origin-Dev/lz-launcher/compare/v0.2.0...v0.3.0 [0.2.0]: https://github.com/HELIX-Origin-Dev/lz-launcher/compare/v0.1.1...v0.2.0 [0.1.1]: https://github.com/HELIX-Origin-Dev/lz-launcher/compare/v0.1.0...v0.1.1 [0.1.0]: https://github.com/HELIX-Origin-Dev/lz-launcher/releases/tag/v0.1.0
