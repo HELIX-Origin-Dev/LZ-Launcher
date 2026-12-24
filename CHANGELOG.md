@@ -4,6 +4,19 @@ All notable changes to **LZ Launcher** will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.11.11] - 2026-12-24
+
+### Fixed
+
+- **Outer installer signing after inner signing:** every Windows leg built and inner-signed successfully in v0.11.10, but the staged NSIS setup exe itself was left unsigned (`NotSigned`), so signature verification failed and no Windows artifacts were uploaded. The staged setup/MSI are now signed with osslsigncode after bundling (the same inner-then-outer order as the Electron builds); the earlier skip-outer-when-inner-configured gate is gone.
+- **Version-selective bundle staging:** the bundle directory can contain the previous version's deb/rpm alongside the current one, so `cp deb/*.deb <file>` failed with multiple sources. Staging now selects the files matching the current `VERSION` for every format.
+
+### Changed
+
+- **New default icon:** the plated master (solid black tile, bevel, inset hairline) with the current LZ Launcher art, icon sets regenerated from it.
+- **Holiday icon variants at runtime:** Christmas (Dec 1-25) and New Year (Dec 31 + Jan 1) variants are embedded in the exe and selected by the app itself at startup by local date — window/tray icons swap and Windows shortcuts repoint at the matching icon resource; default icon resumes outside those windows. The installer also gains the Taurifier sidebar image.
+- **Shared mobile module:** the split Android/iOS platform modules are consolidated into the single shared `mobile` module used by the template (this app ships Android only).
+
 ## [0.11.10] - 2026-12-24
 
 ### Fixed

@@ -394,9 +394,9 @@ jobs:
             LZ_BUILD_OUT="$RUNNER_TEMP/lz-out" node scripts/build-app.mjs --config build.config.json
             BUNDLE=$(find "$RUNNER_TEMP/lz-out" -type d -name bundle | head -n 1)
             find "$RUNNER_TEMP/lz-out" -type f | sort
-            cp "$BUNDLE"/nsis/*-setup.exe "release-assets/lz-launcher-windows-$LABEL-setup.exe"
-            cp "$BUNDLE"/msi/*.msi "release-assets/lz-launcher-windows-$LABEL.msi"
-            if [ "${HELIX_SIGNING_PREPARED:-}" = "true" ] && [ ! -f windows-signing.conf.json ]; then
+            cp "$(find "$BUNDLE/nsis" -maxdepth 1 -type f -name "*$(cat VERSION)*-setup.exe" | head -n 1)" "release-assets/lz-launcher-windows-$LABEL-setup.exe"
+            cp "$(find "$BUNDLE/msi" -maxdepth 1 -type f -name "*$(cat VERSION)*.msi" | head -n 1)" "release-assets/lz-launcher-windows-$LABEL.msi"
+            if [ "${HELIX_SIGNING_PREPARED:-}" = "true" ]; then
               for f in release-assets/*; do
                 osslsigncode sign -pkcs12 "$HELIX_CODESIGN_PFX" -pass "$HELIX_CODESIGN_PASSWORD" -in "$f" -out "$f.signed" && mv "$f.signed" "$f"
               done
@@ -405,14 +405,14 @@ jobs:
             LZ_BUILD_OUT="$RUNNER_TEMP/lz-out" node scripts/build-app.mjs --config build.config.json
             BUNDLE=$(find "$RUNNER_TEMP/lz-out" -type d -name bundle | head -n 1)
             find "$RUNNER_TEMP/lz-out" -type f | sort
-            cp "$BUNDLE"/deb/*.deb "release-assets/lz-launcher-linux-$LABEL.deb"
-            cp "$BUNDLE"/appimage/*.AppImage "release-assets/lz-launcher-linux-$LABEL.AppImage"
-            cp "$BUNDLE"/rpm/*.rpm "release-assets/lz-launcher-linux-$LABEL.rpm"
+            cp "$(find "$BUNDLE/deb" -maxdepth 1 -type f -name "*$(cat VERSION)*.deb" | head -n 1)" "release-assets/lz-launcher-linux-$LABEL.deb"
+            cp "$(find "$BUNDLE/appimage" -maxdepth 1 -type f -name "*$(cat VERSION)*.AppImage" | head -n 1)" "release-assets/lz-launcher-linux-$LABEL.AppImage"
+            cp "$(find "$BUNDLE/rpm" -maxdepth 1 -type f -name "*$(cat VERSION)*.rpm" | head -n 1)" "release-assets/lz-launcher-linux-$LABEL.rpm"
           else
             LZ_BUILD_OUT="$RUNNER_TEMP/lz-out" node scripts/build-app.mjs --config build.config.json
             BUNDLE=$(find "$RUNNER_TEMP/lz-out" -type d -name bundle | head -n 1)
             find "$RUNNER_TEMP/lz-out" -type f | sort
-            cp "$BUNDLE"/dmg/*.dmg "release-assets/lz-launcher-macos-$LABEL.dmg"
+            cp "$(find "$BUNDLE/dmg" -maxdepth 1 -type f -name "*$(cat VERSION)*.dmg" | head -n 1)" "release-assets/lz-launcher-macos-$LABEL.dmg"
           fi
           ls -la release-assets
 
@@ -548,9 +548,9 @@ jobs:
             LZ_BUILD_OUT="$RUNNER_TEMP/lz-out" node scripts/build-app.mjs --config build.config.json
             BUNDLE=$(find "$RUNNER_TEMP/lz-out" -type d -name bundle | head -n 1)
             find "$RUNNER_TEMP/lz-out" -type f | sort
-            cp "$BUNDLE"/nsis/*-setup.exe "release-assets/lz-launcher-windows-$LABEL-setup.exe"
-            cp "$BUNDLE"/msi/*.msi "release-assets/lz-launcher-windows-$LABEL.msi"
-            if [ "${HELIX_SIGNING_PREPARED:-}" = "true" ] && [ ! -f windows-signing.conf.json ]; then
+            cp "$(find "$BUNDLE/nsis" -maxdepth 1 -type f -name "*$(cat VERSION)*-setup.exe" | head -n 1)" "release-assets/lz-launcher-windows-$LABEL-setup.exe"
+            cp "$(find "$BUNDLE/msi" -maxdepth 1 -type f -name "*$(cat VERSION)*.msi" | head -n 1)" "release-assets/lz-launcher-windows-$LABEL.msi"
+            if [ "${HELIX_SIGNING_PREPARED:-}" = "true" ]; then
               for f in release-assets/*; do
                 osslsigncode sign -pkcs12 "$HELIX_CODESIGN_PFX" -pass "$HELIX_CODESIGN_PASSWORD" -in "$f" -out "$f.signed" && mv "$f.signed" "$f"
               done
@@ -559,14 +559,14 @@ jobs:
             LZ_BUILD_OUT="$RUNNER_TEMP/lz-out" node scripts/build-app.mjs --config build.config.json
             BUNDLE=$(find "$RUNNER_TEMP/lz-out" -type d -name bundle | head -n 1)
             find "$RUNNER_TEMP/lz-out" -type f | sort
-            cp "$BUNDLE"/deb/*.deb "release-assets/lz-launcher-linux-$LABEL.deb"
-            cp "$BUNDLE"/appimage/*.AppImage "release-assets/lz-launcher-linux-$LABEL.AppImage"
-            cp "$BUNDLE"/rpm/*.rpm "release-assets/lz-launcher-linux-$LABEL.rpm"
+            cp "$(find "$BUNDLE/deb" -maxdepth 1 -type f -name "*$(cat VERSION)*.deb" | head -n 1)" "release-assets/lz-launcher-linux-$LABEL.deb"
+            cp "$(find "$BUNDLE/appimage" -maxdepth 1 -type f -name "*$(cat VERSION)*.AppImage" | head -n 1)" "release-assets/lz-launcher-linux-$LABEL.AppImage"
+            cp "$(find "$BUNDLE/rpm" -maxdepth 1 -type f -name "*$(cat VERSION)*.rpm" | head -n 1)" "release-assets/lz-launcher-linux-$LABEL.rpm"
           else
             LZ_BUILD_OUT="$RUNNER_TEMP/lz-out" node scripts/build-app.mjs --config build.config.json
             BUNDLE=$(find "$RUNNER_TEMP/lz-out" -type d -name bundle | head -n 1)
             find "$RUNNER_TEMP/lz-out" -type f | sort
-            cp "$BUNDLE"/dmg/*.dmg "release-assets/lz-launcher-macos-$LABEL.dmg"
+            cp "$(find "$BUNDLE/dmg" -maxdepth 1 -type f -name "*$(cat VERSION)*.dmg" | head -n 1)" "release-assets/lz-launcher-macos-$LABEL.dmg"
           fi
           ls -la release-assets
 
@@ -664,9 +664,9 @@ jobs:
             LZ_BUILD_OUT="$RUNNER_TEMP/lz-out" node scripts/build-app.mjs --config build.config.json
             BUNDLE=$(find "$RUNNER_TEMP/lz-out" -type d -name bundle | head -n 1)
             find "$RUNNER_TEMP/lz-out" -type f | sort
-            cp "$BUNDLE"/nsis/*-setup.exe "release-assets/lz-launcher-windows-$LABEL-setup.exe"
-            cp "$BUNDLE"/msi/*.msi "release-assets/lz-launcher-windows-$LABEL.msi"
-            if [ "${HELIX_SIGNING_PREPARED:-}" = "true" ] && [ ! -f windows-signing.conf.json ]; then
+            cp "$(find "$BUNDLE/nsis" -maxdepth 1 -type f -name "*$(cat VERSION)*-setup.exe" | head -n 1)" "release-assets/lz-launcher-windows-$LABEL-setup.exe"
+            cp "$(find "$BUNDLE/msi" -maxdepth 1 -type f -name "*$(cat VERSION)*.msi" | head -n 1)" "release-assets/lz-launcher-windows-$LABEL.msi"
+            if [ "${HELIX_SIGNING_PREPARED:-}" = "true" ]; then
               for f in release-assets/*; do
                 osslsigncode sign -pkcs12 "$HELIX_CODESIGN_PFX" -pass "$HELIX_CODESIGN_PASSWORD" -in "$f" -out "$f.signed" && mv "$f.signed" "$f"
               done
@@ -675,14 +675,14 @@ jobs:
             LZ_BUILD_OUT="$RUNNER_TEMP/lz-out" node scripts/build-app.mjs --config build.config.json
             BUNDLE=$(find "$RUNNER_TEMP/lz-out" -type d -name bundle | head -n 1)
             find "$RUNNER_TEMP/lz-out" -type f | sort
-            cp "$BUNDLE"/deb/*.deb "release-assets/lz-launcher-linux-$LABEL.deb"
-            cp "$BUNDLE"/appimage/*.AppImage "release-assets/lz-launcher-linux-$LABEL.AppImage"
-            cp "$BUNDLE"/rpm/*.rpm "release-assets/lz-launcher-linux-$LABEL.rpm"
+            cp "$(find "$BUNDLE/deb" -maxdepth 1 -type f -name "*$(cat VERSION)*.deb" | head -n 1)" "release-assets/lz-launcher-linux-$LABEL.deb"
+            cp "$(find "$BUNDLE/appimage" -maxdepth 1 -type f -name "*$(cat VERSION)*.AppImage" | head -n 1)" "release-assets/lz-launcher-linux-$LABEL.AppImage"
+            cp "$(find "$BUNDLE/rpm" -maxdepth 1 -type f -name "*$(cat VERSION)*.rpm" | head -n 1)" "release-assets/lz-launcher-linux-$LABEL.rpm"
           else
             LZ_BUILD_OUT="$RUNNER_TEMP/lz-out" node scripts/build-app.mjs --config build.config.json
             BUNDLE=$(find "$RUNNER_TEMP/lz-out" -type d -name bundle | head -n 1)
             find "$RUNNER_TEMP/lz-out" -type f | sort
-            cp "$BUNDLE"/dmg/*.dmg "release-assets/lz-launcher-macos-$LABEL.dmg"
+            cp "$(find "$BUNDLE/dmg" -maxdepth 1 -type f -name "*$(cat VERSION)*.dmg" | head -n 1)" "release-assets/lz-launcher-macos-$LABEL.dmg"
           fi
           ls -la release-assets
 

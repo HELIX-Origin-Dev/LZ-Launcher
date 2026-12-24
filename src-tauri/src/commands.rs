@@ -932,7 +932,7 @@ pub fn vault_device_key() -> Result<String, String> {
 pub fn android_is_installed(package_name: String) -> bool {
     #[cfg(target_os = "android")]
     {
-        crate::platform::android::is_installed(&package_name)
+        crate::platform::mobile::is_installed(&package_name)
     }
     #[cfg(not(target_os = "android"))]
     {
@@ -945,7 +945,7 @@ pub fn android_is_installed(package_name: String) -> bool {
 pub fn android_launch_package(package_name: String) -> Result<(), String> {
     #[cfg(target_os = "android")]
     {
-        crate::platform::android::launch_package(&package_name)
+        crate::platform::mobile::launch_package(&package_name)
     }
     #[cfg(not(target_os = "android"))]
     {
@@ -958,7 +958,7 @@ pub fn android_launch_package(package_name: String) -> Result<(), String> {
 pub fn android_uninstall_package(package_name: String) -> Result<(), String> {
     #[cfg(target_os = "android")]
     {
-        crate::platform::android::uninstall_package(&package_name)
+        crate::platform::mobile::uninstall_package(&package_name)
     }
     #[cfg(not(target_os = "android"))]
     {
@@ -971,7 +971,7 @@ pub fn android_uninstall_package(package_name: String) -> Result<(), String> {
 pub fn android_install_apk(path: String) -> Result<String, String> {
     #[cfg(target_os = "android")]
     {
-        crate::platform::android::install_apk(&path)
+        crate::platform::mobile::install_apk(&path)
     }
     #[cfg(not(target_os = "android"))]
     {
@@ -984,7 +984,7 @@ pub fn android_install_apk(path: String) -> Result<String, String> {
 pub fn android_active_launcher() -> Result<Option<(String, String)>, String> {
     #[cfg(target_os = "android")]
     {
-        crate::platform::android::active_launcher()
+        crate::platform::mobile::active_launcher()
     }
     #[cfg(not(target_os = "android"))]
     {
@@ -996,7 +996,7 @@ pub fn android_active_launcher() -> Result<Option<(String, String)>, String> {
 pub fn android_hidden_apps_menu() -> Result<bool, String> {
     #[cfg(target_os = "android")]
     {
-        crate::platform::android::hidden_apps_menu()
+        crate::platform::mobile::hidden_apps_menu()
     }
     #[cfg(not(target_os = "android"))]
     {

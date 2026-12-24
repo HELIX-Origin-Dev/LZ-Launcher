@@ -19,6 +19,8 @@ mod adblock;
 // injects, adblock, store) are used unchanged.
 mod commands;
 mod generated_inject;
+#[cfg(desktop)]
+mod holiday;
 // Menu/tray are desktop-only Tauri surfaces (cfg(desktop) in tauri);
 // mobile targets must not compile them.
 #[cfg(desktop)]
@@ -346,6 +348,11 @@ pub fn run() {
             if tray_enabled {
                 tray::create_tray(app, &options.app_name())?;
             }
+            // Holiday icon variants: swap window/tray/shortcut
+            // icons when today is in a variant window (see
+            // holiday.rs); a no-op for the icons on default days.
+            #[cfg(desktop)]
+            holiday::apply(app.handle(), &options.app_name());
             #[cfg(desktop)]
             if !shortcut_entries.is_empty() {
                 use tauri_plugin_global_shortcut::GlobalShortcutExt;
