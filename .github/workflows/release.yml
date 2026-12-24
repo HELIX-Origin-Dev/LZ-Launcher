@@ -6,11 +6,12 @@
 # lz-launcher-windows-<arch>-setup.exe / .msi, lz-launcher-linux-<arch>.{deb,AppImage,rpm},
 # lz-launcher-macos-<arch>.dmg, lz-launcher-android.{apk,aab}.
 # Creates the release (Latest) with asset-free template notes and
-# pre-appended packaging slots, then the per-platform matrix jobs
-# below build and attach each platform's assets AS SOON AS that
-# platform finishes, filling only their own slots. The daily
-# release-scan.yml workflow is the backup: if this run is cancelled
-# or a leg capacity-fails, the next hourly scan builds whatever is missing.
+# pre-appended packaging slots, then the single lab build call builds
+# only the arches missing from the release and the per-platform attach
+# jobs stage canonical assets per missing arch, filling only their own
+# slots in the single Assets table. The hourly release-scan.yml
+# workflow is the backup: if this run is cancelled or a leg
+# capacity-fails, the next hourly scan builds whatever arches are missing.
 # Re-running cannot mangle filled slots (publish leaves existing
 # releases untouched; packaging attaches are idempotent/clobber).
 name: Release

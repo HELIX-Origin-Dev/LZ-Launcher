@@ -2,35 +2,27 @@
 # legs via the lab Test Matrix (skip_tests release mode, one runner
 # per platform building only its missing arches) and attaches
 # version-free canonical assets staged from lab artifacts.
-# Copy to .github/workflows/release-scan.yml, replace LZ Launcher,
-# no queue gates or staging are needed (the daily scan recovers capacity misses).
 # Schedule-only (no manual trigger): once hourly it checks the latest
-# release, builds only missing assets, attaches them, and fills slots.
+# release, builds only missing arches via the lab, attaches them, and
+# fills their rows in the single Assets table.
 # Primary packaging happens in release.yml right after publish.
 #
-# ONE packaging workflow per app for ALL three platforms (matrix), with
-# the isolation logic built in so platforms cannot interfere:
-# - Hourly schedule (at :17 UTC) only (schedule-only backup; no manual
-#   trigger — manual republish goes through release.yml). Checks the
-#   latest published release.
-# - CHECK (ubuntu): resolves the target release and emits a matrix with
-#   ONLY the legs whose assets are missing (per arch/platform). When
-#   nothing is missing the whole run skips its builds.
-# - NO QUEUE GATES: platforms build in parallel with no priority
-#   order — if a pool capacity-fails a leg (zero steps), its slot is
-#   noted as manual-build and the next hourly scan retries the missing
-#   assets; nothing waits on any other platform or app.
-# - BUILD: one matrix job, fail-fast false — a capacity-cancelled or
-#   failed leg never cancels other platforms/arches.
-# - ATTACH (per-platform ubuntu jobs, PARALLEL — no cross-platform
-#   chaining): each attaches its platform's assets AS SOON AS its own
-#   builds finish (never waits for other platforms),
-#   recomputes SHA256SUMS, fills only its own arch slots on a freshly
-#   fetched body (strict slot protocol per
-#   arch: abort that arch untouched on malformed slots, other arches
-#   proceed), and publishes the notes edit. A final report job opens
-#   ONE issue per run listing only genuinely failed legs. ATTACH-ONLY:
-#   never creates a release.
+# Flow (mirrors release.yml's packaging half, schedule-only):
+# - Hourly schedule (at :17 UTC); no manual trigger — manual republish
+#   goes through release.yml. Checks the latest published release.
+# - CHECK (ubuntu): resolves the target release and computes per-arch
+#   needs. When nothing is missing the whole run skips its builds.
+# - BUILD: one lab Test Matrix call (skip_tests release mode) — one
+#   runner per platform building only its missing arches. A
+#   capacity-cancelled leg (zero steps) simply stays missing; the next
+#   hourly scan retries it, and the notes carry its manual-build row.
+# - ATTACH (per-platform ubuntu jobs): each stages canonical assets for
+#   its missing arches only, recomputes SHA256SUMS, fills only its own
+#   arch rows in the single Assets table on a freshly fetched body
+#   (strict slot protocol per arch: abort that arch untouched on
+#   malformed slots, other arches proceed), and publishes the notes
+#   edit. A final report job opens ONE issue per run listing only
+#   genuinely failed legs. ATTACH-ONLY: never creates a release.
 
 name: Release Scan
 run-name: "Release Scan · ${{ github.event_name }} · ${{ github.ref_name }}"
