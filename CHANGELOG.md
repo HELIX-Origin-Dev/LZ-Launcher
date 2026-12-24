@@ -4,6 +4,12 @@ All notable changes to **LZ Launcher** will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.11.5] - 2026-12-24
+
+### Changed
+
+- **Windows inner signing + consolidated build config:** release legs now sign the inner app exe during bundling (certificateThumbprint + RFC 3161 timestamp from the org codesigning secret via a CI-generated Tauri merge config) instead of only the outer installer afterwards, and desktop legs build through one consolidated `build.config.json` (platform/arch/bundleTargets + tauri merge) consumed via Taurifier's programmatic API. Taurifier lock bumped to 53.2.5.
+
 ## [0.11.4] - 2026-12-24
 
 ### Fixed
