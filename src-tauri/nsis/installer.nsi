@@ -88,15 +88,9 @@ ${StrLoc}
 !define ESTIMATEDSIZE "{{estimated_size}}"
 !define STARTMENUFOLDER "{{start_menu_folder}}"
 
-; Windows 11 dark-mode palette (neutral gunmetal greys, R=G=B so the
-; scheme reads correctly regardless of channel-order interpretation):
-; FG #F2F2F2, BG0 #202020 (Win11 dark app background), BG1 #272727
-; (header/footer surface), BG2 #2C2C2C (inset controls).
-!define DARK_FGCOLOR 0xF2F2F2
-!define DARK_BGCOLOR_0 0x202020
-!define DARK_BGCOLOR_1 0x272727
-!define DARK_BGCOLOR_2 0x2C2C2C
-
+; Stock NSIS/MUI color scheme, no custom theming at all: system-derived
+; installer palettes fought MUI theming (black-on-black welcome page
+; on mixed-mode boxes) and every theming hook was dropped 2026-12-23.
 # additional plugins
 ;
 ; Keep above the includes below, they use plugin commands
@@ -153,10 +147,7 @@ Var MaintPageCheck
 Var MaintMessageText
 Var MaintNoPrevious
 Var MaintUpdateText
-Var DarkMode
 
-; Macros and variables only, with no instructions and no dependency on installer
-; state, so that they stay safe to include from anywhere in a template
 !include "console.nsh"
 !include "context.nsh"
 !include "dpi.nsh"
@@ -256,8 +247,6 @@ VIAddVersionKey "ProductVersion" "${VERSION}"
 !define MUI_LANGDLL_REGISTRY_VALUENAME "Installer Language"
 
 ; Dark GUI init (installer + uninstaller share the body via the macro below)
-!define MUI_CUSTOMFUNCTION_GUIINIT HelixDarkGuiInit
-!define MUI_UNCUSTOMFUNCTION_GUIINIT un.HelixDarkGuiInit
 
 ; Installer pages, must be ordered as they appear
 ; 1. Welcome Page
@@ -294,6 +283,7 @@ Page custom PageMaintenance PageLeaveMaintenance
 !else
   !define MUI_PAGE_CUSTOMFUNCTION_PRE StartMenuPre
 !endif
+!define MUI_PAGE_CUSTOMFUNCTION_SHOW StartMenuShow
 !insertmacro MUI_PAGE_STARTMENU Application $AppStartMenuFolder
 
 ; 7. Installation page
@@ -322,86 +312,23 @@ Page custom PageMaintenance PageLeaveMaintenance
 
 
 
-; ── HELIX dark mode ───────────────────────────────────────────────────────
-; Technique after qutebrowser's production NSIS dark mode: immersive dark
-; title bar + per-page Show callbacks with SetCtlColors/SetWindowTheme.
-; Scrollbars are intentionally not themed (known NSIS limitation).
+; Stock NSIS/MUI color scheme: no custom theming hooks (system-derived
+; palettes and dark-mode Explorer theming were dropped 2026-12-23).
 
-!macro HelixDarkGuiInitBody
-  ${If} $DarkMode = 1
-    System::Call 'uxtheme::#135(i1)' ; SetPreferredAppMode(AllowDark)
-    System::Call 'dwmapi::DwmSetWindowAttribute(p$HWNDPARENT, i20, *i1, i4) i.r0' ; immersive dark title (20H1+)
-    ${If} $0 != 0
-      System::Call 'dwmapi::DwmSetWindowAttribute(p$HWNDPARENT, i19, *i1, i4)' ; fallback (19H1)
-    ${EndIf}
-    SetCtlColors $HWNDPARENT ${DARK_FGCOLOR} ${DARK_BGCOLOR_0}
-    SetCtlColors $mui.Header.Image ${DARK_FGCOLOR} ${DARK_BGCOLOR_1}
-    SetCtlColors $mui.Header.Background ${DARK_FGCOLOR} ${DARK_BGCOLOR_1}
-    SetCtlColors $mui.Header.Text ${DARK_FGCOLOR} ${DARK_BGCOLOR_1}
-    SetCtlColors $mui.Header.SubText ${DARK_FGCOLOR} ${DARK_BGCOLOR_1}
-    SetCtlColors $mui.Button.Next '' ${DARK_BGCOLOR_0}
-    System::Call 'uxtheme::SetWindowTheme(p$mui.Button.Next, w"DarkMode_Explorer", n)'
-    SetCtlColors $mui.Button.Back '' ${DARK_BGCOLOR_0}
-    System::Call 'uxtheme::SetWindowTheme(p$mui.Button.Back, w"DarkMode_Explorer", n)'
-    SetCtlColors $mui.Button.Cancel '' ${DARK_BGCOLOR_0}
-    System::Call 'uxtheme::SetWindowTheme(p$mui.Button.Cancel, w"DarkMode_Explorer", n)'
-    SetCtlColors $mui.Branding.Text /BRANDING '' transparent
-  ${EndIf}
-!macroend
-
-Function HelixDarkGuiInit
-  !insertmacro HelixDarkGuiInitBody
-FunctionEnd
-
-Function un.HelixDarkGuiInit
-  !insertmacro HelixDarkGuiInitBody
-FunctionEnd
 
 Function WelcomeShow
-  ${If} $DarkMode = 1
-    SetCtlColors $mui.WelcomePage ${DARK_FGCOLOR} ${DARK_BGCOLOR_1}
-    SetCtlColors $mui.WelcomePage.Title ${DARK_FGCOLOR} ${DARK_BGCOLOR_1}
-    SetCtlColors $mui.WelcomePage.Text ${DARK_FGCOLOR} ${DARK_BGCOLOR_1}
-  ${EndIf}
 FunctionEnd
 
 Function DirectoryShow
-  ${If} $DarkMode = 1
-    SetCtlColors $mui.DirectoryPage ${DARK_FGCOLOR} ${DARK_BGCOLOR_0}
-    SetCtlColors $mui.DirectoryPage.Text ${DARK_FGCOLOR} ${DARK_BGCOLOR_0}
-    System::Call 'uxtheme::SetWindowTheme(p$mui.DirectoryPage.DirectoryBox, w" ", w" ")'
-    SetCtlColors $mui.DirectoryPage.DirectoryBox ${DARK_FGCOLOR} ${DARK_BGCOLOR_0}
-    SetCtlColors $mui.DirectoryPage.Directory ${DARK_FGCOLOR} ${DARK_BGCOLOR_2}
-    System::Call 'uxtheme::SetWindowTheme(p$mui.DirectoryPage.BrowseButton, w"DarkMode_Explorer", n)'
-    SetCtlColors $mui.DirectoryPage.BrowseButton ${DARK_FGCOLOR} ${DARK_BGCOLOR_0}
-    SetCtlColors $mui.DirectoryPage.SpaceRequired ${DARK_FGCOLOR} ${DARK_BGCOLOR_0}
-    SetCtlColors $mui.DirectoryPage.SpaceAvailable ${DARK_FGCOLOR} ${DARK_BGCOLOR_0}
-  ${EndIf}
+FunctionEnd
+
+Function StartMenuShow
 FunctionEnd
 
 Function InstFilesShow
-  ${If} $DarkMode = 1
-    SetCtlColors $mui.InstFilesPage ${DARK_FGCOLOR} ${DARK_BGCOLOR_0}
-    SetCtlColors $mui.InstFilesPage.Text ${DARK_FGCOLOR} ${DARK_BGCOLOR_0}
-    System::Call 'uxtheme::SetWindowTheme(p$mui.InstFilesPage.ShowLogButton, w"DarkMode_Explorer", n)'
-    SetCtlColors $mui.InstFilesPage.ShowLogButton ${DARK_FGCOLOR} ${DARK_BGCOLOR_2}
-    System::Call 'uxtheme::SetWindowTheme(p$mui.InstFilesPage.Log, w"DarkMode_Explorer", n)'
-    SendMessage $mui.InstFilesPage.Log ${LVM_SETBKCOLOR} 0 ${DARK_BGCOLOR_2}
-    SendMessage $mui.InstFilesPage.Log ${LVM_SETTEXTCOLOR} 0 ${DARK_FGCOLOR}
-    SendMessage $mui.InstFilesPage.Log ${LVM_SETTEXTBKCOLOR} 0 ${DARK_BGCOLOR_2}
-  ${EndIf}
 FunctionEnd
 
 Function FinishShow
-  ${If} $DarkMode = 1
-    SetCtlColors $mui.FinishPage ${DARK_FGCOLOR} ${DARK_BGCOLOR_1}
-    SetCtlColors $mui.FinishPage.Title ${DARK_FGCOLOR} ${DARK_BGCOLOR_1}
-    SetCtlColors $mui.FinishPage.Text ${DARK_FGCOLOR} ${DARK_BGCOLOR_1}
-    System::Call 'uxtheme::SetWindowTheme(p$mui.FinishPage.Run, w" ", w" ")'
-    SetCtlColors $mui.FinishPage.Run ${DARK_FGCOLOR} ${DARK_BGCOLOR_1}
-    System::Call 'uxtheme::SetWindowTheme(p$mui.FinishPage.ShowReadme, w" ", w" ")'
-    SetCtlColors $mui.FinishPage.ShowReadme ${DARK_FGCOLOR} transparent
-  ${EndIf}
 FunctionEnd
 
 ; ── HELIX maintenance page ────────────────────────────────────────────────
@@ -546,20 +473,6 @@ Function PageMaintenance
       SendMessage $MaintUpdateOption ${BM_SETCHECK} ${BST_CHECKED} 0
     ${EndIf}
 
-    ${If} $DarkMode = 1
-      SetCtlColors $MaintDialog ${DARK_FGCOLOR} ${DARK_BGCOLOR_0}
-      SetCtlColors $MaintLabel ${DARK_FGCOLOR} ${DARK_BGCOLOR_0}
-      SetCtlColors $MaintUpdateOption ${DARK_FGCOLOR} transparent
-      SetCtlColors $MaintRepairOption ${DARK_FGCOLOR} transparent
-      SetCtlColors $MaintUninstallOption ${DARK_FGCOLOR} transparent
-      SetCtlColors $MaintPortableOption ${DARK_FGCOLOR} transparent
-      SetCtlColors $MaintDeleteDataCheck ${DARK_FGCOLOR} transparent
-      System::Call 'uxtheme::SetWindowTheme(p$MaintUpdateOption, w" ", w" ")'
-      System::Call 'uxtheme::SetWindowTheme(p$MaintRepairOption, w" ", w" ")'
-      System::Call 'uxtheme::SetWindowTheme(p$MaintUninstallOption, w" ", w" ")'
-      System::Call 'uxtheme::SetWindowTheme(p$MaintPortableOption, w" ", w" ")'
-      System::Call 'uxtheme::SetWindowTheme(p$MaintDeleteDataCheck, w" ", w" ")'
-    ${EndIf}
 
     ${NSD_SetFocus} $MaintUpdateOption
     nsDialogs::Show
@@ -701,24 +614,6 @@ Function .onInit
   StrCpy $MaintPageCheck 1
   StrCpy $MaintNoPrevious 0
 
-  ; HELIX dark-mode detection: high-contrast wins (stay light), else
-  ; uxtheme ShouldAppsUseDarkMode (#132) with registry fallback.
-  StrCpy $DarkMode 0
-  ${If} ${IsHighContrastModeActive}
-  ${Else}
-    ClearErrors
-    System::Call 'uxtheme::#132() i.r0'
-    ${If} ${Errors}
-      ReadRegDWORD $DarkMode HKCU "Software\Microsoft\Windows\CurrentVersion\Themes\Personalize" AppsUseLightTheme
-      ${If} $DarkMode = 0
-        StrCpy $DarkMode 1
-      ${Else}
-        StrCpy $DarkMode 0
-      ${EndIf}
-    ${Else}
-      StrCpy $DarkMode $0
-    ${EndIf}
-  ${EndIf}
   ${GetParameters} $InstallerArgs
   ${GetOptions} $InstallerArgs "/P" $PassiveMode
   ${IfNot} ${Errors}
