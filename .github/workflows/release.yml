@@ -83,15 +83,19 @@ jobs:
           # instead of locking to the source column width).
           awk 'NR>1 && /^  \S/ && prev != "" && prev !~ /^#/ { printf " %s", substr($0, 3); next } { if (NR>1) print ""; printf "%s", $0 } { prev = $0 } END { print "" }' .release-section-rendered.md > .release-section-unwrapped.md
           mv .release-section-unwrapped.md .release-section-rendered.md
-          SUMMARY=$(awk '/^### /{exit} /^- /{exit} NF{print}' .release-section-rendered.md | head -3 | tr '\n' ' ' | sed 's/  */ /g; s/^ //; s/ $//')
+          # Summary: the section's leading blockquote if present, else its
+          # first bullet, else its first prose line — always a real
+          # one-line summary (never a placeholder pointer line).
+          SUMMARY=$(awk '
+            /^> / { sub(/^> */, ""); print; exit }
+            /^- / { print; exit }
+            /^### / { next }
+            NF { print; exit }
+          ' .release-section-rendered.md | sed -E 's/^- //; s/\*\*([^*]+)\*\*/\1/g; s/`([^`]*)`/\1/g' | tr '\n' ' ' | sed -E 's/[[:space:]]+/ /g; s/^ //; s/ $//')
+          SUMMARY=$(printf '%s' "$SUMMARY" | awk '{ if (length($0) > 280) { cut = substr($0, 1, 280); if (match(cut, /\.[ ]/)) print substr($0, 1, RSTART); else print substr($0, 1, 277) "..." } else print }')
           {
-            echo "# 🎉 LZ Launcher $TAG"
-            echo ""
-            if [ -n "$SUMMARY" ]; then
-              echo "> $SUMMARY"
-            else
-              echo "> LZ Launcher $TAG — see What changed below."
-            fi
+
+            echo "> $SUMMARY"
             echo ""
             echo "## 📊 Release at a glance"
             echo ""
@@ -119,7 +123,7 @@ jobs:
             echo "| Check | Result | Evidence |"
             echo "|---|---|---|"
             echo "| Release notes | passed | Rendered from the CHANGELOG.md $VERSION section by this workflow |"
-            echo "| Platform assets | see slots below | Attached by the standalone packaging runners (windows/linux/macos), each verifying its own build |"
+            echo "| Platform assets | see slots below | Attached via the lab Test Matrix build and per-platform attach jobs, each verifying its own assets |"
             echo "| Secret hygiene | passed | No secrets/local paths in tracked notes |"
             echo ""
             echo "## 🔗 Links"
@@ -133,38 +137,43 @@ jobs:
             echo ""
             echo "## 🪟 Windows builds"
             echo ""
+            echo "| Arch | Format | File |"
+            echo "|---|---|---|"
             echo "<!-- slot:windows-x64 -->"
-            echo '**x64**: *`Pending package upload.`*'
+            echo "| x64 | *Pending package upload.* | |"
             echo "<!-- /slot:windows-x64 -->"
-            echo ""
             echo "<!-- slot:windows-arm64 -->"
-            echo '**arm64**: *`Pending package upload.`*'
+            echo "| arm64 | *Pending package upload.* | |"
             echo "<!-- /slot:windows-arm64 -->"
             echo ""
             echo "## 🐧 Linux builds"
             echo ""
+            echo "| Arch | Format | File |"
+            echo "|---|---|---|"
             echo "<!-- slot:linux-x64 -->"
-            echo '**x64**: *`Pending package upload.`*'
+            echo "| x64 | *Pending package upload.* | |"
             echo "<!-- /slot:linux-x64 -->"
-            echo ""
             echo "<!-- slot:linux-arm64 -->"
-            echo '**arm64**: *`Pending package upload.`*'
+            echo "| arm64 | *Pending package upload.* | |"
             echo "<!-- /slot:linux-arm64 -->"
             echo ""
             echo "## 🍎 macOS builds"
             echo ""
+            echo "| Arch | Format | File |"
+            echo "|---|---|---|"
             echo "<!-- slot:macos-x64 -->"
-            echo '**x64**: *`Pending package upload.`*'
+            echo "| x64 | *Pending package upload.* | |"
             echo "<!-- /slot:macos-x64 -->"
-            echo ""
             echo "<!-- slot:macos-arm64 -->"
-            echo '**arm64**: *`Pending package upload.`*'
+            echo "| arm64 | *Pending package upload.* | |"
             echo "<!-- /slot:macos-arm64 -->"
             echo ""
             echo "## 🤖 Android builds"
             echo ""
+            echo "| Format | File |"
+            echo "|---|---|"
             echo "<!-- slot:android-apk -->"
-            echo '**apk/aab**: *`Pending package upload.`*'
+            echo "| *Pending package upload.* | |"
             echo "<!-- /slot:android-apk -->"
 
           } > .release-notes.md
@@ -427,18 +436,10 @@ jobs:
           end_marker = f'<!-- /slot:{slot} -->'
           lines = open('current-notes.md', encoding='utf-8').read().splitlines()
           if attached:
-              if len(attached) > 1:
-                  # Multiple packages for one arch: arch sub-header, then
-                  # one format line per package (arch stays explicit even
-                  # when several formats exist for several arches).
-                  gen = [f'**{arch}**']
-                  for f in attached:
-                      fmt = '.' + f.rsplit('.', 1)[-1]
-                      gen.append(f'- `{fmt}`: `{f}`')
-              else:
-                  gen = [f"**{arch}**: `{attached[0]}`"]
+              # One table row per package (arch stays explicit in column 1).
+              gen = [f'| {arch} | `{"." + f.rsplit(".", 1)[-1]}` | `{f}` |' for f in attached]
           else:
-              gen = [f'**{arch}**: Build from source: `{manual}`']
+              gen = [f'| {arch} | Build from source: `{manual}` |']
           def fail(msg):
               print(f'::error::{msg} — aborting this arch fill without editing notes')
               sys.exit(1)
@@ -452,6 +453,7 @@ jobs:
               if lines[j].startswith('## '):
                   end = j; break
           def own_arch(line):
+              if line.startswith(f'| {arch} |'): return True
               if line.startswith(f'**{arch}**:'): return True
               lm = re.match(r'^- (x64|arm64) artifacts\b', line)
               if lm: return lm.group(1) == arch
@@ -615,18 +617,10 @@ jobs:
           end_marker = f'<!-- /slot:{slot} -->'
           lines = open('current-notes.md', encoding='utf-8').read().splitlines()
           if attached:
-              if len(attached) > 1:
-                  # Multiple packages for one arch: arch sub-header, then
-                  # one format line per package (arch stays explicit even
-                  # when several formats exist for several arches).
-                  gen = [f'**{arch}**']
-                  for f in attached:
-                      fmt = '.' + f.rsplit('.', 1)[-1]
-                      gen.append(f'- `{fmt}`: `{f}`')
-              else:
-                  gen = [f"**{arch}**: `{attached[0]}`"]
+              # One table row per package (arch stays explicit in column 1).
+              gen = [f'| {arch} | `{"." + f.rsplit(".", 1)[-1]}` | `{f}` |' for f in attached]
           else:
-              gen = [f'**{arch}**: Build from source: `{manual}`']
+              gen = [f'| {arch} | Build from source: `{manual}` |']
           def fail(msg):
               print(f'::error::{msg} — aborting this arch fill without editing notes')
               sys.exit(1)
@@ -640,6 +634,7 @@ jobs:
               if lines[j].startswith('## '):
                   end = j; break
           def own_arch(line):
+              if line.startswith(f'| {arch} |'): return True
               if line.startswith(f'**{arch}**:'): return True
               lm = re.match(r'^- (x64|arm64) artifacts\b', line)
               if lm: return lm.group(1) == arch
@@ -801,18 +796,10 @@ jobs:
           end_marker = f'<!-- /slot:{slot} -->'
           lines = open('current-notes.md', encoding='utf-8').read().splitlines()
           if attached:
-              if len(attached) > 1:
-                  # Multiple packages for one arch: arch sub-header, then
-                  # one format line per package (arch stays explicit even
-                  # when several formats exist for several arches).
-                  gen = [f'**{arch}**']
-                  for f in attached:
-                      fmt = '.' + f.rsplit('.', 1)[-1]
-                      gen.append(f'- `{fmt}`: `{f}`')
-              else:
-                  gen = [f"**{arch}**: `{attached[0]}`"]
+              # One table row per package (arch stays explicit in column 1).
+              gen = [f'| {arch} | `{"." + f.rsplit(".", 1)[-1]}` | `{f}` |' for f in attached]
           else:
-              gen = [f'**{arch}**: Build from source: `{manual}`']
+              gen = [f'| {arch} | Build from source: `{manual}` |']
           def fail(msg):
               print(f'::error::{msg} — aborting this arch fill without editing notes')
               sys.exit(1)
@@ -826,6 +813,7 @@ jobs:
               if lines[j].startswith('## '):
                   end = j; break
           def own_arch(line):
+              if line.startswith(f'| {arch} |'): return True
               if line.startswith(f'**{arch}**:'): return True
               lm = re.match(r'^- (x64|arm64) artifacts\b', line)
               if lm: return lm.group(1) == arch
@@ -961,9 +949,9 @@ jobs:
           end_marker = f'<!-- /slot:{slot} -->'
           lines = open('current-notes.md', encoding='utf-8').read().splitlines()
           if attached:
-              gen = [f'**{arch}**'] + [f'- `{"." + f.rsplit(".", 1)[-1]}`: `{f}`' for f in attached]
+              gen = [f'| `{"." + f.rsplit(".", 1)[-1]}` | `{f}` |' for f in attached]
           else:
-              gen = [f'**{arch}**: Build from source: `{manual}`']
+              gen = [f'| Build from source: `{manual}` |']
           try:
               h = lines.index(heading)
           except ValueError:
@@ -976,6 +964,7 @@ jobs:
           out = lines[:h + 1]
           i = h + 1
           filled = False
+          consuming = False
           while i < end:
               line = lines[i]
               if line.strip() == start_marker:
@@ -986,11 +975,18 @@ jobs:
                       i += 1
                   i += 1
                   continue
-              if not filled and (line.startswith(f'**{arch}**:') or (match_re.search(line) and line.startswith('- '))):
+              def own_single(ln):
+                  return ln.startswith(f'**{arch}**') or ln.startswith('| `') or (match_re.search(ln) and ln.startswith('- ')) or ln.startswith('| *Pending package upload.*') or ln.startswith('| Build from source:')
+              if not filled and own_single(line):
                   out.extend(gen)
                   filled = True
+                  consuming = True
                   i += 1
                   continue
+              if filled and consuming and own_single(line):
+                  i += 1
+                  continue
+              consuming = False
               out.append(line)
               i += 1
           if filled:
@@ -1056,18 +1052,10 @@ jobs:
           end_marker = f'<!-- /slot:{slot} -->'
           lines = open('current-notes.md', encoding='utf-8').read().splitlines()
           if attached:
-              if len(attached) > 1:
-                  # Multiple packages for one arch: arch sub-header, then
-                  # one format line per package (arch stays explicit even
-                  # when several formats exist for several arches).
-                  gen = [f'**{arch}**']
-                  for f in attached:
-                      fmt = '.' + f.rsplit('.', 1)[-1]
-                      gen.append(f'- `{fmt}`: `{f}`')
-              else:
-                  gen = [f"**{arch}**: `{attached[0]}`"]
+              # One table row per package (arch stays explicit in column 1).
+              gen = [f'| {arch} | `{"." + f.rsplit(".", 1)[-1]}` | `{f}` |' for f in attached]
           else:
-              gen = [f'**{arch}**: Build from source: `{manual}`']
+              gen = [f'| {arch} | Build from source: `{manual}` |']
           def fail(msg):
               print(f'::error::{msg} — aborting this arch fill without editing notes')
               sys.exit(1)
@@ -1081,6 +1069,7 @@ jobs:
               if lines[j].startswith('## '):
                   end = j; break
           def own_arch(line):
+              if line.startswith(f'| {arch} |'): return True
               if line.startswith(f'**{arch}**:'): return True
               lm = re.match(r'^- (x64|arm64) artifacts\b', line)
               if lm: return lm.group(1) == arch

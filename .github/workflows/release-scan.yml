@@ -285,18 +285,10 @@ jobs:
           end_marker = f'<!-- /slot:{slot} -->'
           lines = open('current-notes.md', encoding='utf-8').read().splitlines()
           if attached:
-              if len(attached) > 1:
-                  # Multiple packages for one arch: arch sub-header, then
-                  # one format line per package (arch stays explicit even
-                  # when several formats exist for several arches).
-                  gen = [f'**{arch}**']
-                  for f in attached:
-                      fmt = '.' + f.rsplit('.', 1)[-1]
-                      gen.append(f'- `{fmt}`: `{f}`')
-              else:
-                  gen = [f"**{arch}**: `{attached[0]}`"]
+              # One table row per package (arch stays explicit in column 1).
+              gen = [f'| {arch} | `{"." + f.rsplit(".", 1)[-1]}` | `{f}` |' for f in attached]
           else:
-              gen = [f'**{arch}**: Build from source: `{manual}`']
+              gen = [f'| {arch} | Build from source: `{manual}` |']
           def fail(msg):
               print(f'::error::{msg} — aborting this arch fill without editing notes')
               sys.exit(1)
@@ -310,6 +302,7 @@ jobs:
               if lines[j].startswith('## '):
                   end = j; break
           def own_arch(line):
+              if line.startswith(f'| {arch} |'): return True
               if line.startswith(f'**{arch}**:'): return True
               lm = re.match(r'^- (x64|arm64) artifacts\b', line)
               if lm: return lm.group(1) == arch
@@ -473,18 +466,10 @@ jobs:
           end_marker = f'<!-- /slot:{slot} -->'
           lines = open('current-notes.md', encoding='utf-8').read().splitlines()
           if attached:
-              if len(attached) > 1:
-                  # Multiple packages for one arch: arch sub-header, then
-                  # one format line per package (arch stays explicit even
-                  # when several formats exist for several arches).
-                  gen = [f'**{arch}**']
-                  for f in attached:
-                      fmt = '.' + f.rsplit('.', 1)[-1]
-                      gen.append(f'- `{fmt}`: `{f}`')
-              else:
-                  gen = [f"**{arch}**: `{attached[0]}`"]
+              # One table row per package (arch stays explicit in column 1).
+              gen = [f'| {arch} | `{"." + f.rsplit(".", 1)[-1]}` | `{f}` |' for f in attached]
           else:
-              gen = [f'**{arch}**: Build from source: `{manual}`']
+              gen = [f'| {arch} | Build from source: `{manual}` |']
           def fail(msg):
               print(f'::error::{msg} — aborting this arch fill without editing notes')
               sys.exit(1)
@@ -498,6 +483,7 @@ jobs:
               if lines[j].startswith('## '):
                   end = j; break
           def own_arch(line):
+              if line.startswith(f'| {arch} |'): return True
               if line.startswith(f'**{arch}**:'): return True
               lm = re.match(r'^- (x64|arm64) artifacts\b', line)
               if lm: return lm.group(1) == arch
@@ -659,18 +645,10 @@ jobs:
           end_marker = f'<!-- /slot:{slot} -->'
           lines = open('current-notes.md', encoding='utf-8').read().splitlines()
           if attached:
-              if len(attached) > 1:
-                  # Multiple packages for one arch: arch sub-header, then
-                  # one format line per package (arch stays explicit even
-                  # when several formats exist for several arches).
-                  gen = [f'**{arch}**']
-                  for f in attached:
-                      fmt = '.' + f.rsplit('.', 1)[-1]
-                      gen.append(f'- `{fmt}`: `{f}`')
-              else:
-                  gen = [f"**{arch}**: `{attached[0]}`"]
+              # One table row per package (arch stays explicit in column 1).
+              gen = [f'| {arch} | `{"." + f.rsplit(".", 1)[-1]}` | `{f}` |' for f in attached]
           else:
-              gen = [f'**{arch}**: Build from source: `{manual}`']
+              gen = [f'| {arch} | Build from source: `{manual}` |']
           def fail(msg):
               print(f'::error::{msg} — aborting this arch fill without editing notes')
               sys.exit(1)
@@ -684,6 +662,7 @@ jobs:
               if lines[j].startswith('## '):
                   end = j; break
           def own_arch(line):
+              if line.startswith(f'| {arch} |'): return True
               if line.startswith(f'**{arch}**:'): return True
               lm = re.match(r'^- (x64|arm64) artifacts\b', line)
               if lm: return lm.group(1) == arch
@@ -819,9 +798,9 @@ jobs:
           end_marker = f'<!-- /slot:{slot} -->'
           lines = open('current-notes.md', encoding='utf-8').read().splitlines()
           if attached:
-              gen = [f'**{arch}**'] + [f'- `{"." + f.rsplit(".", 1)[-1]}`: `{f}`' for f in attached]
+              gen = [f'| `{"." + f.rsplit(".", 1)[-1]}` | `{f}` |' for f in attached]
           else:
-              gen = [f'**{arch}**: Build from source: `{manual}`']
+              gen = [f'| Build from source: `{manual}` |']
           try:
               h = lines.index(heading)
           except ValueError:
@@ -834,6 +813,7 @@ jobs:
           out = lines[:h + 1]
           i = h + 1
           filled = False
+          consuming = False
           while i < end:
               line = lines[i]
               if line.strip() == start_marker:
@@ -844,11 +824,18 @@ jobs:
                       i += 1
                   i += 1
                   continue
-              if not filled and (line.startswith(f'**{arch}**:') or (match_re.search(line) and line.startswith('- '))):
+              def own_single(ln):
+                  return ln.startswith(f'**{arch}**') or ln.startswith('| `') or (match_re.search(ln) and ln.startswith('- ')) or ln.startswith('| *Pending package upload.*') or ln.startswith('| Build from source:')
+              if not filled and own_single(line):
                   out.extend(gen)
                   filled = True
+                  consuming = True
                   i += 1
                   continue
+              if filled and consuming and own_single(line):
+                  i += 1
+                  continue
+              consuming = False
               out.append(line)
               i += 1
           if filled:
@@ -914,18 +901,10 @@ jobs:
           end_marker = f'<!-- /slot:{slot} -->'
           lines = open('current-notes.md', encoding='utf-8').read().splitlines()
           if attached:
-              if len(attached) > 1:
-                  # Multiple packages for one arch: arch sub-header, then
-                  # one format line per package (arch stays explicit even
-                  # when several formats exist for several arches).
-                  gen = [f'**{arch}**']
-                  for f in attached:
-                      fmt = '.' + f.rsplit('.', 1)[-1]
-                      gen.append(f'- `{fmt}`: `{f}`')
-              else:
-                  gen = [f"**{arch}**: `{attached[0]}`"]
+              # One table row per package (arch stays explicit in column 1).
+              gen = [f'| {arch} | `{"." + f.rsplit(".", 1)[-1]}` | `{f}` |' for f in attached]
           else:
-              gen = [f'**{arch}**: Build from source: `{manual}`']
+              gen = [f'| {arch} | Build from source: `{manual}` |']
           def fail(msg):
               print(f'::error::{msg} — aborting this arch fill without editing notes')
               sys.exit(1)
@@ -939,6 +918,7 @@ jobs:
               if lines[j].startswith('## '):
                   end = j; break
           def own_arch(line):
+              if line.startswith(f'| {arch} |'): return True
               if line.startswith(f'**{arch}**:'): return True
               lm = re.match(r'^- (x64|arm64) artifacts\b', line)
               if lm: return lm.group(1) == arch
