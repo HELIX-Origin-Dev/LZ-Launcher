@@ -135,7 +135,7 @@ jobs:
           echo "tag=$TAG" >> "$GITHUB_OUTPUT"
 
   build-windows:
-    name: Build Windows (${{ matrix.label }})
+    name: Build Windows
     needs: [check]
     if: needs.check.outputs.need_windows == 'true'
     runs-on: ${{ matrix.os }}
@@ -301,7 +301,7 @@ jobs:
 
 
   build-linux:
-    name: Build Linux (${{ matrix.label }})
+    name: Build Linux
     needs: [check]
     if: needs.check.outputs.need_linux == 'true'
     runs-on: ${{ matrix.os }}
@@ -407,7 +407,7 @@ jobs:
 
 
   build-macos:
-    name: Build macOS (${{ matrix.label }})
+    name: Build macOS
     needs: [check]
     if: needs.check.outputs.need_macos == 'true'
     runs-on: ${{ matrix.os }}
@@ -1070,7 +1070,7 @@ jobs:
 
 
   build-mobile:
-    name: Build Mobile (${{ matrix.label }})
+    name: Build Mobile
     needs: [check]
     if: needs.check.outputs.need_android == 'true'
     runs-on: ${{ matrix.os }}
