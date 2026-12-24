@@ -154,25 +154,67 @@ jobs:
           echo "matrix=$MATRIX" >> "$GITHUB_OUTPUT"
           echo "tag=$TAG" >> "$GITHUB_OUTPUT"
 
-  build-lab:
-    name: Build via lab Test Matrix (all platforms/arches, one runner each)
+  build-windows:
+    name: Build Windows via lab Test Matrix
     needs: [check]
-    if: needs.check.outputs.skip != 'true'
+    if: needs.check.outputs.need_windows == 'true'
     uses: HELIX-Origin-Dev/helix-test-lab/.github/workflows/test-matrix.yml@main
     with:
       repository: ${{ github.repository }}
       ref: ${{ needs.check.outputs.tag }}
       profile: tauri
-      build_platforms: ${{ needs.check.outputs.build_platforms }}
+      build_platforms: windows
       build_arch_windows: ${{ needs.check.outputs.build_arch_windows }}
+      build_arch: all
+      skip_tests: true
+    secrets: inherit
+
+  build-linux:
+    name: Build Linux via lab Test Matrix
+    needs: [check]
+    if: needs.check.outputs.need_linux == 'true'
+    uses: HELIX-Origin-Dev/helix-test-lab/.github/workflows/test-matrix.yml@main
+    with:
+      repository: ${{ github.repository }}
+      ref: ${{ needs.check.outputs.tag }}
+      profile: tauri
+      build_platforms: linux
       build_arch_linux: ${{ needs.check.outputs.build_arch_linux }}
+      build_arch: all
+      skip_tests: true
+    secrets: inherit
+
+  build-macos:
+    name: Build macOS via lab Test Matrix
+    needs: [check]
+    if: needs.check.outputs.need_macos == 'true'
+    uses: HELIX-Origin-Dev/helix-test-lab/.github/workflows/test-matrix.yml@main
+    with:
+      repository: ${{ github.repository }}
+      ref: ${{ needs.check.outputs.tag }}
+      profile: tauri
+      build_platforms: macos
       build_arch_macos: ${{ needs.check.outputs.build_arch_macos }}
+      build_arch: all
+      skip_tests: true
+    secrets: inherit
+
+  build-mobile:
+    name: Build mobile via lab Test Matrix
+    needs: [check]
+    if: needs.check.outputs.need_android == 'true'
+    uses: HELIX-Origin-Dev/helix-test-lab/.github/workflows/test-matrix.yml@main
+    with:
+      repository: ${{ github.repository }}
+      ref: ${{ needs.check.outputs.tag }}
+      profile: tauri
+      build_platforms: android
       build_arch: all
       skip_tests: true
     secrets: inherit
   attach-windows:
     name: Attach Windows assets and fill windows slots
-    needs: [check, build-lab]
+    needs: [check, build-windows]
     if: always() && needs.check.outputs.need_windows == 'true'
     runs-on: ubuntu-latest
     steps:
@@ -360,7 +402,7 @@ jobs:
 
   attach-linux:
     name: Attach Linux assets and fill linux slots
-    needs: [check, build-lab]
+    needs: [check, build-linux]
     if: always() && needs.check.outputs.need_linux == 'true'
     runs-on: ubuntu-latest
     steps:
@@ -547,7 +589,7 @@ jobs:
 
   attach-macos:
     name: Attach macOS assets and fill macos slots
-    needs: [check, build-lab]
+    needs: [check, build-macos]
     if: always() && needs.check.outputs.need_macos == 'true'
     runs-on: ubuntu-latest
     steps:
@@ -736,7 +778,7 @@ jobs:
 
   attach-android:
     name: Attach Android assets and fill android slots
-    needs: [check, build-lab]
+    needs: [check, build-mobile]
     if: always() && needs.check.outputs.need_android == 'true'
     runs-on: ubuntu-latest
     steps:
