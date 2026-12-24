@@ -4,6 +4,13 @@ All notable changes to **LZ Launcher** will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Changed
+
+- **Release workflows rebuilt on the lab Test Matrix:** `release.yml` and the hourly `release-scan.yml` no longer build in standalone per-platform jobs; one lab reusable call (`skip_tests` release mode) builds only the platforms/arches missing from the release (one runner per platform, warnings as errors), and attach jobs stage canonical `lz-launcher-*` assets per missing arch only, so backfill runs never re-upload existing assets. `scripts/build-app.mjs` gained platform/arch/bundle forwarding for the lab legs.
+- **Taurifier devDependency:** bumped to `latest` (lockfile-pinned 53.2.3), picking up the builder fixes (POSIX npm resolution, workspace install, `src-tauri/target/<channel>` output) that the previous 53.0.0 pin lacked.
+
 ## [0.11.1] - 2026-12-23
 
 ### Fixed

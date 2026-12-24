@@ -75,8 +75,8 @@ npm run build:app       # falls back to the global install
 
 ### Package a release build
 
-- **Standalone Tauri:** `npx tauri build --bundles nsis,msi` (from the repo root; per-platform bundle lists live in `.github/workflows/release.yml`).
-- **Via Taurifier:** `npm run build:app` (uses the local Taurifier dependency, or a global tarball install as described above; see `taurifier-options.json` defaults baked into `src-tauri/`).
+- **Standalone Tauri:** `npx tauri build --bundles nsis,msi` (from the repo root; release packaging itself runs through the org lab's Test Matrix — see the developer docs).
+- **Via Taurifier:** `npm run build:app` (uses the local Taurifier dependency, or a global tarball install as described above; forwards `-p <platform> -a <arch> --bundle-targets <list>` for release legs; see `taurifier-options.json` defaults baked into `src-tauri/`).
 
 Layout: React renderer + `window.desktop` bridge in `src/renderer/`
 (`platform/desktopBridge.ts` implements the contract from `src/shared/ipc.ts`

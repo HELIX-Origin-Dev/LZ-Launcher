@@ -44,7 +44,7 @@ The `@helix-origin-dev/taurifier` devDependency resolves from GitHub Packages (r
 | `npm run typecheck` | `tsc --noEmit` over renderer + shared types |
 | `npm run tauri dev` | Full dev stack: native Tauri window + Vite HMR |
 | `npm run tauri build` | Standalone release build from the graduated `src-tauri/` app (add `--bundles nsis,msi` / `deb,appimage,rpm` / `dmg` per platform) |
-| `npm run build:app` | Full template build via Taurifier (`scripts/build-app.mjs`): stamps this repo as the custom template (adguard on, external URLs blocked) and bundles installers into `LZ_BUILD_OUT` or `../profile-test/LZLauncherApp` |
+| `npm run build:app` | Full template build via Taurifier (`scripts/build-app.mjs`): stamps this repo as the custom template (adguard on, external URLs blocked), forwards `-p <platform> -a <arch> --bundle-targets <list>` for release legs, and bundles installers into `LZ_BUILD_OUT` or `../profile-test/LZLauncherApp`. Release packaging runs through the org lab's Test Matrix using this entry point — see security-and-ci-release |
 | `npx tauri android build --apk --aab` | Android release bundles (initializes `src-tauri/gen/android` on first run) |
 
 There is no `scripts/` build system anymore — the Electron-era modular scripts (`scripts/build/*`, `scripts/check/*`, `scripts/dev/*`) were removed with the engine swap. Packaging is **host-native only** (no cross-packaging): Tauri builds produce the current platform's bundles on that platform's machine/runner.

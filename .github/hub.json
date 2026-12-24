@@ -5,7 +5,7 @@
   "abbreviation": "LZL",
   "category": "Apps",
   "fallback_description": "Cross-platform desktop storefront, two-tier multi-host download manager, and game library for LewdZone.",
-  "featured": true,
+  "featured": false,
   "docs_title": "LZ Launcher Docs",
   "docs_url": "https://lz-launcher.helix-origin.club/",
   "icon": ".github/branding/logo/png/lz-launcher-256x256.png",

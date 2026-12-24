@@ -40,12 +40,12 @@ LZ Launcher enforces platform-appropriate security baselines across **Windows**,
 
 Releases use the publish-first combined workflow, remade for Tauri v2 (stock Tauri bundle installers only — no custom installer shell):
 
-- **Publish first (`release.yml`)**: pushing a `v*` tag immediately creates and publishes the GitHub release with changelog-rendered notes and preset per-arch platform slots. Parallel per-platform packaging jobs then build with the Tauri CLI and attach version-free canonical assets as each leg completes, followed by `SHA256SUMS.txt`:
+- **Publish first (`release.yml`)**: pushing a `v*` tag immediately creates and publishes the GitHub release with changelog-rendered notes and preset per-arch platform slots. A single lab Test Matrix call (the org lab's reusable `test-matrix.yml` in `skip_tests` release mode) then builds only the platforms/arches missing from the release — one runner per platform, cross-building just its needed arches with warnings as errors — and per-platform attach jobs stage version-free canonical asset names from the lab artifacts, filling only their own slots and recomputing `SHA256SUMS.txt`. A leg that fails or never gets a runner leaves its arch slot showing the manual build command instead of a filename, and the hourly scan below backfills it:
   - **Windows (x64 & arm64)**: `lz-launcher-windows-<arch>-setup.exe` (NSIS) and `lz-launcher-windows-<arch>.msi`.
   - **Linux (x64 & arm64)**: `lz-launcher-linux-<arch>.deb`, `.AppImage`, and `.rpm`.
   - **macOS (x64 & arm64)**: `lz-launcher-macos-<arch>.dmg`.
   - **Android**: `lz-launcher-android.apk` and `lz-launcher-android.aab`; unsigned by default or release-signed when `ANDROID_KEYSTORE_*` org secrets are present. No iOS builds are produced.
-- **Hourly backfill (`release-scan.yml`)**: schedule-only backup that checks the latest release for any missing assets and builds/attaches only absent legs. It never creates a release of its own.
+- **Hourly backfill (`release-scan.yml`)**: schedule-only backup that checks the latest release per-arch for missing assets and runs the same lab build + attach flow for only the absent arches. It never creates a release of its own.
 
 ### Docs site (`pages.yml`)
 
@@ -71,4 +71,4 @@ Never commit secrets or `.env` files. CI receives the org signing material from 
 
 1. `npm run typecheck` and `npm run build` pass locally; run the lab audit (`node tests/shared/core/audit.mjs --root . --ecosystem node` from helix-test-lab) clean.
 2. Write the `CHANGELOG.md` section for the new version (`## [x.y.z] - YYYY-MM-DD` with `### Added/Changed/...` bodies) and bump the version in `VERSION`, `package.json`, `src-tauri/Cargo.toml`, and `src-tauri/tauri.conf.json` together.
-3. Push the `vX.Y.Z` tag — `release.yml` publishes the GitHub release with changelog-rendered notes and preset slots immediately, then the parallel per-platform Tauri bundle jobs build and attach assets as each leg completes; `release-scan.yml` backfills any capacity-missed legs hourly.
+3. Push the `vX.Y.Z` tag — `release.yml` publishes the GitHub release with changelog-rendered notes and preset slots immediately, then the lab Test Matrix call builds only the missing platforms/arches and the attach jobs stage canonical assets per arch; `release-scan.yml` backfills any missing arches hourly.
