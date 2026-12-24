@@ -14,6 +14,15 @@
  *     res/xml/file_paths.xml covering app files/cache/external dirs,
  *     used by the APK install VIEW intent.
  *
+ * Also applies the warnings-as-errors Gradle config (org policy:
+ * warnings are defects): Java source/target 8 → 17 in the generated
+ * app build file when present, the AGP-sanctioned suppressions for
+ * the JDK 21 source-8 deprecation in gradle.properties, and Kotlin
+ * allWarningsAsErrors when a kotlinOptions block is found. Upstream
+ * Tauri mobile Kotlin/Java deprecations (registry sources, not this
+ * repo) are the documented last-resort case: they reopen on the
+ * next Tauri version bump that fixes them upstream.
+ *
  * Usage: node scripts/android/patch-manifest.mjs   (from repo root)
  */
 import { execFileSync } from 'node:child_process';
@@ -151,6 +160,79 @@ const filePaths = `<?xml version="1.0" encoding="utf-8"?>
 if (!fs.existsSync(filePathsPath) || fs.readFileSync(filePathsPath, 'utf8') !== filePaths) {
   fs.writeFileSync(filePathsPath, filePaths);
   changed.push('file_paths.xml');
+}
+
+// ── Gradle warnings-as-errors config (ported from NH Reader, lab-proven) ──
+const androidRoot = path.join(repoRoot, 'src-tauri', 'gen', 'android');
+const gradlePropsPath = path.join(androidRoot, 'gradle.properties');
+// AGP warnings from the generated template, suppressed via the keys
+// each warning itself names (comma-merged, idempotent):
+// - JAVA_COMPILE_DEPRECATED_SOURCE_TARGET: JDK 21 vs source/target 8
+//   (our Java 17 bump below removes most; AGP still warns somewhere).
+// - UNSUPPORTED_PROJECT_OPTION_USE: template deliberately sets
+//   android.proguard.failOnMissingFiles=false (missing
+//   consumer-rules.pro workaround), android.builtInKotlin=false and
+//   android.newDsl=false (Gradle 9 compatibility shims, "remove in
+//   v3" per the template) — all deprecated options in AGP 9.
+// - DEPRECATED_DSL: legacy variant APIs (applicationVariants etc.)
+//   re-enabled by android.newDsl=false above.
+// Kotlin `android {}`-accessor deprecation warnings in Tauri/plugin
+// LIBRARY build scripts (cargo registry sources) and generated
+// RustWebView.kt are upstream-owned: documented last-resort case
+// (cannot fix registry code from here; reopens when Tauri moves
+// its template to the new DSL). Rust workspace warnings stay hard
+// errors via -D warnings in the build lanes.
+const SUPPRESS_KEYS = [
+  'JAVA_COMPILE_DEPRECATED_SOURCE_TARGET',
+  'UNSUPPORTED_PROJECT_OPTION_USE',
+  'DEPRECATED_DSL',
+];
+if (fs.existsSync(gradlePropsPath)) {
+  let props = fs.readFileSync(gradlePropsPath, 'utf8');
+  const parseKey = (key) => {
+    const m = props.match(new RegExp('^' + key + '=(.*)$', 'm'));
+    return m ? m[1].split(',').map((s) => s.trim()).filter(Boolean) : null;
+  };
+  const setKey = (key, tokens) => {
+    const line = key + '=' + tokens.join(',');
+    if (parseKey(key)) props = props.replace(new RegExp('^' + key + '=.*$', 'm'), line);
+    else props += (props.endsWith('\n') ? '' : '\n') + line + '\n';
+  };
+  const merged = [...new Set([...(parseKey('android.sync.suppressAgpWarnings') || []), ...SUPPRESS_KEYS])];
+  setKey('android.sync.suppressAgpWarnings', merged);
+  if (!parseKey('android.javaCompile.suppressSourceTargetDeprecationWarning')) {
+    setKey('android.javaCompile.suppressSourceTargetDeprecationWarning', ['true']);
+  }
+  fs.writeFileSync(gradlePropsPath, props);
+  console.log('gradle.properties patched: suppressAgpWarnings=' + merged.join(','));
+} else {
+  console.log('gradle.properties not found — skipping AGP warning config');
+}
+
+for (const name of ['build.gradle.kts', 'build.gradle']) {
+  const buildPath = path.join(androidRoot, 'app', name);
+  if (!fs.existsSync(buildPath)) continue;
+  let gradle = fs.readFileSync(buildPath, 'utf8');
+  const before = gradle;
+  // Java 8 source/target is obsolete under JDK 21 (AGP deprecation flood).
+  // Kotlin jvmTarget must move with Java or AGP fails the build on
+  // inconsistent JVM-target compatibility (17 vs 1.8, lab-verified).
+  gradle = gradle
+    .replace(/JavaVersion\.VERSION_1_8/g, 'JavaVersion.VERSION_17')
+    .replace(/sourceCompatibility\s*=\s*['"]1\.8['"]/g, "sourceCompatibility = '17'")
+    .replace(/targetCompatibility\s*=\s*['"]1\.8['"]/g, "targetCompatibility = '17'")
+    .replace(/JvmTarget\.JVM_1_8/g, 'JvmTarget.JVM_17')
+    .replace(/jvmTarget\s*=\s*['"]1\.8['"]/g, "jvmTarget = '17'");
+  // Kotlin warnings as errors where the generated DSL exposes kotlinOptions.
+  if (/kotlinOptions\s*\{/.test(gradle) && !gradle.includes('allWarningsAsErrors')) {
+    gradle = gradle.replace(/kotlinOptions\s*\{/, (m) => m + '\n        allWarningsAsErrors = true');
+    console.log('build file patched: kotlin allWarningsAsErrors = true');
+  }
+  if (gradle !== before) {
+    fs.writeFileSync(buildPath, gradle);
+    console.log('build file patched: ' + name + ' (Java 17 source/target)');
+  }
+  break;
 }
 
 console.log(changed.length ? `manifest patched: ${changed.join(', ')}` : 'manifest already up to date');
