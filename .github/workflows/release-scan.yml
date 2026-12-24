@@ -228,7 +228,7 @@ jobs:
           $pwdSec = ConvertTo-SecureString $env:HELIX_CODESIGN_PASSWORD -AsPlainText -Force
           Import-PfxCertificate -FilePath $env:HELIX_CODESIGN_PFX -Password $pwdSec -CertStoreLocation Cert:\CurrentUser\My | Out-Null
           $signScript = Join-Path $PWD 'scripts/sign-windows.ps1'
-          $merge = @{ bundle = @{ windows = @{ signCommand = "pwsh -NoProfile -ExecutionPolicy Bypass -File '$signScript' -Thumbprint $env:WINDOWS_CODESIGN_CERT_THUMBPRINT -TimestampUrl http://timestamp.digicert.com -FilePath %1" } } }
+          $merge = @{ bundle = @{ windows = @{ signCommand = "pwsh -NoProfile -ExecutionPolicy Bypass -File $signScript -Thumbprint $env:WINDOWS_CODESIGN_CERT_THUMBPRINT -TimestampUrl http://timestamp.digicert.com -FilePath %1" } } }
           $merge | ConvertTo-Json -Depth 5 | Set-Content -Path 'windows-signing.conf.json' -Encoding utf8
           Write-Host 'Windows inner signing configured (certificateThumbprint + timestamp).'
 
