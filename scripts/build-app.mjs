@@ -34,9 +34,32 @@ const OUT =
   process.env.LZ_BUILD_OUT ||
   path.join(root, '..', 'profile-test', 'LZLauncherApp');
 const version = readFileSync(path.join(root, 'VERSION'), 'utf8').trim();
+// Identifier comes from the template conf (source of truth) — older
+// builder versions derive a fresh id when --identifier is absent,
+// which would fork app-data identity from standalone builds.
+const identifier = JSON.parse(
+  readFileSync(path.join(root, 'src-tauri', 'tauri.conf.json'), 'utf8')
+).identifier;
 
 const INTERNAL_URLS =
   '.*?(lewdzone\\.com|google\\.com|discord\\.com|cloudflare\\.com|gofile\\.io|pixeldrain\\.com|fileknot\\.io|transfaze\\.com|anonzip\\.com|mega\\.nz|mega\\.co\\.nz|catbox\\.moe).*?';
+
+// Platform/arch/bundle forwarding for release legs:
+//   node scripts/build-app.mjs -p <platform> -a <arch> --bundle-targets <list>
+// Defaults (no flags) = host platform/arch with Tauri default bundles
+// for that OS. Desktop bundles land in OUT/bundle/<kind>/, Android
+// APK/AAB and iOS .app bundles land directly in OUT.
+function forwardFlag(flag, mapValue) {
+  const i = process.argv.indexOf(flag);
+  if (!(i >= 0 && process.argv[i + 1])) return [];
+  const value = mapValue ? mapValue(process.argv[i + 1]) : process.argv[i + 1];
+  return [flag, value];
+}
+
+// Release-leg matrix vocabulary -> builder vocabulary: the Taurifier
+// CLI accepts darwin/mac/osx for macOS but not "macos" (arg-validation
+// kill before any build work; hit via the lab Test Matrix macOS job).
+const platformValue = (v) => (v === 'macos' ? 'darwin' : v);
 
 const args = process.argv.includes('--help')
   ? ['--help']
@@ -57,7 +80,14 @@ const args = process.argv.includes('--help')
       'true',
       '--app-version',
       version,
+      '--identifier',
+      identifier,
       '--overwrite',
+      ...forwardFlag('-p', platformValue),
+      ...forwardFlag('--platform', platformValue),
+      ...forwardFlag('-a'),
+      ...forwardFlag('--arch'),
+      ...forwardFlag('--bundle-targets'),
     ];
 
 const t0 = Date.now();
