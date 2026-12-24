@@ -218,6 +218,19 @@ jobs:
           "HELIX_SIGNING_PREPARED=true" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
           Write-Host "Windows code signing certificate prepared."
 
+      - name: Configure Windows signing (inner + installer)
+        shell: pwsh
+        env:
+          WINDOWS_CODESIGN_CERT_THUMBPRINT: ${{ secrets.WINDOWS_CODESIGN_CERT_THUMBPRINT }}
+        run: |
+          if ($env:HELIX_SIGNING_PREPARED -ne 'true') { Write-Host 'Code signing not prepared; skipping inner signing config.'; exit 0 }
+          if ([string]::IsNullOrWhiteSpace($env:WINDOWS_CODESIGN_CERT_THUMBPRINT)) { Write-Host 'WINDOWS_CODESIGN_CERT_THUMBPRINT not set; skipping inner signing config (outer osslsigncode signing still applies).'; exit 0 }
+          $pwdSec = ConvertTo-SecureString $env:HELIX_CODESIGN_PASSWORD -AsPlainText -Force
+          Import-PfxCertificate -FilePath $env:HELIX_CODESIGN_PFX -Password $pwdSec -CertStoreLocation Cert:\CurrentUser\My | Out-Null
+          $merge = @{ bundle = @{ windows = @{ certificateThumbprint = $env:WINDOWS_CODESIGN_CERT_THUMBPRINT; timestampUrl = 'http://timestamp.digicert.com'; digestAlgorithm = 'sha256' } } }
+          $merge | ConvertTo-Json -Depth 5 | Set-Content -Path 'windows-signing.conf.json' -Encoding utf8
+          Write-Host 'Windows inner signing configured (certificateThumbprint + timestamp).'
+
       - name: Install osslsigncode (Windows signing)
         if: env.HELIX_SIGNING_PREPARED == 'true'
         shell: pwsh
@@ -239,22 +252,34 @@ jobs:
           mkdir -p release-assets
           BUNDLE=$(find "$RUNNER_TEMP/lz-out" -type d -name bundle | head -n 1)
           find "$RUNNER_TEMP/lz-out" -type f | sort
+          case "$PLATFORM" in
+            windows) BT=nsis,msi ;;
+            linux) BT=deb,appimage,rpm ;;
+            *) BT=dmg ;;
+          esac
+          cat > make-build-config.mjs <<'EOF'
+          import fs from 'node:fs';
+          const c = { platform: process.env.PLATFORM, arch: process.env.ARCH, bundleTargets: process.env.BUNDLES };
+          if (fs.existsSync('windows-signing.conf.json')) c.tauri = JSON.parse(fs.readFileSync('windows-signing.conf.json', 'utf8'));
+          fs.writeFileSync('build.config.json', JSON.stringify(c));
+          EOF
+          PLATFORM="$PLATFORM" ARCH="$LABEL" BUNDLES="$BT" node make-build-config.mjs
           if [ "$PLATFORM" = "windows" ]; then
-            LZ_BUILD_OUT="$RUNNER_TEMP/lz-out" node scripts/build-app.mjs -p "$PLATFORM" -a "$LABEL" --bundle-targets nsis,msi
+            LZ_BUILD_OUT="$RUNNER_TEMP/lz-out" node scripts/build-app.mjs --config build.config.json
             cp "$BUNDLE"/nsis/*-setup.exe "release-assets/lz-launcher-windows-$LABEL-setup.exe"
             cp "$BUNDLE"/msi/*.msi "release-assets/lz-launcher-windows-$LABEL.msi"
-            if [ "${HELIX_SIGNING_PREPARED:-}" = "true" ]; then
+            if [ "${HELIX_SIGNING_PREPARED:-}" = "true" ] && [ ! -f windows-signing.conf.json ]; then
               for f in release-assets/*; do
                 osslsigncode sign -pkcs12 "$HELIX_CODESIGN_PFX" -pass "$HELIX_CODESIGN_PASSWORD" -in "$f" -out "$f.signed" && mv "$f.signed" "$f"
               done
             fi
           elif [ "$PLATFORM" = "linux" ]; then
-            LZ_BUILD_OUT="$RUNNER_TEMP/lz-out" node scripts/build-app.mjs -p "$PLATFORM" -a "$LABEL" --bundle-targets deb,appimage,rpm
+            LZ_BUILD_OUT="$RUNNER_TEMP/lz-out" node scripts/build-app.mjs --config build.config.json
             cp "$BUNDLE"/deb/*.deb "release-assets/lz-launcher-linux-$LABEL.deb"
             cp "$BUNDLE"/appimage/*.AppImage "release-assets/lz-launcher-linux-$LABEL.AppImage"
             cp "$BUNDLE"/rpm/*.rpm "release-assets/lz-launcher-linux-$LABEL.rpm"
           else
-            LZ_BUILD_OUT="$RUNNER_TEMP/lz-out" node scripts/build-app.mjs -p "$PLATFORM" -a "$LABEL" --bundle-targets dmg
+            LZ_BUILD_OUT="$RUNNER_TEMP/lz-out" node scripts/build-app.mjs --config build.config.json
             cp "$BUNDLE"/dmg/*.dmg "release-assets/lz-launcher-macos-$LABEL.dmg"
           fi
           ls -la release-assets
@@ -377,22 +402,34 @@ jobs:
           mkdir -p release-assets
           BUNDLE=$(find "$RUNNER_TEMP/lz-out" -type d -name bundle | head -n 1)
           find "$RUNNER_TEMP/lz-out" -type f | sort
+          case "$PLATFORM" in
+            windows) BT=nsis,msi ;;
+            linux) BT=deb,appimage,rpm ;;
+            *) BT=dmg ;;
+          esac
+          cat > make-build-config.mjs <<'EOF'
+          import fs from 'node:fs';
+          const c = { platform: process.env.PLATFORM, arch: process.env.ARCH, bundleTargets: process.env.BUNDLES };
+          if (fs.existsSync('windows-signing.conf.json')) c.tauri = JSON.parse(fs.readFileSync('windows-signing.conf.json', 'utf8'));
+          fs.writeFileSync('build.config.json', JSON.stringify(c));
+          EOF
+          PLATFORM="$PLATFORM" ARCH="$LABEL" BUNDLES="$BT" node make-build-config.mjs
           if [ "$PLATFORM" = "windows" ]; then
-            LZ_BUILD_OUT="$RUNNER_TEMP/lz-out" node scripts/build-app.mjs -p "$PLATFORM" -a "$LABEL" --bundle-targets nsis,msi
+            LZ_BUILD_OUT="$RUNNER_TEMP/lz-out" node scripts/build-app.mjs --config build.config.json
             cp "$BUNDLE"/nsis/*-setup.exe "release-assets/lz-launcher-windows-$LABEL-setup.exe"
             cp "$BUNDLE"/msi/*.msi "release-assets/lz-launcher-windows-$LABEL.msi"
-            if [ "${HELIX_SIGNING_PREPARED:-}" = "true" ]; then
+            if [ "${HELIX_SIGNING_PREPARED:-}" = "true" ] && [ ! -f windows-signing.conf.json ]; then
               for f in release-assets/*; do
                 osslsigncode sign -pkcs12 "$HELIX_CODESIGN_PFX" -pass "$HELIX_CODESIGN_PASSWORD" -in "$f" -out "$f.signed" && mv "$f.signed" "$f"
               done
             fi
           elif [ "$PLATFORM" = "linux" ]; then
-            LZ_BUILD_OUT="$RUNNER_TEMP/lz-out" node scripts/build-app.mjs -p "$PLATFORM" -a "$LABEL" --bundle-targets deb,appimage,rpm
+            LZ_BUILD_OUT="$RUNNER_TEMP/lz-out" node scripts/build-app.mjs --config build.config.json
             cp "$BUNDLE"/deb/*.deb "release-assets/lz-launcher-linux-$LABEL.deb"
             cp "$BUNDLE"/appimage/*.AppImage "release-assets/lz-launcher-linux-$LABEL.AppImage"
             cp "$BUNDLE"/rpm/*.rpm "release-assets/lz-launcher-linux-$LABEL.rpm"
           else
-            LZ_BUILD_OUT="$RUNNER_TEMP/lz-out" node scripts/build-app.mjs -p "$PLATFORM" -a "$LABEL" --bundle-targets dmg
+            LZ_BUILD_OUT="$RUNNER_TEMP/lz-out" node scripts/build-app.mjs --config build.config.json
             cp "$BUNDLE"/dmg/*.dmg "release-assets/lz-launcher-macos-$LABEL.dmg"
           fi
           ls -la release-assets
@@ -477,22 +514,34 @@ jobs:
           mkdir -p release-assets
           BUNDLE=$(find "$RUNNER_TEMP/lz-out" -type d -name bundle | head -n 1)
           find "$RUNNER_TEMP/lz-out" -type f | sort
+          case "$PLATFORM" in
+            windows) BT=nsis,msi ;;
+            linux) BT=deb,appimage,rpm ;;
+            *) BT=dmg ;;
+          esac
+          cat > make-build-config.mjs <<'EOF'
+          import fs from 'node:fs';
+          const c = { platform: process.env.PLATFORM, arch: process.env.ARCH, bundleTargets: process.env.BUNDLES };
+          if (fs.existsSync('windows-signing.conf.json')) c.tauri = JSON.parse(fs.readFileSync('windows-signing.conf.json', 'utf8'));
+          fs.writeFileSync('build.config.json', JSON.stringify(c));
+          EOF
+          PLATFORM="$PLATFORM" ARCH="$LABEL" BUNDLES="$BT" node make-build-config.mjs
           if [ "$PLATFORM" = "windows" ]; then
-            LZ_BUILD_OUT="$RUNNER_TEMP/lz-out" node scripts/build-app.mjs -p "$PLATFORM" -a "$LABEL" --bundle-targets nsis,msi
+            LZ_BUILD_OUT="$RUNNER_TEMP/lz-out" node scripts/build-app.mjs --config build.config.json
             cp "$BUNDLE"/nsis/*-setup.exe "release-assets/lz-launcher-windows-$LABEL-setup.exe"
             cp "$BUNDLE"/msi/*.msi "release-assets/lz-launcher-windows-$LABEL.msi"
-            if [ "${HELIX_SIGNING_PREPARED:-}" = "true" ]; then
+            if [ "${HELIX_SIGNING_PREPARED:-}" = "true" ] && [ ! -f windows-signing.conf.json ]; then
               for f in release-assets/*; do
                 osslsigncode sign -pkcs12 "$HELIX_CODESIGN_PFX" -pass "$HELIX_CODESIGN_PASSWORD" -in "$f" -out "$f.signed" && mv "$f.signed" "$f"
               done
             fi
           elif [ "$PLATFORM" = "linux" ]; then
-            LZ_BUILD_OUT="$RUNNER_TEMP/lz-out" node scripts/build-app.mjs -p "$PLATFORM" -a "$LABEL" --bundle-targets deb,appimage,rpm
+            LZ_BUILD_OUT="$RUNNER_TEMP/lz-out" node scripts/build-app.mjs --config build.config.json
             cp "$BUNDLE"/deb/*.deb "release-assets/lz-launcher-linux-$LABEL.deb"
             cp "$BUNDLE"/appimage/*.AppImage "release-assets/lz-launcher-linux-$LABEL.AppImage"
             cp "$BUNDLE"/rpm/*.rpm "release-assets/lz-launcher-linux-$LABEL.rpm"
           else
-            LZ_BUILD_OUT="$RUNNER_TEMP/lz-out" node scripts/build-app.mjs -p "$PLATFORM" -a "$LABEL" --bundle-targets dmg
+            LZ_BUILD_OUT="$RUNNER_TEMP/lz-out" node scripts/build-app.mjs --config build.config.json
             cp "$BUNDLE"/dmg/*.dmg "release-assets/lz-launcher-macos-$LABEL.dmg"
           fi
           ls -la release-assets
