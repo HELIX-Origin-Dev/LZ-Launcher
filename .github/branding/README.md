@@ -6,7 +6,8 @@ Official branding assets for **lz-launcher** by **HELIX Origin**.
 
 Banners and social cards ship in **two variants** — `-dark` and `-light` — for dark and light surfaces. The logo/icon set is **single-variant**: the mark has no light/dark pair, so logo files carry no variant suffix. The drop-in files `.github/social-preview.png` and `logo/favicon.ico` are the dark variant.
 
-Social cards are **brand-only** (mark + feature panel) — no UI screenshots, version numbers, or account claims, so they never go stale.
+Social cards are **brand-only** (mark + feature panel) — no UI screenshots,
+version numbers, or account claims, so they never go stale.
 
 ## Color Palette
 
