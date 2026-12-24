@@ -69,6 +69,7 @@ jobs:
       matrix_linux: ${{ steps.check.outputs.matrix_linux }}
       matrix_macos: ${{ steps.check.outputs.matrix_macos }}
       matrix_android: ${{ steps.check.outputs.matrix_android }}
+      matrix_mobile: ${{ steps.check.outputs.matrix_mobile }}
     steps:
       - name: Resolve target release and build missing-leg matrix
         id: check
@@ -129,6 +130,7 @@ jobs:
           echo "matrix_linux=$(echo "$LEGS" | jq -c '{include: [.[] | select(.platform=="linux")]}')" >> "$GITHUB_OUTPUT"
           echo "matrix_macos=$(echo "$LEGS" | jq -c '{include: [.[] | select(.platform=="macos")]}')" >> "$GITHUB_OUTPUT"
           echo "matrix_android=$(echo "$LEGS" | jq -c '{include: [.[] | select(.platform=="android")]}')" >> "$GITHUB_OUTPUT"
+          echo "matrix_mobile=$(echo "$LEGS" | jq -c '{include: [.[] | select(.platform=="android")]}')" >> "$GITHUB_OUTPUT"
           echo "matrix=$MATRIX" >> "$GITHUB_OUTPUT"
           echo "tag=$TAG" >> "$GITHUB_OUTPUT"
 
@@ -1067,8 +1069,8 @@ jobs:
 
 
 
-  build-android:
-    name: Build Android (${{ matrix.label }})
+  build-mobile:
+    name: Build Mobile (${{ matrix.label }})
     needs: [check]
     if: needs.check.outputs.need_android == 'true'
     runs-on: ${{ matrix.os }}
@@ -1077,7 +1079,7 @@ jobs:
       RUSTFLAGS: -D warnings
     strategy:
       fail-fast: false
-      matrix: ${{ fromJSON(needs.check.outputs.matrix_android) }}
+      matrix: ${{ fromJSON(needs.check.outputs.matrix_mobile) }}
     steps:
       - name: Checkout release tag
         uses: actions/checkout@v7
@@ -1182,7 +1184,7 @@ jobs:
 
   attach-android:
     name: Attach Android assets and fill android slots
-    needs: [check, build-android]
+    needs: [check, build-mobile]
     if: always() && needs.check.outputs.need_android == 'true'
     runs-on: ubuntu-latest
     steps:
