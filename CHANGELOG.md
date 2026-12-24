@@ -4,6 +4,12 @@ All notable changes to **LZ Launcher** will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.11.6] - 2026-12-24
+
+### Fixed
+
+- **Complete PE version metadata on Windows binaries:** bundle publisher/copyright and purpose-written short/long descriptions are now set, so the app exe and installers carry CompanyName/LegalCopyright instead of the empty metadata that drew a false trojan flag on the v0.11.3 setup (Defender static analysis flags metadata-empty binaries even when signed). Note upstream Tauri derives FileDescription from the product name; the descriptions complete the remaining metadata and bundle descriptions.
+
 ## [0.11.5] - 2026-12-24
 
 ### Changed

@@ -1,7 +1,7 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
   "productName": "LZ Launcher",
-  "version": "0.11.5",
+  "version": "0.11.6",
   "identifier": "dev.helix.taurifier.lz-launcher-app-d2f1f6",
   "build": {
     "frontendDist": "../dist",
@@ -17,6 +17,10 @@
     }
   },
   "bundle": {
+    "publisher": "HELIX Origin",
+    "copyright": "Copyright © HELIX Origin",
+    "shortDescription": "LewdZone game library manager and downloader",
+    "longDescription": "LZ Launcher is a native desktop client for LewdZone: browse and manage your game library, download and install games from multiple hosts, and track favourites and collections.",
     "active": true,
     "targets": "all",
     "icon": [
