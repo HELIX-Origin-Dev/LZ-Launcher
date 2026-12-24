@@ -1409,6 +1409,7 @@ jobs:
           mkdir -p staged
           apk=$(find all-artifacts -name '*.apk' | sort | head -n 1)
           aab=$(find all-artifacts -name '*.aab' | sort | head -n 1)
+          if [ -z "$apk" ] && [ -z "$aab" ]; then echo "::error::android needed but nothing staged from build artifacts"; exit 1; fi
           if [ -n "$apk" ]; then cp "$apk" staged/lz-launcher-android.apk; fi
           if [ -n "$aab" ]; then cp "$aab" staged/lz-launcher-android.aab; fi
           FILES=$(find staged -type f | sort)
