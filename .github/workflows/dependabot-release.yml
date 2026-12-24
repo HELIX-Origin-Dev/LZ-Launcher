@@ -46,8 +46,29 @@ jobs:
           COMMIT_SUBJECT: ${{ github.event.head_commit.message }}
         run: |
           set -euo pipefail
-          # Current version: VERSION file wins, else package.json.
-          if [ -f VERSION ]; then CUR=$(tr -d ' \r\n' < VERSION); else CUR=$(node -p "require('./package.json').version"); fi
+          # Current version: the HIGHER of VERSION and package.json.
+          # VERSION used to win outright, but manual releases bumped
+          # only package.json (VERSION drifted stale in Taurifier:
+          # 53.0.1 vs package 53.2.0), so this automation regressed
+          # every stamp to 53.0.2. Taking the max can never regress,
+          # and writing NEXT to both stamps realigns any drift.
+          CUR=""
+          if [ -f package.json ]; then CUR=$(node -p "require('./package.json').version"); fi
+          if [ -f VERSION ]; then
+            VER_CUR=$(tr -d ' \r\n' < VERSION)
+            if [ -z "$CUR" ]; then
+              CUR="$VER_CUR"
+            else
+              IFS=. read -r A1 A2 A3 <<< "$CUR"
+              IFS=. read -r B1 B2 B3 <<< "$VER_CUR"
+              if [ "${B1:-0}" -gt "${A1:-0}" ] || { [ "${B1:-0}" -eq "${A1:-0}" ] && [ "${B2:-0}" -gt "${A2:-0}" ]; } || { [ "${B1:-0}" -eq "${A1:-0}" ] && [ "${B2:-0}" -eq "${A2:-0}" ] && [ "${B3:-0}" -gt "${A3:-0}" ]; }; then
+                echo "::warning::VERSION ($VER_CUR) and package.json ($CUR) disagree — taking the higher (never regress)"
+                CUR="$VER_CUR"
+              elif [ "$VER_CUR" != "$CUR" ]; then
+                echo "::warning::VERSION ($VER_CUR) and package.json ($CUR) disagree — taking the higher (never regress)"
+              fi
+            fi
+          fi
           IFS=. read -r MAJ MIN PAT <<< "$CUR"
           NEXT="$MAJ.$MIN.$((PAT + 1))"
           echo "version: $CUR -> $NEXT"
