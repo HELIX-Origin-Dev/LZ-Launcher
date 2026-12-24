@@ -4,6 +4,12 @@ All notable changes to **LZ Launcher** will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.11.10] - 2026-12-24
+
+### Fixed
+
+- **Unquoted sign-script path in the signing merge config:** single quotes around the absolute `sign-windows.ps1` path were passed through doubled by the bundler (`''D:\...\sign-windows.ps1''`), so pwsh rejected the argument and every Windows leg failed at inner signing (v0.11.9). The path now goes unquoted (runner workspace paths contain no spaces).
+
 ## [0.11.9] - 2026-12-24
 
 ### Fixed
