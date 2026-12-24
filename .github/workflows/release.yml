@@ -329,7 +329,7 @@ jobs:
         run: |
           set -uo pipefail
           mkdir -p all-artifacts
-          for pat in 'windows'; do
+          for pat in 'windows-*'; do
             gh run download "${{ github.run_id }}" -R "${{ github.repository }}" -D all-artifacts -p "$pat" \
               || echo "::warning::no artifacts for pattern $pat (legs may have capacity-cancelled)"
           done
@@ -517,7 +517,7 @@ jobs:
         run: |
           set -uo pipefail
           mkdir -p all-artifacts
-          for pat in 'linux'; do
+          for pat in 'linux-*'; do
             gh run download "${{ github.run_id }}" -R "${{ github.repository }}" -D all-artifacts -p "$pat" \
               || echo "::warning::no artifacts for pattern $pat (legs may have capacity-cancelled)"
           done
@@ -704,7 +704,7 @@ jobs:
         run: |
           set -uo pipefail
           mkdir -p all-artifacts
-          for pat in 'macos'; do
+          for pat in 'macos-*'; do
             gh run download "${{ github.run_id }}" -R "${{ github.repository }}" -D all-artifacts -p "$pat" \
               || echo "::warning::no artifacts for pattern $pat (legs may have capacity-cancelled)"
           done
