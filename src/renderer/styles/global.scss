@@ -86,6 +86,14 @@ svg {
 // same at every resolution/DPI (glyphs did not). Inline by default so
 // icon+text buttons align on one line; flex/grid containers centre
 // them as children regardless.
+// Global inset padding (user rule): ONE padding definition for element
+// interiors, applied via this utility instead of per-element padding
+// inventions in module stylesheets — nothing rides another element's
+// edge, and nothing clips, because the inset comes from here only.
+.pad {
+  padding: t.$space-2;
+}
+
 svg.lucide {
   display: inline-block;
   vertical-align: -0.15em;

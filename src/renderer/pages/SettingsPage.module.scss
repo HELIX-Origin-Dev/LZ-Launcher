@@ -237,45 +237,6 @@
   font-size: t.$font-size-sm;
 }
 
-// ── Accent swatches ─────────────────────────────────────────────────────────
-
-.swatches {
-  display: flex;
-  gap: t.$space-2;
-  flex-wrap: wrap;
-}
-
-.swatch {
-  display: inline-flex;
-  align-items: center;
-  gap: t.$space-2;
-  padding: t.$space-1 t.$space-3;
-  border-radius: t.$radius-full;
-  border: 1px solid t.$color-border-strong;
-  background: t.$color-surface;
-  color: t.$color-text-muted;
-  font-size: t.$font-size-sm;
-  font-weight: t.$font-weight-medium;
-
-  &:hover {
-    color: t.$color-text;
-  }
-}
-
-.swatchActive {
-  border-color: t.$color-text;
-  color: t.$color-text;
-}
-
-.swatchDot {
-  // Flat chosen preset color only — no gradient/gloss blend.
-  width: 14px;
-  height: 14px;
-  border-radius: t.$radius-full;
-  flex: none;
-  border: 1px solid rgba(255, 255, 255, 0.28);
-}
-
 // ── AdShield stats ──────────────────────────────────────────────────────────
 
 .statsGrid {

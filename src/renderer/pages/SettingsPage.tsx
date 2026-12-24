@@ -21,7 +21,6 @@ import {
   Trash2,
 } from 'lucide-react';
 import type {
-  AccentPreset,
   AppSettings,
   HostVaultSummary,
   LewdZoneAuthState,
@@ -74,14 +73,6 @@ const SPEED_OPTIONS = [
   { kbps: 51200, label: '50 MB/s' },
 ];
 
-const ACCENT_PRESETS: { id: AccentPreset; label: string; color: string }[] = [
-  { id: 'crimson', label: 'Crimson', color: '#f43f5e' },
-  { id: 'cyan', label: 'LZ Cyan', color: '#22b8cf' },
-  { id: 'violet', label: 'Violet', color: '#a855f7' },
-  { id: 'emerald', label: 'Emerald', color: '#10b981' },
-  { id: 'amber', label: 'Amber', color: '#f59e0b' },
-];
-
 interface SettingsPageProps {
   settings: AppSettings;
   authState: LewdZoneAuthState;
@@ -95,7 +86,7 @@ function errorMessage(err: unknown): string {
 
 /**
  * Settings: optional 7-Zip tool, storage & extraction, appearance/
- * tray/privacy (accent preset, SFW blur, PIN lock, boss key),
+ * tray/privacy (system theme/accent, SFW blur, PIN lock, boss key),
  * Smart Install mirror priority, encrypted host
  * credential vault, global excluded tags, cache controls, and the
  * community disclaimer. Account sign-in/logout lives in the LewdZone
@@ -504,21 +495,8 @@ export function SettingsPage({ settings, authState, onSettingsPatch, navigate }:
 
         <div className={styles.row}>
           <div className={styles.rowInfo}>
-            <strong>Theme Accent Preset</strong>
-            <span>Applies instantly across buttons, active navigation, and progress indicators.</span>
-          </div>
-          <div className={styles.swatches}>
-            {ACCENT_PRESETS.map((preset) => (
-              <button
-                key={preset.id}
-                type="button"
-                className={`${styles.swatch} ${(settings.accentPreset || 'crimson') === preset.id ? styles.swatchActive : ''}`}
-                onClick={() => void onSettingsPatch({ accentPreset: preset.id })}
-              >
-                <span className={styles.swatchDot} style={{ background: preset.color }} />
-                {preset.label}
-              </button>
-            ))}
+            <strong>System Theme & Accent</strong>
+            <span>Light/dark mode and accent color follow your operating system automatically.</span>
           </div>
         </div>
 

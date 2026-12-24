@@ -8,13 +8,18 @@
 
 // ── Palette ────────────────────────────────────────────────────────────────
 // Colours are CSS custom properties (not compile-time hex) so the theme
-// can switch at runtime: `:root` is the brand-blended dark palette,
+// can switch at runtime: `:root` is the dark palette,
 // `:root[data-theme='light']` the light counterpart. The SCSS variables
 // below just reference them, so existing `t.$color-*` usages themable.
 //
-// Brand basis (branding kit logo tiles): deep tile #131627 → #090B12,
-// stroke gradient sky #38BDF8 → indigo #818CF8 → rose #F43F5E; light
-// tile #FFFFFF → #E2E8F0 with deeper #0284C7 / #E11D48 / #6366F1.
+// The ENTIRE palette is derived from the platform/system (org device-theme
+// standard, ported from NH Reader): surfaces, text, borders and frames are
+// color-mix derivations of the Canvas/CanvasText system keywords — the OS
+// supplies the anchors (and, on Windows, the bridge overrides them inline
+// with exact UISettings Background/Foreground values). Accent comes from
+// the AccentColor system keyword, overridden live by the bridge's Rust
+// `system_accent` read. Only semantic success/warning/danger remain
+// per-platform hexes, plus radii/fonts/button sizes.
 
 $color-bg: var(--color-bg); // app background — deepest layer
 $color-bg-raised: var(--color-bg-raised); // panels, sidebars
@@ -26,7 +31,7 @@ $color-on-accent: var(--color-on-accent); // text on accent-filled controls
 $color-border: var(--color-border); // hairline separators
 $color-border-strong: var(--color-border-strong);
 
-// Brand accent
+// System accent (no preset picker — the OS accent always wins)
 $color-accent: var(--color-accent);
 $color-accent-hover: var(--color-accent-hover);
 $color-accent-deep: var(--color-accent-deep); // installer gradient base (modern-XP)
@@ -54,32 +59,32 @@ $color-text-subtle: var(--color-text-subtle);
 $color-text-disabled: var(--color-text-disabled);
 
 :root {
-  --color-bg: #090b12;
-  --color-bg-raised: #10131f;
-  --color-surface: #141827;
-  --color-surface-hover: #1b2033;
-  --color-surface-active: #232942;
-  --color-on-accent: #0b1020;
-  --color-border: rgba(148, 163, 184, 0.12);
-  --color-border-strong: rgba(148, 163, 184, 0.26);
-  --color-accent: #f43f5e;
-  --color-accent-hover: #fb7185;
-  --color-accent-deep: #be123c;
-  --color-accent-soft: rgba(244, 63, 94, 0.14);
-  --color-accent-text: #fda4af;
-  --color-blue: #38bdf8;
-  --color-indigo: #818cf8;
-  --color-success: #86efac;
-  --color-warning: #fcd34d;
-  --color-danger: #f87171;
-  --color-text: #f8fafc;
-  --color-text-muted: #b6becf;
-  --color-text-subtle: #94a3b8;
-  --color-text-disabled: #64748b;
-  --frame-from: #170d18;
-  --frame-to: #0d0d14;
-  --bar-edge-dark: rgba(0, 0, 0, 0.55);
-  --bar-edge-light: rgba(248, 250, 252, 0.08);
+  --color-bg: Canvas;
+  --color-bg-raised: color-mix(in srgb, Canvas 92%, CanvasText);
+  --color-surface: color-mix(in srgb, Canvas 88%, CanvasText);
+  --color-surface-hover: color-mix(in srgb, Canvas 84%, CanvasText);
+  --color-surface-active: color-mix(in srgb, Canvas 80%, CanvasText);
+  --color-on-accent: AccentColorText;
+  --color-border: color-mix(in srgb, CanvasText 10%, transparent);
+  --color-border-strong: color-mix(in srgb, CanvasText 22%, transparent);
+  --color-accent: AccentColor;
+  --color-accent-hover: color-mix(in srgb, AccentColor 88%, white);
+  --color-accent-deep: color-mix(in srgb, AccentColor 86%, black);
+  --color-accent-soft: color-mix(in srgb, AccentColor 16%, transparent);
+  --color-accent-text: AccentColor;
+  --color-blue: LinkText;
+  --color-indigo: color-mix(in srgb, AccentColor 55%, LinkText);
+  --color-success: #6ccb5f;
+  --color-warning: #fce100;
+  --color-danger: #ff99a4;
+  --color-text: CanvasText;
+  --color-text-muted: color-mix(in srgb, CanvasText 72%, Canvas);
+  --color-text-subtle: color-mix(in srgb, CanvasText 52%, Canvas);
+  --color-text-disabled: color-mix(in srgb, CanvasText 36%, Canvas);
+  --frame-from: color-mix(in srgb, Canvas 94%, CanvasText);
+  --frame-to: Canvas;
+  --bar-edge-dark: rgba(0, 0, 0, 0.4);
+  --bar-edge-light: rgba(255, 255, 255, 0.07);
   --gradient-panel: linear-gradient(180deg, var(--color-bg-raised), var(--color-surface));
   --gradient-gloss: linear-gradient(180deg, rgba(255,255,255,0.12) 0%, rgba(255,255,255,0.03) 45%, rgba(0,0,0,0.08) 100%);
   --gradient-gloss-strong: linear-gradient(180deg, rgba(255,255,255,0.20) 0%, rgba(255,255,255,0.05) 45%, rgba(0,0,0,0.10) 100%);
@@ -100,43 +105,113 @@ $color-text-disabled: var(--color-text-disabled);
 }
 
 :root[data-theme='light'] {
-  --color-bg: #eef1f7;
-  --color-bg-raised: #ffffff;
-  --color-surface: #e6ebf3;
-  --color-surface-hover: #dbe3ef;
-  --color-surface-active: #c9d4e6;
-  --color-on-accent: #ffffff;
-  --color-border: rgba(71, 85, 105, 0.16);
-  --color-border-strong: rgba(71, 85, 105, 0.32);
-  --color-accent: #e11d48;
-  --color-accent-hover: #be123c;
-  --color-accent-deep: #9f1239;
-  --color-accent-soft: rgba(225, 29, 72, 0.1);
-  --color-accent-text: #be123c;
-  --color-blue: #0284c7;
-  --color-indigo: #6366f1;
-  --color-success: #16a34a;
-  --color-warning: #d97706;
-  --color-danger: #dc2626;
-  --color-text: #131627;
-  --color-text-muted: #475569;
-  --color-text-subtle: #64748b;
-  --color-text-disabled: #94a3b8;
-  --frame-from: #e2e8f0;
-  --frame-to: #f8fafc;
-  --bar-edge-dark: rgba(15, 23, 42, 0.18);
-  --bar-edge-light: rgba(255, 255, 255, 0.85);
+  // Dimmed light mode: stock light Canvas is often full-bright white and
+  // eye-straining. Mix Canvas toward CanvasText (both system anchors, no
+  // hardcoded hex) to take ~10% luminance off every level while
+  // preserving the existing elevation ordering; text stays pure
+  // CanvasText so contrast remains high.
+  --color-bg: color-mix(in srgb, Canvas 90%, CanvasText);
+  --color-bg-raised: color-mix(in srgb, Canvas 86%, CanvasText);
+  --color-surface: color-mix(in srgb, Canvas 90%, CanvasText);
+  --color-surface-hover: color-mix(in srgb, Canvas 85%, CanvasText);
+  --color-surface-active: color-mix(in srgb, Canvas 81%, CanvasText);
+  --color-on-accent: AccentColorText;
+  --color-border: color-mix(in srgb, CanvasText 10%, transparent);
+  --color-border-strong: color-mix(in srgb, CanvasText 22%, transparent);
+  --color-accent: AccentColor;
+  --color-accent-hover: color-mix(in srgb, AccentColor 92%, black);
+  --color-accent-deep: color-mix(in srgb, AccentColor 86%, black);
+  --color-accent-soft: color-mix(in srgb, AccentColor 10%, transparent);
+  --color-accent-text: AccentColor;
+  --color-blue: LinkText;
+  --color-indigo: color-mix(in srgb, AccentColor 55%, LinkText);
+  --color-success: #0f7b0f;
+  --color-warning: #9d5d00;
+  --color-danger: #c50f1f;
+  --color-text: CanvasText;
+  --color-text-muted: color-mix(in srgb, CanvasText 72%, Canvas);
+  --color-text-subtle: color-mix(in srgb, CanvasText 52%, Canvas);
+  --color-text-disabled: color-mix(in srgb, CanvasText 36%, Canvas);
+  --frame-from: color-mix(in srgb, Canvas 88%, CanvasText);
+  --frame-to: Canvas;
+  --bar-edge-dark: rgba(0, 0, 0, 0.12);
+  --bar-edge-light: rgba(255, 255, 255, 0.7);
+}
+
+// ── Per-platform native palettes ────────────────────────────────────────────
+// Surfaces/text/borders/frames derive from the system anchors
+// (Canvas/CanvasText) in the base blocks above; platform blocks
+// carry only fonts, radii, button sizes and semantic colors.
+
+:root[data-platform='darwin'] {
+  --radius-sm: 5px;
+  --radius-md: 10px;
+  --radius-lg: 10px;
+  --radius-xl: 14px;
+  --color-success: #30d158;
+  --color-warning: #ffd60a;
+  --color-danger: #ff453a;
+}
+:root[data-platform='darwin'][data-theme='light'] {
+  --color-success: #248a3d;
+  --color-warning: #b25e00;
+  --color-danger: #d70015;
+}
+
+:root[data-platform='linux'] {
+  --radius-sm: 6px;
+  --radius-md: 12px;
+  --radius-lg: 12px;
+  --radius-xl: 18px;
+  --color-success: #57e389;
+  --color-warning: #f8e45c;
+  --color-danger: #ff7b72;
+}
+:root[data-platform='linux'][data-theme='light'] {
+}
+
+:root[data-platform='android'] {
+  --btn-h: 40px;
+  --btn-px: 20px;
+  --radius-sm: 12px;
+  --radius-md: 16px;
+  --radius-lg: 20px;
+  --radius-xl: 28px;
+  --color-success: #7dd87d;
+  --color-warning: #e8c96a;
+  --color-danger: #ffb4ab;
+}
+:root[data-platform='android'][data-theme='light'] {
+  --color-success: #146c2e;
+  --color-warning: #8a6100;
+  --color-danger: #b3261e;
+}
+
+:root[data-platform='ios'] {
+  --btn-h: 34px;
+  --btn-px: 18px;
+  --radius-sm: 10px;
+  --radius-md: 14px;
+  --radius-lg: 16px;
+  --radius-xl: 20px;
+  --color-success: #30d158;
+  --color-warning: #ffd60a;
+  --color-danger: #ff453a;
+}
+:root[data-platform='ios'][data-theme='light'] {
+  --color-success: #248a3d;
+  --color-warning: #b25e00;
+  --color-danger: #d70015;
 }
 
 // ── Typography ─────────────────────────────────────────────────────────────
 
-// Modern-XP type (softened classic XP): Tahoma is the XP UI face
-// (8–11pt per the XP Visual Guidelines); Segoe UI/system-ui are the
-// modern fallbacks where Tahoma is absent (macOS/Linux).
-$font-sans: Tahoma, 'Segoe UI', system-ui, -apple-system, 'Helvetica Neue', sans-serif;
-// Display/headings/titlebar: Trebuchet MS is the Luna title-bar face.
-$font-display: 'Trebuchet MS', Tahoma, 'Segoe UI', system-ui, -apple-system, sans-serif;
-$font-mono: 'Cascadia Code', ui-monospace, 'SF Mono', Menlo, monospace;
+// System-provided type: fonts come from the OS itself via the
+// system-ui / ui-monospace generics — never hardcoded family names.
+// Display headings use the same system family at heavier weights.
+$font-sans: var(--font-sans);
+$font-display: var(--font-display);
+$font-mono: var(--font-mono);
 
 $font-size-xs: 0.6875rem; // 11px
 $font-size-sm: 0.8125rem; // 13px
@@ -169,11 +244,40 @@ $space-12: 3rem;
 
 // ── Radii ──────────────────────────────────────────────────────────────────
 
-$radius-sm: 4px;
-$radius-md: 8px;
-$radius-lg: 12px;
-$radius-xl: 16px;
+// Radii are CSS custom properties (like the palette) so each platform
+// can apply its own corner standard at runtime via `data-platform`.
+// Base below is the Windows values.
+$radius-sm: var(--radius-sm);
+$radius-md: var(--radius-md);
+$radius-lg: var(--radius-lg);
+$radius-xl: var(--radius-xl);
 $radius-full: 999px;
+
+:root {
+  --font-sans: system-ui, sans-serif;
+  --font-display: system-ui, sans-serif;
+  --font-mono: ui-monospace, monospace;
+  --radius-sm: 4px;
+  --radius-md: 8px;
+  --radius-lg: 8px;
+  --radius-xl: 8px;
+  // Native form controls (checkbox/radio/select) take the accent too.
+  accent-color: var(--color-accent);
+}
+
+// ── Standard button size (device-themed) ──────────────────────────────────
+// ONE uniform action-button spec token set (per-platform heights:
+// desktop 32px, Material 40px, iOS 34px). Module stylesheets size
+// buttons from these tokens instead of per-module padding inventions.
+$btn-height: var(--btn-h);
+$btn-padding-x: var(--btn-px);
+$btn-font-size: var(--btn-fs);
+
+:root {
+  --btn-h: 32px;
+  --btn-px: 16px;
+  --btn-fs: 14px;
+}
 
 // ── Elevation ──────────────────────────────────────────────────────────────
 
@@ -194,18 +298,18 @@ $shadow-inset-pressed: var(--shadow-inset-pressed);
   --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.32);
   --shadow-md: 0 4px 12px rgba(0, 0, 0, 0.4);
   --shadow-lg: 0 12px 32px rgba(0, 0, 0, 0.5);
-  --shadow-accent: 0 0 0 1px rgba(244, 63, 94, 0.35), 0 4px 16px rgba(244, 63, 94, 0.18);
-  --shadow-inset-bevel: inset 0 2px 5px rgba(0, 0, 0, 0.45), inset 0 -1px 0 rgba(248, 250, 252, 0.10);
-  --shadow-inset-pressed: inset 0 2px 4px rgba(0, 0, 0, 0.4), inset 0 -1px 0 rgba(248, 250, 252, 0.04);
+  --shadow-accent: 0 0 0 1px color-mix(in srgb, AccentColor 35%, transparent), 0 4px 16px color-mix(in srgb, AccentColor 18%, transparent);
+  --shadow-inset-bevel: inset 0 1px 0 rgba(255, 255, 255, 0.06), inset 0 -1px 0 rgba(0, 0, 0, 0.35);
+  --shadow-inset-pressed: inset 0 1px 2px rgba(0, 0, 0, 0.35);
 }
 
 :root[data-theme='light'] {
   --shadow-sm: 0 1px 2px rgba(15, 23, 42, 0.08);
   --shadow-md: 0 4px 12px rgba(15, 23, 42, 0.12);
   --shadow-lg: 0 12px 32px rgba(15, 23, 42, 0.16);
-  --shadow-accent: 0 0 0 1px rgba(225, 29, 72, 0.3), 0 4px 16px rgba(225, 29, 72, 0.14);
-  --shadow-inset-bevel: inset 0 2px 5px rgba(15, 23, 42, 0.16), inset 0 -1px 0 rgba(255, 255, 255, 0.75);
-  --shadow-inset-pressed: inset 0 2px 4px rgba(15, 23, 42, 0.12), inset 0 -1px 0 rgba(255, 255, 255, 0.5);
+  --shadow-accent: 0 0 0 1px color-mix(in srgb, AccentColor 30%, transparent), 0 4px 16px color-mix(in srgb, AccentColor 14%, transparent);
+  --shadow-inset-bevel: inset 0 1px 0 rgba(255, 255, 255, 0.6), inset 0 -1px 0 rgba(0, 0, 0, 0.08);
+  --shadow-inset-pressed: inset 0 1px 2px rgba(0, 0, 0, 0.12);
 }
 
 // ── Modern-XP gradients (softened Luna recipes) ─────────────────────────────

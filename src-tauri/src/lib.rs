@@ -287,6 +287,8 @@ pub fn run() {
             store::secure_get,
             store::secure_set,
             store::secure_delete,
+            store::system_accent,
+            store::system_colors,
             // LZ template data-layer commands (see commands.rs).
             commands::http_request,
             commands::open_web_window,

@@ -308,7 +308,6 @@ export interface LibraryGame {
   notes?: string;
 }
 
-export type AccentPreset = 'crimson' | 'cyan' | 'violet' | 'emerald' | 'amber';
 export type ViewMode = 'grid' | 'list';
 
 export interface DeveloperItem {
@@ -380,7 +379,6 @@ export interface AppSettings {
   desktopNotifications: boolean;
   autoCheckUpdatesOnLaunch: boolean;
   scheduledUpdates: ScheduledUpdate[];
-  accentPreset: AccentPreset;
   viewMode: ViewMode;
   privacyPinEnabled: boolean;
   globalExcludedTags: string[];

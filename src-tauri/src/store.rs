@@ -209,3 +209,138 @@ pub async fn secure_set(
 pub async fn secure_delete(state: State<'_, CacheWorker>, key: String) -> Result<(), String> {
     state.delete("secure", key).await
 }
+
+/// The OS accent color as `#RRGGBB` for the caller's theme, read
+/// live from the platform's documented system API on every call
+/// (nothing cached or hardcoded app-side; the bridge re-reads on
+/// theme flip and window focus):
+/// - Windows: WinRT `UISettings.GetColorValue` — AccentDark1 in light
+///   mode, AccentLight1 in dark mode (the WPF-UI production pattern).
+///   Fallback: `AccentColor` DWORD under
+///   `HKCU\Software\Microsoft\Windows\DWM`, decoded ABGR
+///   (R = lowest byte — WPF-UI `UnsafeNativeMethods.GetAccentColor`).
+/// - macOS: `defaults read -g AppleAccentColor` index mapped to the
+///   per-theme Apple system colors (absent/-2 = default blue).
+/// - Linux: GNOME `org.gnome.desktop.interface accent-color` via
+///   `gsettings`, mapped to the exact libadwaita AccentColor hexes.
+/// - Android/iOS: no sandbox-readable accent from Rust (Android
+///   dynamic color lives in the platform palette APIs, iOS tint is
+///   system blue) — `None`; the webview's CSS `AccentColor` system
+///   keyword supplies the system accent there instead.
+#[tauri::command]
+pub async fn system_accent(_light: bool) -> Option<String> {
+    #[cfg(target_os = "windows")]
+    {
+        use windows::UI::ViewManagement::{UIColorType, UISettings};
+        if let Ok(settings) = UISettings::new() {
+            let ty = if _light {
+                UIColorType::AccentDark1
+            } else {
+                UIColorType::AccentLight1
+            };
+            if let Ok(c) = settings.GetColorValue(ty) {
+                return Some(format!("#{:02X}{:02X}{:02X}", c.R, c.G, c.B));
+            }
+        }
+        use winreg::enums::HKEY_CURRENT_USER;
+        use winreg::RegKey;
+        let hkcu = RegKey::predef(HKEY_CURRENT_USER);
+        if let Ok(dwm) = hkcu.open_subkey(r"Software\Microsoft\Windows\DWM") {
+            if let Ok(v) = dwm.get_value::<u32, _>("AccentColor") {
+                // ABGR: alpha in the top byte, then blue, green, red.
+                let r = v & 0xFF;
+                let g = (v >> 8) & 0xFF;
+                let b = (v >> 16) & 0xFF;
+                if (r | g | b) != 0 {
+                    return Some(format!("#{r:02X}{g:02X}{b:02X}"));
+                }
+            }
+        }
+        None
+    }
+    #[cfg(target_os = "macos")]
+    {
+        let out = std::process::Command::new("defaults")
+            .args(["read", "-g", "AppleAccentColor"])
+            .output()
+            .ok()?;
+        let text = String::from_utf8_lossy(&out.stdout);
+        let idx: i32 = text.trim().parse().ok()?;
+        // Apple system colors, (light, dark) per accent index.
+        let (light_hex, dark_hex) = match idx {
+            -1 => ("#8E8E93", "#98989F"), // graphite
+            0 => ("#FF3B30", "#FF453A"),  // red
+            1 => ("#FF9500", "#FF9F0A"),  // orange
+            2 => ("#FFCC00", "#FFD60A"),  // yellow
+            3 => ("#34C759", "#30D158"),  // green
+            5 => ("#AF52DE", "#BF5AF2"),  // purple
+            6 => ("#FF2D55", "#FF375F"),  // pink
+            _ => ("#007AFF", "#0A84FF"),  // 4 / -2 / absent: blue
+        };
+        Some(if _light { light_hex } else { dark_hex }.to_string())
+    }
+    #[cfg(target_os = "linux")]
+    {
+        let out = std::process::Command::new("gsettings")
+            .args(["get", "org.gnome.desktop.interface", "accent-color"])
+            .output()
+            .ok()?;
+        let text = String::from_utf8_lossy(&out.stdout);
+        let name = text.trim().trim_matches('\'');
+        // Exact libadwaita AccentColor hexes (libadwaita-rs docs).
+        let hex = match name {
+            "blue" => "#3584e4",
+            "teal" => "#2190a4",
+            "green" => "#3a944a",
+            "yellow" => "#c88800",
+            "orange" => "#ed5b00",
+            "red" => "#e62d42",
+            "pink" => "#d56199",
+            "purple" => "#9141ac",
+            "slate" => "#6f8396",
+            _ => return None,
+        };
+        Some(hex.to_string())
+    }
+    #[cfg(not(any(target_os = "windows", target_os = "macos", target_os = "linux")))]
+    {
+        None
+    }
+}
+
+/// System background/foreground anchor colors for the caller's theme,
+/// used by the bridge to derive the whole palette from the platform
+/// (surfaces/text/borders are mixes of these two). Windows: WinRT
+/// `UISettings` Background/Foreground (theme-aware, documented API).
+/// Other platforms: `None` — their native webviews resolve the CSS
+/// `Canvas`/`CanvasText` system keywords to the same anchors.
+#[derive(serde::Serialize)]
+pub struct SystemColors {
+    pub background: String,
+    pub foreground: String,
+}
+
+#[tauri::command]
+pub async fn system_colors(light: bool) -> Option<SystemColors> {
+    let _ = light;
+    #[cfg(target_os = "windows")]
+    {
+        use windows::UI::ViewManagement::{UIColorType, UISettings};
+        if let Ok(settings) = UISettings::new() {
+            if let (Ok(bg), Ok(fg)) = (
+                settings.GetColorValue(UIColorType::Background),
+                settings.GetColorValue(UIColorType::Foreground),
+            ) {
+                return Some(SystemColors {
+                    background: format!("#{:02X}{:02X}{:02X}", bg.R, bg.G, bg.B),
+                    foreground: format!("#{:02X}{:02X}{:02X}", fg.R, fg.G, fg.B),
+                });
+            }
+        }
+        None
+    }
+    #[cfg(not(target_os = "windows"))]
+    {
+        None
+    }
+}

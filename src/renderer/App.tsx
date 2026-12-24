@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type MouseEvent as ReactMouseEvent, type ReactNode } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type MouseEvent as ReactMouseEvent, type ReactNode } from 'react';
 import {
   ArrowLeft,
   Download,
@@ -28,34 +28,6 @@ import { DownloadsPage } from './pages/DownloadsPage';
 import { SettingsPage } from './pages/SettingsPage';
 import appIcon from './assets/app-icon.png';
 
-/** Accent preset triplets applied as CSS variables on the shell. */
-const ACCENT_VARS: Record<string, Record<string, string>> = {
-  crimson: {},
-  cyan: {
-    '--color-accent': '#22b8cf',
-    '--color-accent-hover': '#4fd4e8',
-    '--color-accent-soft': 'rgba(34, 184, 207, 0.14)',
-    '--color-accent-text': '#7be4f5',
-  },
-  violet: {
-    '--color-accent': '#a855f7',
-    '--color-accent-hover': '#bf7dfa',
-    '--color-accent-soft': 'rgba(168, 85, 247, 0.14)',
-    '--color-accent-text': '#d8b4fe',
-  },
-  emerald: {
-    '--color-accent': '#10b981',
-    '--color-accent-hover': '#34d399',
-    '--color-accent-soft': 'rgba(16, 185, 129, 0.14)',
-    '--color-accent-text': '#6ee7b7',
-  },
-  amber: {
-    '--color-accent': '#f59e0b',
-    '--color-accent-hover': '#fbbf24',
-    '--color-accent-soft': 'rgba(245, 158, 11, 0.14)',
-    '--color-accent-text': '#fcd34d',
-  },
-};
 import { Button } from './components/ui/Button';
 import { useIsMobile } from './app/useIsMobile';
 import type { Route } from './routes';
@@ -133,6 +105,20 @@ export default function App() {
     const t = setTimeout(() => setToast(null), 4000);
     return () => clearTimeout(t);
   }, [toast]);
+
+  // ── Colour scheme: always follow the OS light/dark (device-themed);
+  // the accent follows the system accent via the bridge (Rust read).
+  useEffect(() => {
+    const apply = () => {
+      document.documentElement.dataset.theme = window.matchMedia('(prefers-color-scheme: light)').matches
+        ? 'light'
+        : 'dark';
+    };
+    apply();
+    const query = window.matchMedia('(prefers-color-scheme: light)');
+    query.addEventListener('change', apply);
+    return () => query.removeEventListener('change', apply);
+  }, []);
 
   // Due scheduled updates only ever notify — installation always waits
   // for an explicit click in the Update Center (backup semantics).
@@ -330,14 +316,12 @@ export default function App() {
     event.stopPropagation();
     navigate({ page: 'settings' });
   };
-  const accentVars = ACCENT_VARS[settings?.accentPreset || 'crimson'] as CSSProperties | undefined;
-
   const isStoreSection =
     route.page === 'catalog' || route.page === 'game';
   const isAccountSection = route.page === 'settings';
 
   return (
-    <div className={styles.shell} data-sfw={sfwBlur ? 'true' : 'false'} style={accentVars} onClickCapture={handleSignedOutClickCapture}>
+    <div className={styles.shell} data-sfw={sfwBlur ? 'true' : 'false'} onClickCapture={handleSignedOutClickCapture}>
       <header className={`${styles.titlebar} ${isMobile ? styles.titlebarMobile : ''}`}>
         {!isMobile && <div className={styles.titlebarDrag} data-tauri-drag-region="true" aria-hidden="true" />}
         <div className={styles.titlebarLeft}>

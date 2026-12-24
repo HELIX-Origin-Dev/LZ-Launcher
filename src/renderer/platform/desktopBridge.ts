@@ -797,7 +797,6 @@ function defaultSettings(): AppSettings {
     desktopNotifications: false,
     autoCheckUpdatesOnLaunch: true,
     scheduledUpdates: [],
-    accentPreset: 'crimson',
     viewMode: 'grid',
     privacyPinEnabled: false,
     globalExcludedTags: [],
@@ -2603,6 +2602,240 @@ async function triggerBossKeyAction(): Promise<void> {
   }
 }
 
+// ── System accent colorization (device-themed, ported from NH Reader) ─────
+// The OS accent (Rust `system_accent` command) replaces the fixed accent
+// choices: shades are derived per resolved theme and written as inline
+// CSS vars on <html>, overriding the platform palette blocks. Recomputed
+// when data-theme flips (system light/dark) and re-read on window focus
+// so changing the OS accent while the app runs is picked up.
+
+function platformId(): string {
+  const ua = typeof navigator !== 'undefined' ? navigator.userAgent : '';
+  const platform = typeof navigator !== 'undefined' ? navigator.platform : '';
+  const hay = `${platform} ${ua}`;
+  if (/android/i.test(hay)) return 'android';
+  if (/iphone|ipad|ipod/i.test(hay)) return 'ios';
+  if (/mac/i.test(hay)) return 'darwin';
+  if (/win/i.test(hay)) return 'win32';
+  return 'linux';
+}
+
+type Rgb = { r: number; g: number; b: number };
+
+function hexToRgb(hex: string): Rgb | null {
+  const m = /^#?([0-9a-f]{6})$/i.exec(hex.trim());
+  if (!m) return null;
+  const n = parseInt(m[1], 16);
+  return { r: (n >> 16) & 0xff, g: (n >> 8) & 0xff, b: n & 0xff };
+}
+function rgbToHex({ r, g, b }: Rgb): string {
+  const p = (v: number) => Math.round(Math.max(0, Math.min(255, v))).toString(16).padStart(2, '0');
+  return `#${p(r)}${p(g)}${p(b)}`;
+}
+function mixRgb(a: Rgb, b: Rgb, t: number): Rgb {
+  return { r: a.r + (b.r - a.r) * t, g: a.g + (b.g - a.g) * t, b: a.b + (b.b - a.b) * t };
+}
+function luminance({ r, g, b }: Rgb): number {
+  const f = (v: number) => {
+    const s = v / 255;
+    return s <= 0.03928 ? s / 12.92 : Math.pow((s + 0.055) / 1.055, 2.4);
+  };
+  return 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b);
+}
+function contrast(a: Rgb, b: Rgb): number {
+  const [hi, lo] = luminance(a) >= luminance(b) ? [luminance(a), luminance(b)] : [luminance(b), luminance(a)];
+  return (hi + 0.05) / (lo + 0.05);
+}
+
+let systemAccentHex: string | null = null;
+
+// Synchronous cache of the last-read system accent (per theme — the
+// OS accent shade itself varies light/dark): applied at install
+// before the async Rust read resolves, so reloads/launches never flash
+// a stale or stylesheet color first.
+function accentCacheKey(light: boolean): string {
+  return `lz.system-accent.${light ? 'light' : 'dark'}.v1`;
+}
+function cachedAccentHex(light: boolean): string | null {
+  try {
+    const v = window.localStorage.getItem(accentCacheKey(light));
+    return v && /^#[0-9a-f]{6}$/i.test(v) ? v.toLowerCase() : null;
+  } catch {
+    return null;
+  }
+}
+function storeAccentHex(hex: string, light: boolean): void {
+  try {
+    window.localStorage.setItem(accentCacheKey(light), hex);
+  } catch {
+    // storage unavailable — live reads still apply
+  }
+}
+
+interface AccentShades {
+  accent: string;
+  hover: string;
+  deep: string;
+  text: string;
+  soft: string;
+  onAccent: string;
+}
+
+function deriveAccentShades(base: Rgb, light: boolean): AccentShades {
+  const white: Rgb = { r: 255, g: 255, b: 255 };
+  const black: Rgb = { r: 0, g: 0, b: 0 };
+  let accent: Rgb;
+  let hover: Rgb;
+  let deep: Rgb;
+  let text: Rgb;
+  let softAlpha: number;
+  // The OS accent is used as-is in both themes (the system keys already
+  // carry theme-appropriate values; re-read on every theme flip/focus —
+  // see refreshSystemAccent). Only hover/deep derivatives and a
+  // contrast-safe text shade are computed.
+  if (light) {
+    accent = base;
+    hover = mixRgb(base, white, 0.1);
+    deep = mixRgb(base, black, 0.14);
+    text = base;
+    // Accent-as-text must stay readable on the light window (#F3F3F3):
+    // darken stepwise until it clears 3.5:1.
+    const bg: Rgb = { r: 243, g: 243, b: 243 };
+    let guard = 0;
+    while (contrast(text, bg) < 3.5 && guard++ < 8) text = mixRgb(text, black, 0.12);
+    softAlpha = 0.1;
+  } else {
+    accent = base;
+    hover = mixRgb(base, white, 0.1);
+    deep = mixRgb(base, black, 0.12);
+    text = base;
+    const bg: Rgb = { r: 32, g: 32, b: 32 };
+    let guard = 0;
+    while (contrast(text, bg) < 3.5 && guard++ < 8) text = mixRgb(text, white, 0.12);
+    softAlpha = 0.16;
+  }
+  const onAccent = contrast(accent, white) >= contrast(accent, black) ? '#ffffff' : '#000000';
+  return {
+    accent: rgbToHex(accent),
+    hover: rgbToHex(hover),
+    deep: rgbToHex(deep),
+    text: rgbToHex(text),
+    soft: `rgba(${base.r}, ${base.g}, ${base.b}, ${softAlpha})`,
+    onAccent,
+  };
+}
+
+function applySystemAccent(): void {
+  if (!systemAccentHex) return;
+  const base = hexToRgb(systemAccentHex);
+  if (!base) return;
+  const light = document.documentElement.dataset.theme === 'light';
+  const shades = deriveAccentShades(base, light);
+  const root = document.documentElement.style;
+  root.setProperty('--color-accent', shades.accent, 'important');
+  root.setProperty('--color-accent-hover', shades.hover, 'important');
+  root.setProperty('--color-accent-deep', shades.deep, 'important');
+  root.setProperty('--color-accent-text', shades.text, 'important');
+  root.setProperty('--color-accent-soft', shades.soft, 'important');
+  root.setProperty('--color-on-accent', shades.onAccent, 'important');
+}
+
+interface SystemColorsReply {
+  background: string;
+  foreground: string;
+}
+
+// Whole-palette derivation from the system anchors (Windows
+// UISettings Background/Foreground via Rust; other platforms use the
+// CSS Canvas/CanvasText keywords, which resolve to the same anchors
+// in their native webviews). Mix percentages mirror _tokens.scss.
+function sysColorsCacheKey(light: boolean): string {
+  return `lz.syscolors.${light ? 'light' : 'dark'}.v1`;
+}
+
+function applySystemPalette(bgHex: string, fgHex: string, light: boolean): void {
+  const bg = hexToRgb(bgHex);
+  const fg = hexToRgb(fgHex);
+  if (!bg || !fg) return;
+  const root = document.documentElement.style;
+  const set = (name: string, value: string) => root.setProperty(name, value, 'important');
+  const mix = (t: number) => rgbToHex(mixRgb(bg, fg, t));
+  set('--color-bg', rgbToHex(bg));
+  set('--color-bg-raised', mix(light ? 0.04 : 0.08));
+  set('--color-surface', mix(light ? 0 : 0.12));
+  set('--color-surface-hover', mix(light ? 0.05 : 0.16));
+  set('--color-surface-active', mix(light ? 0.09 : 0.2));
+  set('--color-text', rgbToHex(fg));
+  set('--color-text-muted', mix(0.72));
+  set('--color-text-subtle', mix(0.52));
+  set('--color-text-disabled', mix(0.36));
+  set('--color-border', `rgba(${fg.r}, ${fg.g}, ${fg.b}, 0.1)`);
+  set('--color-border-strong', `rgba(${fg.r}, ${fg.g}, ${fg.b}, 0.22)`);
+  set('--frame-from', mix(light ? 0.12 : 0.06));
+  set('--frame-to', rgbToHex(bg));
+}
+
+function cachedSystemColors(light: boolean): SystemColorsReply | null {
+  try {
+    const raw = window.localStorage.getItem(sysColorsCacheKey(light));
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as SystemColorsReply;
+    return parsed && /^#[0-9a-f]{6}$/i.test(parsed.background) && /^#[0-9a-f]{6}$/i.test(parsed.foreground)
+      ? parsed
+      : null;
+  } catch {
+    return null;
+  }
+}
+
+async function refreshSystemAccent(): Promise<void> {
+  const light = document.documentElement.dataset.theme === 'light';
+  const hex = await invoke<string | null>('system_accent', { light }).catch(() => null);
+  if (hex && /^#[0-9a-f]{6}$/i.test(hex)) {
+    systemAccentHex = hex.toLowerCase();
+    storeAccentHex(systemAccentHex, light);
+    applySystemAccent();
+  }
+  const colors = await invoke<SystemColorsReply | null>('system_colors', { light }).catch(() => null);
+  if (colors && /^#[0-9a-f]{6}$/i.test(colors.background) && /^#[0-9a-f]{6}$/i.test(colors.foreground)) {
+    applySystemPalette(colors.background, colors.foreground, light);
+    try {
+      window.localStorage.setItem(sysColorsCacheKey(light), JSON.stringify(colors));
+    } catch {
+      // storage unavailable — live reads still apply
+    }
+  }
+}
+
+function initSystemAccent(): void {
+  const plat = document.documentElement.dataset.platform;
+  if (!plat || plat === 'tauri' || plat === 'web') {
+    document.documentElement.dataset.platform = platformId();
+  }
+  const light = document.documentElement.dataset.theme === 'light';
+  systemAccentHex = cachedAccentHex(light);
+  if (systemAccentHex) applySystemAccent();
+  const cachedColors = cachedSystemColors(light);
+  if (cachedColors) applySystemPalette(cachedColors.background, cachedColors.foreground, light);
+  void refreshSystemAccent();
+  // Theme flips change the OS accent values themselves (Windows DWM
+  // keys, macOS dark variants), so re-read from the system on every
+  // data-theme change rather than reusing the previous theme's read.
+  let themeRefreshTimer: ReturnType<typeof setTimeout> | undefined;
+  new MutationObserver(() => {
+    if (themeRefreshTimer) clearTimeout(themeRefreshTimer);
+    themeRefreshTimer = setTimeout(() => void refreshSystemAccent(), 60);
+  }).observe(document.documentElement, {
+    attributes: true,
+    attributeFilter: ['data-theme'],
+  });
+  void getCurrentWindow()
+    .onFocusChanged(({ payload: focused }) => {
+      if (focused) void refreshSystemAccent();
+    })
+    .catch(() => undefined);
+}
+
 let bridgeInstalled = false;
 
 export function installCapacitorBridge(): boolean {
@@ -2612,6 +2845,7 @@ export function installCapacitorBridge(): boolean {
 
   const platform = Capacitor.getPlatform();
   document.documentElement.dataset.platform = platform;
+  initSystemAccent();
 
   void loadJson<LewdZoneAuthState>(AUTH_CACHE_KEY, cachedAuth).then((saved) => {
     cachedAuth = saved;
