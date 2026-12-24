@@ -215,21 +215,31 @@ jobs:
           # Stage canonical asset names from lab build artifacts
           # (per-arch dirs carry the builder OUT trees).
           mkdir -p staged
-          for dir in all-artifacts/*/; do
-            [ -d "$dir" ] || continue
-            arch=$(basename "$dir"); arch=${arch#windows-}
-            # Only attach arches missing from the release (attached
-            # arches keep their existing assets untouched).
+          stage_dir() {
+            sdir="$1"; arch="$2"
             case "$arch" in
-              x64) [ "${NEED_X64:-true}" = 'true' ] || continue ;;
-              arm64) [ "${NEED_ARM64:-true}" = 'true' ] || continue ;;
-              *) continue ;;
+              x64) [ "${NEED_X64:-true}" = 'true' ] || return 0 ;;
+              arm64) [ "${NEED_ARM64:-true}" = 'true' ] || return 0 ;;
+              *) return 0 ;;
             esac
-            setup=$(find "$dir" -name '*-setup.exe' | sort | head -n 1)
-            msi=$(find "$dir" -name '*.msi' | sort | head -n 1)
+            setup=$(find "$sdir" -name '*-setup.exe' | sort | head -n 1)
+            msi=$(find "$sdir" -name '*.msi' | sort | head -n 1)
             if [ -n "$setup" ]; then cp "$setup" "staged/lz-launcher-windows-$arch-setup.exe"; fi
             if [ -n "$msi" ]; then cp "$msi" "staged/lz-launcher-windows-$arch.msi"; fi
+          }
+          # gh run download -p windows extracts under all-artifacts/windows/<arch>/
+          for dir in all-artifacts/*/; do
+            [ -d "$dir" ] || continue
+            base=$(basename "$dir")
+            if [ "$base" = 'windows' ]; then
+              for sub in "$dir"/*/; do [ -d "$sub" ] || continue; stage_dir "$sub" "$(basename "$sub")"; done
+            else
+              stage_dir "$dir" "${base#windows-}"
+            fi
           done
+          # Fail loudly if a needed arch staged nothing (no silent green).
+          if [ "${NEED_X64:-true}" = 'true' ] && ! ls staged/*-windows-x64* >/dev/null 2>&1; then echo "::error::windows x64 needed but nothing staged from lab artifacts"; exit 1; fi
+          if [ "${NEED_ARM64:-true}" = 'true' ] && ! ls staged/*-windows-arm64* >/dev/null 2>&1; then echo "::error::windows arm64 needed but nothing staged from lab artifacts"; exit 1; fi
           FILES=$(find staged -type f | sort)
           echo "built files:"; echo "$FILES"
           if [ -n "$FILES" ]; then
@@ -394,21 +404,30 @@ jobs:
           # Stage canonical asset names from lab build artifacts
           # (per-arch dirs carry the builder OUT trees).
           mkdir -p staged
-          for dir in all-artifacts/*/; do
-            [ -d "$dir" ] || continue
-            arch=$(basename "$dir"); arch=${arch#linux-}
-            # Only attach arches missing from the release (attached
-            # arches keep their existing assets untouched).
+          stage_dir() {
+            sdir="$1"; arch="$2"
             case "$arch" in
-              x64) [ "${NEED_X64:-true}" = 'true' ] || continue ;;
-              arm64) [ "${NEED_ARM64:-true}" = 'true' ] || continue ;;
-              *) continue ;;
+              x64) [ "${NEED_X64:-true}" = 'true' ] || return 0 ;;
+              arm64) [ "${NEED_ARM64:-true}" = 'true' ] || return 0 ;;
+              *) return 0 ;;
             esac
             for ext in deb AppImage rpm; do
-              f=$(find "$dir" -name "*.$ext" | sort | head -n 1)
+              f=$(find "$sdir" -name "*.$ext" | sort | head -n 1)
               if [ -n "$f" ]; then cp "$f" "staged/lz-launcher-linux-$arch.$ext"; fi
             done
+          }
+          # gh run download -p linux extracts under all-artifacts/linux/<arch>/
+          for dir in all-artifacts/*/; do
+            [ -d "$dir" ] || continue
+            base=$(basename "$dir")
+            if [ "$base" = 'linux' ]; then
+              for sub in "$dir"/*/; do [ -d "$sub" ] || continue; stage_dir "$sub" "$(basename "$sub")"; done
+            else
+              stage_dir "$dir" "${base#linux-}"
+            fi
           done
+          if [ "${NEED_X64:-true}" = 'true' ] && ! ls staged/*-linux-x64* >/dev/null 2>&1; then echo "::error::linux x64 needed but nothing staged from lab artifacts"; exit 1; fi
+          if [ "${NEED_ARM64:-true}" = 'true' ] && ! ls staged/*-linux-arm64* >/dev/null 2>&1; then echo "::error::linux arm64 needed but nothing staged from lab artifacts"; exit 1; fi
           FILES=$(find staged -type f | sort)
           echo "built files:"; echo "$FILES"
           if [ -n "$FILES" ]; then
@@ -573,19 +592,28 @@ jobs:
           # Stage canonical asset names from lab build artifacts
           # (per-arch dirs carry the builder OUT trees).
           mkdir -p staged
+          stage_dir() {
+            sdir="$1"; arch="$2"
+            case "$arch" in
+              x64) [ "${NEED_X64:-true}" = 'true' ] || return 0 ;;
+              arm64) [ "${NEED_ARM64:-true}" = 'true' ] || return 0 ;;
+              *) return 0 ;;
+            esac
+            dmg=$(find "$sdir" -name '*.dmg' | sort | head -n 1)
+            if [ -n "$dmg" ]; then cp "$dmg" "staged/lz-launcher-macos-$arch.dmg"; fi
+          }
+          # gh run download -p macos extracts under all-artifacts/macos/<arch>/
           for dir in all-artifacts/*/; do
             [ -d "$dir" ] || continue
-            arch=$(basename "$dir"); arch=${arch#macos-}
-            # Only attach arches missing from the release (attached
-            # arches keep their existing assets untouched).
-            case "$arch" in
-              x64) [ "${NEED_X64:-true}" = 'true' ] || continue ;;
-              arm64) [ "${NEED_ARM64:-true}" = 'true' ] || continue ;;
-              *) continue ;;
-            esac
-            dmg=$(find "$dir" -name '*.dmg' | sort | head -n 1)
-            if [ -n "$dmg" ]; then cp "$dmg" "staged/lz-launcher-macos-$arch.dmg"; fi
+            base=$(basename "$dir")
+            if [ "$base" = 'macos' ]; then
+              for sub in "$dir"/*/; do [ -d "$sub" ] || continue; stage_dir "$sub" "$(basename "$sub")"; done
+            else
+              stage_dir "$dir" "${base#macos-}"
+            fi
           done
+          if [ "${NEED_X64:-true}" = 'true' ] && ! ls staged/*-macos-x64* >/dev/null 2>&1; then echo "::error::macos x64 needed but nothing staged from lab artifacts"; exit 1; fi
+          if [ "${NEED_ARM64:-true}" = 'true' ] && ! ls staged/*-macos-arm64* >/dev/null 2>&1; then echo "::error::macos arm64 needed but nothing staged from lab artifacts"; exit 1; fi
           FILES=$(find staged -type f | sort)
           echo "built files:"; echo "$FILES"
           if [ -n "$FILES" ]; then
