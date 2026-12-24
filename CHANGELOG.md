@@ -6,10 +6,21 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [0.11.2] - 2026-12-24
+
 ### Changed
 
-- **Release workflows rebuilt on the lab Test Matrix:** `release.yml` and the hourly `release-scan.yml` no longer build in standalone per-platform jobs; one lab reusable call (`skip_tests` release mode) builds only the platforms/arches missing from the release (one runner per platform, warnings as errors), and attach jobs stage canonical `lz-launcher-*` assets per missing arch only, so backfill runs never re-upload existing assets. `scripts/build-app.mjs` gained platform/arch/bundle forwarding for the lab legs.
+- **Device-derived theme (system palette, fonts, and accent):** the app palette now derives entirely from the operating system at runtime (CSS `Canvas`/`CanvasText`/`AccentColor` system colors with `color-mix`, plus native accent reads on Windows) and always follows the system light/dark mode — the custom accent-preset picker is removed (Settings carries a System Theme & Accent row) and fonts use system generics. Light mode is dimmed slightly toward the text color for contrast.
+- **Installer aligned on the stock maintenance template:** the custom dark NSIS template is replaced by the shared stock-scheme maintenance template (Update/Upgrade, Repair/Reinstall, Uninstall with optional delete-all-data, Portable), matching the other Taurifier apps; the installer uses the stock NSIS/MUI color scheme.
+- **App icon and branding regenerated** from the new official master artwork (`src-tauri/icons/source.png`): full `tauri icon` sets (ICO/ICNS/PNG/Square/Android/iOS), portal favicons/logos/banners, and the branding kit regenerated and verified.
+- **Release workflows are per-repo again, commands updated:** `release.yml` and the hourly `release-scan.yml` build in standalone plain-named matrix jobs per platform (Build Windows / Build Linux / Build macOS / Build Mobile, native per-arch runners, Android grouped under Build Mobile) via `scripts/build-app.mjs` Taurifier forwarding with `RUSTFLAGS=-D warnings`; release notes use the single unified Assets table with manual-build rows for missing formats, attach staging fails loudly when a needed arch stages nothing, and the publish job verifies once (typecheck + frontend build) for all legs. The lab repo carries manual-trigger DryRun copies of these workflows for testing (mutations stubbed, no releases/issues).
 - **Taurifier devDependency:** bumped to `latest` (lockfile-pinned 53.2.3), picking up the builder fixes (POSIX npm resolution, workspace install, `src-tauri/target/<channel>` output) that the previous 53.0.0 pin lacked.
+- **Hard-wrap formatter adopted:** `scripts/format-md.mjs` local copy + `format:md` script and a `format-fix` workflow keep repo markdown unwrapped (single-line prose/bullets).
+
+### Fixed
+
+- **Android Gradle warnings ported fixes:** Java 17 + Kotlin `jvmTarget` alignment and the sanctioned AGP deprecation suppressions in `scripts/android/patch-manifest.mjs`, keeping the warnings-as-errors gate green on Android.
+- **Dependabot patch-release derivation:** the version derivation now takes the numeric max of `VERSION` and `package.json` (warning on disagreement) instead of trusting `VERSION` alone, so patch releases can no longer regress the version stamps.
 
 ## [0.11.1] - 2026-12-23
 
