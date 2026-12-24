@@ -1,28 +1,34 @@
 # Release Scan — hourly backup scanner (Tauri v2 apps). Builds missing
-# legs via the lab Test Matrix (skip_tests release mode, one runner
-# per platform building only its missing arches) and attaches
-# version-free canonical assets staged from lab artifacts.
+# legs with the Tauri CLI and attaches version-free canonical assets.
+# Copy to .github/workflows/release-scan.yml, replace LZ Launcher,
+# no queue gates or staging are needed (the daily scan recovers capacity misses).
 # Schedule-only (no manual trigger): once hourly it checks the latest
-# release, builds only missing arches via the lab, attaches them, and
-# fills their rows in the single Assets table.
+# release, builds only missing assets, attaches them, and fills slots.
 # Primary packaging happens in release.yml right after publish.
 #
-# Flow (mirrors release.yml's packaging half, schedule-only):
-# - Hourly schedule (at :17 UTC); no manual trigger — manual republish
-#   goes through release.yml. Checks the latest published release.
-# - CHECK (ubuntu): resolves the target release and computes per-arch
-#   needs. When nothing is missing the whole run skips its builds.
-# - BUILD: one lab Test Matrix call (skip_tests release mode) — one
-#   runner per platform building only its missing arches. A
-#   capacity-cancelled leg (zero steps) simply stays missing; the next
-#   hourly scan retries it, and the notes carry its manual-build row.
-# - ATTACH (per-platform ubuntu jobs): each stages canonical assets for
-#   its missing arches only, recomputes SHA256SUMS, fills only its own
-#   arch rows in the single Assets table on a freshly fetched body
-#   (strict slot protocol per arch: abort that arch untouched on
-#   malformed slots, other arches proceed), and publishes the notes
-#   edit. A final report job opens ONE issue per run listing only
-#   genuinely failed legs. ATTACH-ONLY: never creates a release.
+# ONE packaging workflow per app for ALL three platforms (matrix), with
+# the isolation logic built in so platforms cannot interfere:
+# - Hourly schedule (at :17 UTC) only (schedule-only backup; no manual
+#   trigger — manual republish goes through release.yml). Checks the
+#   latest published release.
+# - CHECK (ubuntu): resolves the target release and emits a matrix with
+#   ONLY the legs whose assets are missing (per arch/platform). When
+#   nothing is missing the whole run skips its builds.
+# - NO QUEUE GATES: platforms build in parallel with no priority
+#   order — if a pool capacity-fails a leg (zero steps), its slot is
+#   noted as manual-build and the next hourly scan retries the missing
+#   assets; nothing waits on any other platform or app.
+# - BUILD: one matrix job, fail-fast false — a capacity-cancelled or
+#   failed leg never cancels other platforms/arches.
+# - ATTACH (per-platform ubuntu jobs, PARALLEL — no cross-platform
+#   chaining): each attaches its platform's assets AS SOON AS its own
+#   builds finish (never waits for other platforms),
+#   recomputes SHA256SUMS, fills only its own arch slots on a freshly
+#   fetched body (strict slot protocol per
+#   arch: abort that arch untouched on malformed slots, other arches
+#   proceed), and publishes the notes edit. A final report job opens
+#   ONE issue per run listing only genuinely failed legs. ATTACH-ONLY:
+#   never creates a release.
 
 name: Release Scan
 run-name: "Release Scan · ${{ github.event_name }} · ${{ github.ref_name }}"
@@ -59,10 +65,6 @@ jobs:
       need_linux_arm64: ${{ steps.check.outputs.need_linux_arm64 }}
       need_macos_x64: ${{ steps.check.outputs.need_macos_x64 }}
       need_macos_arm64: ${{ steps.check.outputs.need_macos_arm64 }}
-      build_platforms: ${{ steps.check.outputs.build_platforms }}
-      build_arch_windows: ${{ steps.check.outputs.build_arch_windows }}
-      build_arch_linux: ${{ steps.check.outputs.build_arch_linux }}
-      build_arch_macos: ${{ steps.check.outputs.build_arch_macos }}
       matrix_windows: ${{ steps.check.outputs.matrix_windows }}
       matrix_linux: ${{ steps.check.outputs.matrix_linux }}
       matrix_macos: ${{ steps.check.outputs.matrix_macos }}
@@ -101,23 +103,12 @@ jobs:
           LIN=$(echo "$LEGS" | jq -r '[.[] | select(.platform=="linux")] | length > 0')
           MAC=$(echo "$LEGS" | jq -r '[.[] | select(.platform=="macos")] | length > 0')
           AND=$(echo "$LEGS" | jq -r '[.[] | select(.platform=="android")] | length > 0')
-          # Per-arch needs: skipping is per-arch, never per-platform
-          # (a platform with one arch present still builds the other).
-          W64=$( { has '-windows-x64-setup\.exe$' && has '-windows-x64\.msi$'; } && echo false || echo true )
-          WARM=$( { has '-windows-arm64-setup\.exe$' && has '-windows-arm64\.msi$'; } && echo false || echo true )
-          L64=$( { has '-linux-x64\.deb$' && has '-linux-x64\.AppImage$' && has '-linux-x64\.rpm$'; } && echo false || echo true )
-          LARM=$( { has '-linux-arm64\.deb$' && has '-linux-arm64\.AppImage$' && has '-linux-arm64\.rpm$'; } && echo false || echo true )
-          M64=$( has '-macos-x64\.dmg$' && echo false || echo true )
-          MARM=$( has '-macos-arm64\.dmg$' && echo false || echo true )
-          arch_for() { # $1=x64-need $2=arm64-need -> all|x64|arm64|""
-            if [ "$1" = 'true' ] && [ "$2" = 'true' ]; then echo all;
-            elif [ "$1" = 'true' ]; then echo x64;
-            elif [ "$2" = 'true' ]; then echo arm64;
-            else echo ""; fi;
-          }
-          WIN_ARCH=$(arch_for "$W64" "$WARM")
-          LIN_ARCH=$(arch_for "$L64" "$LARM")
-          MAC_ARCH=$(arch_for "$M64" "$MARM")
+          WIN64=$(echo "$LEGS" | jq -r '[.[] | select(.platform=="windows" and .label=="x64")] | length > 0')
+          WINARM=$(echo "$LEGS" | jq -r '[.[] | select(.platform=="windows" and .label=="arm64")] | length > 0')
+          LIN64=$(echo "$LEGS" | jq -r '[.[] | select(.platform=="linux" and .label=="x64")] | length > 0')
+          LINARM=$(echo "$LEGS" | jq -r '[.[] | select(.platform=="linux" and .label=="arm64")] | length > 0')
+          MAC64=$(echo "$LEGS" | jq -r '[.[] | select(.platform=="macos" and .label=="x64")] | length > 0')
+          MACARM=$(echo "$LEGS" | jq -r '[.[] | select(.platform=="macos" and .label=="arm64")] | length > 0')
           if [ "$(echo "$LEGS" | jq -c '. | length')" -eq 0 ]; then
             echo "all platform assets already attached to $TAG — skipping builds."
             echo "skip=true" >> "$GITHUB_OUTPUT"
@@ -128,25 +119,12 @@ jobs:
           echo "need_linux=$LIN" >> "$GITHUB_OUTPUT"
           echo "need_macos=$MAC" >> "$GITHUB_OUTPUT"
           echo "need_android=$AND" >> "$GITHUB_OUTPUT"
-          echo "need_windows_x64=$W64" >> "$GITHUB_OUTPUT"
-          echo "need_windows_arm64=$WARM" >> "$GITHUB_OUTPUT"
-          echo "need_linux_x64=$L64" >> "$GITHUB_OUTPUT"
-          echo "need_linux_arm64=$LARM" >> "$GITHUB_OUTPUT"
-          echo "need_macos_x64=$M64" >> "$GITHUB_OUTPUT"
-          echo "need_macos_arm64=$MARM" >> "$GITHUB_OUTPUT"
-          echo "build_arch_windows=$WIN_ARCH" >> "$GITHUB_OUTPUT"
-          echo "build_arch_linux=$LIN_ARCH" >> "$GITHUB_OUTPUT"
-          echo "build_arch_macos=$MAC_ARCH" >> "$GITHUB_OUTPUT"
-          # Platforms with any missing arch are built (one runner per
-          # platform, building only its missing arches — see lab
-          # per-platform arch inputs).
-          PLATS=""
-          [ "$WIN" = 'true' ] && PLATS="${PLATS}windows,"
-          [ "$LIN" = 'true' ] && PLATS="${PLATS}linux,"
-          [ "$MAC" = 'true' ] && PLATS="${PLATS}macos,"
-          [ "$AND" = 'true' ] && PLATS="${PLATS}android"
-          PLATS="${PLATS%,}"
-          echo "build_platforms=$PLATS" >> "$GITHUB_OUTPUT"
+          echo "need_windows_x64=$WIN64" >> "$GITHUB_OUTPUT"
+          echo "need_windows_arm64=$WINARM" >> "$GITHUB_OUTPUT"
+          echo "need_linux_x64=$LIN64" >> "$GITHUB_OUTPUT"
+          echo "need_linux_arm64=$LINARM" >> "$GITHUB_OUTPUT"
+          echo "need_macos_x64=$MAC64" >> "$GITHUB_OUTPUT"
+          echo "need_macos_arm64=$MACARM" >> "$GITHUB_OUTPUT"
           echo "matrix_windows=$(echo "$LEGS" | jq -c '{include: [.[] | select(.platform=="windows")]}')" >> "$GITHUB_OUTPUT"
           echo "matrix_linux=$(echo "$LEGS" | jq -c '{include: [.[] | select(.platform=="linux")]}')" >> "$GITHUB_OUTPUT"
           echo "matrix_macos=$(echo "$LEGS" | jq -c '{include: [.[] | select(.platform=="macos")]}')" >> "$GITHUB_OUTPUT"
@@ -155,63 +133,376 @@ jobs:
           echo "tag=$TAG" >> "$GITHUB_OUTPUT"
 
   build-windows:
-    name: Build Windows via lab Test Matrix
+    name: Build Windows
     needs: [check]
     if: needs.check.outputs.need_windows == 'true'
-    uses: HELIX-Origin-Dev/helix-test-lab/.github/workflows/test-matrix.yml@main
-    with:
-      repository: ${{ github.repository }}
-      ref: ${{ needs.check.outputs.tag }}
-      profile: tauri
-      build_platforms: windows
-      build_arch_windows: ${{ needs.check.outputs.build_arch_windows }}
-      build_arch: all
-      skip_tests: true
-    secrets: inherit
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 120
+    env:
+      RUSTFLAGS: -D warnings
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.check.outputs.matrix_windows) }}
+    steps:
+      - name: Checkout release tag
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ needs.check.outputs.tag }}
+          token: ${{ secrets.PAT_TOKEN || secrets.GITHUB_TOKEN }}
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: lts/*
+          cache: npm
+
+      - name: Setup Rust (Tauri v2)
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.rust_target }}
+
+      - name: Cache Rust build
+        uses: actions/cache@v6
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            src-tauri/target
+          key: ${{ runner.os }}-${{ matrix.label }}-cargo-${{ hashFiles('src-tauri/Cargo.lock') }}
+          restore-keys: |
+            ${{ runner.os }}-${{ matrix.label }}-cargo-
+
+      - name: Cache installed dependencies
+        id: node_modules_cache
+        uses: actions/cache@v6
+        with:
+          path: node_modules
+          key: ${{ runner.os }}-${{ runner.arch }}-node-modules-${{ hashFiles('package-lock.json') }}
+
+      - name: Install dependencies
+        if: steps.node_modules_cache.outputs.cache-hit != 'true'
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NODE_AUTH_TOKEN }}
+        run: npm ci
+
+
+      - name: Prepare Windows Code Signing Certificate
+        shell: pwsh
+        env:
+          WINDOWS_CERTIFICATE: ${{ secrets.WINDOWS_CERTIFICATE }}
+          WINDOWS_CERTIFICATE_PASSWORD: ${{ secrets.WINDOWS_CERTIFICATE_PASSWORD }}
+          WINDOWS_CODESIGN_CERT_THUMBPRINT: ${{ secrets.WINDOWS_CODESIGN_CERT_THUMBPRINT }}
+        run: |
+          if ([string]::IsNullOrWhiteSpace($env:WINDOWS_CERTIFICATE)) {
+            Write-Warning "WINDOWS_CERTIFICATE secret is not set; Windows artifacts will be packaged unsigned."
+            exit 0
+          }
+          $cleanB64 = $env:WINDOWS_CERTIFICATE -replace '\s+', ''
+          $pfxPath = Join-Path $env:RUNNER_TEMP 'helix-origin-codesign.pfx'
+          [IO.File]::WriteAllBytes($pfxPath, [Convert]::FromBase64String($cleanB64))
+          if (-not [string]::IsNullOrWhiteSpace($env:WINDOWS_CODESIGN_CERT_THUMBPRINT)) {
+            $cert = New-Object System.Security.Cryptography.X509Certificates.X509Certificate2($pfxPath, $env:WINDOWS_CERTIFICATE_PASSWORD)
+            try {
+              $expected = ($env:WINDOWS_CODESIGN_CERT_THUMBPRINT -replace '\s+', '').ToUpperInvariant()
+              if ($cert.Thumbprint.ToUpperInvariant() -ne $expected) {
+                throw "Decoded PFX certificate thumbprint does not match WINDOWS_CODESIGN_CERT_THUMBPRINT."
+              }
+            } finally {
+              $cert.Dispose()
+            }
+          }
+          "HELIX_CODESIGN_PFX=$pfxPath" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+          "HELIX_CODESIGN_PASSWORD=$($env:WINDOWS_CERTIFICATE_PASSWORD)" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+          "HELIX_SIGNING_PREPARED=true" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+          Write-Host "Windows code signing certificate prepared."
+
+      - name: Install osslsigncode (Windows signing)
+        if: env.HELIX_SIGNING_PREPARED == 'true'
+        shell: pwsh
+        run: choco install osslsigncode -y --no-progress
+
+      - name: Install NSIS (Windows installer engine)
+        shell: pwsh
+        run: choco install nsis -y --no-progress
+
+      - name: Build & Package (Tauri bundles)
+        shell: bash
+        env:
+          PLATFORM: ${{ matrix.platform }}
+          LABEL: ${{ matrix.label }}
+          RUST_TARGET: ${{ matrix.rust_target }}
+          NODE_AUTH_TOKEN: ${{ secrets.NODE_AUTH_TOKEN }}
+        run: |
+          set -euo pipefail
+          mkdir -p release-assets
+          BUNDLE="$RUNNER_TEMP/lz-out/LZ Launcher-tauri/bundle"
+          if [ "$PLATFORM" = "windows" ]; then
+            LZ_BUILD_OUT="$RUNNER_TEMP/lz-out" node scripts/build-app.mjs -p "$PLATFORM" -a "$LABEL" --bundle-targets nsis,msi
+            cp "$BUNDLE"/nsis/*-setup.exe "release-assets/lz-launcher-windows-$LABEL-setup.exe"
+            cp "$BUNDLE"/msi/*.msi "release-assets/lz-launcher-windows-$LABEL.msi"
+            if [ "${HELIX_SIGNING_PREPARED:-}" = "true" ]; then
+              for f in release-assets/*; do
+                osslsigncode sign -pkcs12 "$HELIX_CODESIGN_PFX" -pass "$HELIX_CODESIGN_PASSWORD" -in "$f" -out "$f.signed" && mv "$f.signed" "$f"
+              done
+            fi
+          elif [ "$PLATFORM" = "linux" ]; then
+            LZ_BUILD_OUT="$RUNNER_TEMP/lz-out" node scripts/build-app.mjs -p "$PLATFORM" -a "$LABEL" --bundle-targets deb,appimage,rpm
+            cp "$BUNDLE"/deb/*.deb "release-assets/lz-launcher-linux-$LABEL.deb"
+            cp "$BUNDLE"/appimage/*.AppImage "release-assets/lz-launcher-linux-$LABEL.AppImage"
+            cp "$BUNDLE"/rpm/*.rpm "release-assets/lz-launcher-linux-$LABEL.rpm"
+          else
+            LZ_BUILD_OUT="$RUNNER_TEMP/lz-out" node scripts/build-app.mjs -p "$PLATFORM" -a "$LABEL" --bundle-targets dmg
+            cp "$BUNDLE"/dmg/*.dmg "release-assets/lz-launcher-macos-$LABEL.dmg"
+          fi
+          ls -la release-assets
+
+
+      - name: Verify Windows Code Signatures
+        if: env.HELIX_SIGNING_PREPARED == 'true'
+        shell: pwsh
+        env:
+          WINDOWS_CODESIGN_CERT_THUMBPRINT: ${{ secrets.WINDOWS_CODESIGN_CERT_THUMBPRINT }}
+        run: |
+          $files = Get-ChildItem -Path "release-assets" -Filter "*.exe" -ErrorAction SilentlyContinue
+          if (-not $files) {
+            throw "No Windows .exe artifacts found in release-assets/ to verify."
+          }
+          $expected = ($env:WINDOWS_CODESIGN_CERT_THUMBPRINT -replace '\s+', '').ToUpperInvariant()
+          foreach ($f in $files) {
+            $sig = Get-AuthenticodeSignature -LiteralPath $f.FullName
+            if ($null -eq $sig.SignerCertificate) {
+              throw "Expected signed executable but no signature found on $($f.Name) (status=$($sig.Status))."
+            }
+            if ($expected -and ($sig.SignerCertificate.Thumbprint.ToUpperInvariant() -ne $expected)) {
+              throw "Signature thumbprint mismatch on $($f.Name)."
+            }
+            Write-Host "Verified Authenticode signature on $($f.Name) (status=$($sig.Status))."
+          }
+
+      - name: Cleanup Windows Code Signing Certificate
+        if: always()
+        shell: pwsh
+        run: |
+          $pfxPath = Join-Path $env:RUNNER_TEMP 'helix-origin-codesign.pfx'
+          if (Test-Path -LiteralPath $pfxPath) {
+            Remove-Item -LiteralPath $pfxPath -Force
+          }
+
+      - name: Upload Windows Artifacts
+        if: matrix.platform == 'windows'
+        uses: actions/upload-artifact@v7
+        with:
+          name: windows-${{ matrix.label }}
+          path: release-assets/*
+          if-no-files-found: error
+
+
 
   build-linux:
-    name: Build Linux via lab Test Matrix
+    name: Build Linux
     needs: [check]
     if: needs.check.outputs.need_linux == 'true'
-    uses: HELIX-Origin-Dev/helix-test-lab/.github/workflows/test-matrix.yml@main
-    with:
-      repository: ${{ github.repository }}
-      ref: ${{ needs.check.outputs.tag }}
-      profile: tauri
-      build_platforms: linux
-      build_arch_linux: ${{ needs.check.outputs.build_arch_linux }}
-      build_arch: all
-      skip_tests: true
-    secrets: inherit
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 120
+    env:
+      RUSTFLAGS: -D warnings
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.check.outputs.matrix_linux) }}
+    steps:
+      - name: Checkout release tag
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ needs.check.outputs.tag }}
+          token: ${{ secrets.PAT_TOKEN || secrets.GITHUB_TOKEN }}
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: lts/*
+          cache: npm
+
+      - name: Setup Rust (Tauri v2)
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.rust_target }}
+
+      - name: Cache Rust build
+        uses: actions/cache@v6
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            src-tauri/target
+          key: ${{ runner.os }}-${{ matrix.label }}-cargo-${{ hashFiles('src-tauri/Cargo.lock') }}
+          restore-keys: |
+            ${{ runner.os }}-${{ matrix.label }}-cargo-
+
+      - name: Cache installed dependencies
+        id: node_modules_cache
+        uses: actions/cache@v6
+        with:
+          path: node_modules
+          key: ${{ runner.os }}-${{ runner.arch }}-node-modules-${{ hashFiles('package-lock.json') }}
+
+      - name: Install dependencies
+        if: steps.node_modules_cache.outputs.cache-hit != 'true'
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NODE_AUTH_TOKEN }}
+        run: npm ci
+
+
+
+
+
+      - name: Install Linux Tauri build dependencies
+        shell: bash
+        run: |
+          set -euo pipefail
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libgtk-3-dev libayatana-appindicator3-dev librsvg2-dev patchelf rpm
+
+      - name: Build & Package (Tauri bundles)
+        shell: bash
+        env:
+          PLATFORM: ${{ matrix.platform }}
+          LABEL: ${{ matrix.label }}
+          RUST_TARGET: ${{ matrix.rust_target }}
+          NODE_AUTH_TOKEN: ${{ secrets.NODE_AUTH_TOKEN }}
+        run: |
+          set -euo pipefail
+          mkdir -p release-assets
+          BUNDLE="$RUNNER_TEMP/lz-out/LZ Launcher-tauri/bundle"
+          if [ "$PLATFORM" = "windows" ]; then
+            LZ_BUILD_OUT="$RUNNER_TEMP/lz-out" node scripts/build-app.mjs -p "$PLATFORM" -a "$LABEL" --bundle-targets nsis,msi
+            cp "$BUNDLE"/nsis/*-setup.exe "release-assets/lz-launcher-windows-$LABEL-setup.exe"
+            cp "$BUNDLE"/msi/*.msi "release-assets/lz-launcher-windows-$LABEL.msi"
+            if [ "${HELIX_SIGNING_PREPARED:-}" = "true" ]; then
+              for f in release-assets/*; do
+                osslsigncode sign -pkcs12 "$HELIX_CODESIGN_PFX" -pass "$HELIX_CODESIGN_PASSWORD" -in "$f" -out "$f.signed" && mv "$f.signed" "$f"
+              done
+            fi
+          elif [ "$PLATFORM" = "linux" ]; then
+            LZ_BUILD_OUT="$RUNNER_TEMP/lz-out" node scripts/build-app.mjs -p "$PLATFORM" -a "$LABEL" --bundle-targets deb,appimage,rpm
+            cp "$BUNDLE"/deb/*.deb "release-assets/lz-launcher-linux-$LABEL.deb"
+            cp "$BUNDLE"/appimage/*.AppImage "release-assets/lz-launcher-linux-$LABEL.AppImage"
+            cp "$BUNDLE"/rpm/*.rpm "release-assets/lz-launcher-linux-$LABEL.rpm"
+          else
+            LZ_BUILD_OUT="$RUNNER_TEMP/lz-out" node scripts/build-app.mjs -p "$PLATFORM" -a "$LABEL" --bundle-targets dmg
+            cp "$BUNDLE"/dmg/*.dmg "release-assets/lz-launcher-macos-$LABEL.dmg"
+          fi
+          ls -la release-assets
+
+
+
+
+      - name: Upload Linux Artifacts
+        uses: actions/upload-artifact@v7
+        with:
+          name: linux-${{ matrix.label }}
+          path: release-assets/*
+          if-no-files-found: error
+
 
   build-macos:
-    name: Build macOS via lab Test Matrix
+    name: Build macOS
     needs: [check]
     if: needs.check.outputs.need_macos == 'true'
-    uses: HELIX-Origin-Dev/helix-test-lab/.github/workflows/test-matrix.yml@main
-    with:
-      repository: ${{ github.repository }}
-      ref: ${{ needs.check.outputs.tag }}
-      profile: tauri
-      build_platforms: macos
-      build_arch_macos: ${{ needs.check.outputs.build_arch_macos }}
-      build_arch: all
-      skip_tests: true
-    secrets: inherit
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 120
+    env:
+      RUSTFLAGS: -D warnings
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.check.outputs.matrix_macos) }}
+    steps:
+      - name: Checkout release tag
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ needs.check.outputs.tag }}
+          token: ${{ secrets.PAT_TOKEN || secrets.GITHUB_TOKEN }}
 
-  build-mobile:
-    name: Build mobile via lab Test Matrix
-    needs: [check]
-    if: needs.check.outputs.need_android == 'true'
-    uses: HELIX-Origin-Dev/helix-test-lab/.github/workflows/test-matrix.yml@main
-    with:
-      repository: ${{ github.repository }}
-      ref: ${{ needs.check.outputs.tag }}
-      profile: tauri
-      build_platforms: android
-      build_arch: all
-      skip_tests: true
-    secrets: inherit
+      - name: Setup Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: lts/*
+          cache: npm
+
+      - name: Setup Rust (Tauri v2)
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.rust_target }}
+
+      - name: Cache Rust build
+        uses: actions/cache@v6
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            src-tauri/target
+          key: ${{ runner.os }}-${{ matrix.label }}-cargo-${{ hashFiles('src-tauri/Cargo.lock') }}
+          restore-keys: |
+            ${{ runner.os }}-${{ matrix.label }}-cargo-
+
+      - name: Cache installed dependencies
+        id: node_modules_cache
+        uses: actions/cache@v6
+        with:
+          path: node_modules
+          key: ${{ runner.os }}-${{ runner.arch }}-node-modules-${{ hashFiles('package-lock.json') }}
+
+      - name: Install dependencies
+        if: steps.node_modules_cache.outputs.cache-hit != 'true'
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NODE_AUTH_TOKEN }}
+        run: npm ci
+
+
+
+
+
+      - name: Build & Package (Tauri bundles)
+        shell: bash
+        env:
+          PLATFORM: ${{ matrix.platform }}
+          LABEL: ${{ matrix.label }}
+          RUST_TARGET: ${{ matrix.rust_target }}
+          NODE_AUTH_TOKEN: ${{ secrets.NODE_AUTH_TOKEN }}
+        run: |
+          set -euo pipefail
+          mkdir -p release-assets
+          BUNDLE="$RUNNER_TEMP/lz-out/LZ Launcher-tauri/bundle"
+          if [ "$PLATFORM" = "windows" ]; then
+            LZ_BUILD_OUT="$RUNNER_TEMP/lz-out" node scripts/build-app.mjs -p "$PLATFORM" -a "$LABEL" --bundle-targets nsis,msi
+            cp "$BUNDLE"/nsis/*-setup.exe "release-assets/lz-launcher-windows-$LABEL-setup.exe"
+            cp "$BUNDLE"/msi/*.msi "release-assets/lz-launcher-windows-$LABEL.msi"
+            if [ "${HELIX_SIGNING_PREPARED:-}" = "true" ]; then
+              for f in release-assets/*; do
+                osslsigncode sign -pkcs12 "$HELIX_CODESIGN_PFX" -pass "$HELIX_CODESIGN_PASSWORD" -in "$f" -out "$f.signed" && mv "$f.signed" "$f"
+              done
+            fi
+          elif [ "$PLATFORM" = "linux" ]; then
+            LZ_BUILD_OUT="$RUNNER_TEMP/lz-out" node scripts/build-app.mjs -p "$PLATFORM" -a "$LABEL" --bundle-targets deb,appimage,rpm
+            cp "$BUNDLE"/deb/*.deb "release-assets/lz-launcher-linux-$LABEL.deb"
+            cp "$BUNDLE"/appimage/*.AppImage "release-assets/lz-launcher-linux-$LABEL.AppImage"
+            cp "$BUNDLE"/rpm/*.rpm "release-assets/lz-launcher-linux-$LABEL.rpm"
+          else
+            LZ_BUILD_OUT="$RUNNER_TEMP/lz-out" node scripts/build-app.mjs -p "$PLATFORM" -a "$LABEL" --bundle-targets dmg
+            cp "$BUNDLE"/dmg/*.dmg "release-assets/lz-launcher-macos-$LABEL.dmg"
+          fi
+          ls -la release-assets
+
+
+
+
+      - name: Upload macOS Artifacts
+        uses: actions/upload-artifact@v7
+        with:
+          name: macos-${{ matrix.label }}
+          path: release-assets/*
+          if-no-files-found: error
+
+
   attach-windows:
     name: Attach Windows assets and fill windows slots
     needs: [check, build-windows]
@@ -245,7 +536,7 @@ jobs:
           NEED_ARM64: ${{ needs.check.outputs.need_windows_arm64 }}
         run: |
           set -euo pipefail
-          # Stage canonical asset names from lab build artifacts
+          # Stage canonical asset names from build artifacts
           # (per-arch dirs carry the builder OUT trees).
           mkdir -p staged
           stage_dir() {
@@ -271,8 +562,8 @@ jobs:
             fi
           done
           # Fail loudly if a needed arch staged nothing (no silent green).
-          if [ "${NEED_X64:-true}" = 'true' ] && ! ls staged/*-windows-x64* >/dev/null 2>&1; then echo "::error::windows x64 needed but nothing staged from lab artifacts"; exit 1; fi
-          if [ "${NEED_ARM64:-true}" = 'true' ] && ! ls staged/*-windows-arm64* >/dev/null 2>&1; then echo "::error::windows arm64 needed but nothing staged from lab artifacts"; exit 1; fi
+          if [ "${NEED_X64:-true}" = 'true' ] && ! ls staged/*-windows-x64* >/dev/null 2>&1; then echo "::error::windows x64 needed but nothing staged from build artifacts"; exit 1; fi
+          if [ "${NEED_ARM64:-true}" = 'true' ] && ! ls staged/*-windows-arm64* >/dev/null 2>&1; then echo "::error::windows arm64 needed but nothing staged from build artifacts"; exit 1; fi
           FILES=$(find staged -type f | sort)
           echo "built files:"; echo "$FILES"
           if [ -n "$FILES" ]; then
@@ -433,7 +724,7 @@ jobs:
           NEED_ARM64: ${{ needs.check.outputs.need_linux_arm64 }}
         run: |
           set -euo pipefail
-          # Stage canonical asset names from lab build artifacts
+          # Stage canonical asset names from build artifacts
           # (per-arch dirs carry the builder OUT trees).
           mkdir -p staged
           stage_dir() {
@@ -458,8 +749,8 @@ jobs:
               stage_dir "$dir" "${base#linux-}"
             fi
           done
-          if [ "${NEED_X64:-true}" = 'true' ] && ! ls staged/*-linux-x64* >/dev/null 2>&1; then echo "::error::linux x64 needed but nothing staged from lab artifacts"; exit 1; fi
-          if [ "${NEED_ARM64:-true}" = 'true' ] && ! ls staged/*-linux-arm64* >/dev/null 2>&1; then echo "::error::linux arm64 needed but nothing staged from lab artifacts"; exit 1; fi
+          if [ "${NEED_X64:-true}" = 'true' ] && ! ls staged/*-linux-x64* >/dev/null 2>&1; then echo "::error::linux x64 needed but nothing staged from build artifacts"; exit 1; fi
+          if [ "${NEED_ARM64:-true}" = 'true' ] && ! ls staged/*-linux-arm64* >/dev/null 2>&1; then echo "::error::linux arm64 needed but nothing staged from build artifacts"; exit 1; fi
           FILES=$(find staged -type f | sort)
           echo "built files:"; echo "$FILES"
           if [ -n "$FILES" ]; then
@@ -620,7 +911,7 @@ jobs:
           NEED_ARM64: ${{ needs.check.outputs.need_macos_arm64 }}
         run: |
           set -euo pipefail
-          # Stage canonical asset names from lab build artifacts
+          # Stage canonical asset names from build artifacts
           # (per-arch dirs carry the builder OUT trees).
           mkdir -p staged
           stage_dir() {
@@ -643,8 +934,8 @@ jobs:
               stage_dir "$dir" "${base#macos-}"
             fi
           done
-          if [ "${NEED_X64:-true}" = 'true' ] && ! ls staged/*-macos-x64* >/dev/null 2>&1; then echo "::error::macos x64 needed but nothing staged from lab artifacts"; exit 1; fi
-          if [ "${NEED_ARM64:-true}" = 'true' ] && ! ls staged/*-macos-arm64* >/dev/null 2>&1; then echo "::error::macos arm64 needed but nothing staged from lab artifacts"; exit 1; fi
+          if [ "${NEED_X64:-true}" = 'true' ] && ! ls staged/*-macos-x64* >/dev/null 2>&1; then echo "::error::macos x64 needed but nothing staged from build artifacts"; exit 1; fi
+          if [ "${NEED_ARM64:-true}" = 'true' ] && ! ls staged/*-macos-arm64* >/dev/null 2>&1; then echo "::error::macos arm64 needed but nothing staged from build artifacts"; exit 1; fi
           FILES=$(find staged -type f | sort)
           echo "built files:"; echo "$FILES"
           if [ -n "$FILES" ]; then
@@ -776,9 +1067,122 @@ jobs:
 
 
 
+  build-android:
+    name: Build Android (${{ matrix.label }})
+    needs: [check]
+    if: needs.check.outputs.need_android == 'true'
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 90
+    env:
+      RUSTFLAGS: -D warnings
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.check.outputs.matrix_android) }}
+    steps:
+      - name: Checkout release tag
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ needs.check.outputs.tag }}
+          token: ${{ secrets.PAT_TOKEN || secrets.GITHUB_TOKEN }}
+
+      - name: Check Android project presence on tag
+        id: has_android
+        run: |
+          if [ -f src-tauri/tauri.conf.json ]; then
+            echo "present=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "present=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Setup Node.js
+        if: steps.has_android.outputs.present == 'true'
+        uses: actions/setup-node@v7
+        with:
+          node-version: lts/*
+          cache: npm
+
+      - name: Setup Java 21
+        if: steps.has_android.outputs.present == 'true'
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Setup Rust (Tauri v2, Android targets)
+        if: steps.has_android.outputs.present == 'true'
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-linux-android,armv7-linux-androideabi,i686-linux-android,x86_64-linux-android
+
+      - name: Accept Android SDK licenses
+        if: steps.has_android.outputs.present == 'true'
+        run: |
+          SDK_DIR="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
+          export ANDROID_HOME="$SDK_DIR"
+          export ANDROID_SDK_ROOT="$SDK_DIR"
+          echo "ANDROID_HOME=$SDK_DIR" >> "$GITHUB_ENV"
+          echo "ANDROID_SDK_ROOT=$SDK_DIR" >> "$GITHUB_ENV"
+          SDKMANAGER=$(find "$SDK_DIR/cmdline-tools" -name sdkmanager -type f 2>/dev/null | head -n 1 || true)
+          if [ -n "$SDKMANAGER" ]; then
+            yes | "$SDKMANAGER" --licenses >/dev/null 2>&1 || true
+          fi
+
+      - name: Install dependencies
+        if: steps.has_android.outputs.present == 'true'
+        env:
+          npm_config_cache: ${{ github.workspace }}/.npm-cache
+          NODE_AUTH_TOKEN: ${{ secrets.NODE_AUTH_TOKEN }}
+        run: npm ci
+
+      - name: Init Android project and patch manifest (permissions, queries, FileProvider)
+        if: steps.has_android.outputs.present == 'true'
+        shell: bash
+        run: node scripts/android/patch-manifest.mjs
+
+      - name: Build & Package Android APK
+        if: steps.has_android.outputs.present == 'true'
+        env:
+          KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          HELIX_ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          HELIX_ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          HELIX_ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          KEYSTORE_FILE=""
+          cleanup() {
+            if [ -n "$KEYSTORE_FILE" ] && [ -f "$KEYSTORE_FILE" ]; then
+              rm -f "$KEYSTORE_FILE"
+            fi
+          }
+          trap cleanup EXIT
+          [ -d src-tauri/gen/android ] || npx tauri android init
+          if [ -n "$KEYSTORE_B64" ]; then
+            KEYSTORE_FILE="$RUNNER_TEMP/helix-release.keystore"
+            printf '%s' "$KEYSTORE_B64" | base64 --decode > "$KEYSTORE_FILE"
+            export ANDROID_KEYSTORE_PATH="$KEYSTORE_FILE"
+            npx tauri android build --apk --aab
+          else
+            echo "::warning::ANDROID_KEYSTORE_BASE64 secret is not set; Android APK/AAB will be packaged without release signing."
+            npx tauri android build --apk --aab
+          fi
+          mkdir -p release-assets
+          cp "$(find src-tauri/gen/android/app/build/outputs/apk -name '*.apk' | head -n 1)" release-assets/lz-launcher-android.apk
+          cp "$(find src-tauri/gen/android/app/build/outputs/bundle -name '*.aab' | head -n 1)" release-assets/lz-launcher-android.aab
+          ls -la release-assets
+
+      - name: Upload Android Artifacts
+        if: steps.has_android.outputs.present == 'true'
+        uses: actions/upload-artifact@v7
+        with:
+          name: android-${{ matrix.label }}
+          path: release-assets/*
+          if-no-files-found: error
+
   attach-android:
     name: Attach Android assets and fill android slots
-    needs: [check, build-mobile]
+    needs: [check, build-android]
     if: always() && needs.check.outputs.need_android == 'true'
     runs-on: ubuntu-latest
     steps:
@@ -804,7 +1208,7 @@ jobs:
           TAG: ${{ needs.check.outputs.tag }}
         run: |
           set -euo pipefail
-          # Stage canonical asset names from lab build artifacts.
+          # Stage canonical asset names from build artifacts.
           mkdir -p staged
           apk=$(find all-artifacts -name '*.apk' | sort | head -n 1)
           aab=$(find all-artifacts -name '*.aab' | sort | head -n 1)
