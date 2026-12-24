@@ -354,7 +354,8 @@ jobs:
           if ([string]::IsNullOrWhiteSpace($env:WINDOWS_CODESIGN_CERT_THUMBPRINT)) { Write-Host 'WINDOWS_CODESIGN_CERT_THUMBPRINT not set; skipping inner signing config (outer osslsigncode signing still applies).'; exit 0 }
           $pwdSec = ConvertTo-SecureString $env:HELIX_CODESIGN_PASSWORD -AsPlainText -Force
           Import-PfxCertificate -FilePath $env:HELIX_CODESIGN_PFX -Password $pwdSec -CertStoreLocation Cert:\CurrentUser\My | Out-Null
-          $merge = @{ bundle = @{ windows = @{ signCommand = "pwsh -NoProfile -ExecutionPolicy Bypass -File scripts/sign-windows.ps1 -Thumbprint $env:WINDOWS_CODESIGN_CERT_THUMBPRINT -TimestampUrl http://timestamp.digicert.com -FilePath %1" } } }
+          $signScript = Join-Path $PWD 'scripts/sign-windows.ps1'
+          $merge = @{ bundle = @{ windows = @{ signCommand = "pwsh -NoProfile -ExecutionPolicy Bypass -File '$signScript' -Thumbprint $env:WINDOWS_CODESIGN_CERT_THUMBPRINT -TimestampUrl http://timestamp.digicert.com -FilePath %1" } } }
           $merge | ConvertTo-Json -Depth 5 | Set-Content -Path 'windows-signing.conf.json' -Encoding utf8
           Write-Host 'Windows inner signing configured (certificateThumbprint + timestamp).'
 
