@@ -4,6 +4,13 @@ All notable changes to **LZ Launcher** will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.11.8] - 2026-12-24
+
+### Fixed
+
+- **Custom Windows sign command skips foreign-arch PEs:** Tauri's built-in signtool signing failed the bundle on bundled ARM64 7z.dll resources when signing from the x64 runner ("file format cannot be signed because it is not recognized" — the app exe itself signed successfully first); signing now goes through `scripts/sign-windows.ps1`, which signs only host-arch PEs and skips foreign-arch payloads.
+- **Android builds retry transient Maven 429s** (3 attempts, 45s backoff — the v0.11.7 Android leg died on a Maven Central rate limit after the Rust compile succeeded), and the Android attach job fails loudly when nothing staged instead of passing with manual-build rows only.
+
 ## [0.11.7] - 2026-12-24
 
 ### Fixed
