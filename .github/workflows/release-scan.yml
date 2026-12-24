@@ -1235,15 +1235,24 @@ jobs:
             fi
           }
           trap cleanup EXIT
+          build_android_with_retry() {
+            local attempt=1
+            until npx tauri android build --apk --aab; do
+              if [ "$attempt" -ge 3 ]; then echo "::error::Android build failed after 3 attempts"; return 1; fi
+              echo "::warning::Android build attempt $attempt failed; retrying in 45s (Gradle/Maven 429s are transient)..."
+              attempt=$((attempt + 1))
+              sleep 45
+            done
+          }
           [ -d src-tauri/gen/android ] || npx tauri android init
           if [ -n "$KEYSTORE_B64" ]; then
             KEYSTORE_FILE="$RUNNER_TEMP/helix-release.keystore"
             printf '%s' "$KEYSTORE_B64" | base64 --decode > "$KEYSTORE_FILE"
             export ANDROID_KEYSTORE_PATH="$KEYSTORE_FILE"
-            npx tauri android build --apk --aab
+            build_android_with_retry
           else
             echo "::warning::ANDROID_KEYSTORE_BASE64 secret is not set; Android APK/AAB will be packaged without release signing."
-            npx tauri android build --apk --aab
+            build_android_with_retry
           fi
           mkdir -p release-assets
           cp "$(find src-tauri/gen/android/app/build/outputs/apk -name '*.apk' | head -n 1)" release-assets/lz-launcher-android.apk
