@@ -94,6 +94,25 @@ pub fn load_holiday_icon(
     }
 }
 
+/// Register the holiday-icon scheduled task (Windows only;
+/// no-op elsewhere). Complements launch-time switching: the task
+/// fires daily + at logon so shortcuts switch on variant boundary
+/// dates even when the app never launches.
+#[cfg(desktop)]
+pub fn register_holiday_icon_task<R: tauri::Runtime>(
+    app: &tauri::AppHandle<R>,
+    app_name: &str,
+) {
+    #[cfg(target_os = "windows")]
+    {
+        windows::register_holiday_icon_task(app, app_name)
+    }
+    #[cfg(not(target_os = "windows"))]
+    {
+        let _ = (app, app_name);
+    }
+}
+
 /// Point this app's shortcuts at the given exe icon index
 /// (Windows only; no-op elsewhere).
 #[cfg(desktop)]

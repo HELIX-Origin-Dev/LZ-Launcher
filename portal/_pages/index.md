@@ -14,7 +14,7 @@ hero:
       url: /user/getting-started/
       style: primary
     - label: GitHub Repository
-      url: https://github.com/HELIX-Origin-Dev/lz-launcher
+      url: https://github.com/HELIX-Origin-Dev/LZ-Launcher
 ---
 
 <p align="center">
@@ -28,7 +28,7 @@ hero:
 **LZ Launcher** is an open-source, cross-platform game storefront, multi-host download manager, and game library launcher built for [LewdZone.com](https://lewdzone.com/). It replaces ad-heavy transfer interstitials and fragmented cloud host workflows with a clean desktop interface — with optional LewdZone sign-in (username/password only; the password is never stored) to unlock community mirrors.
 
 > **Live Documentation**: [https://lz-launcher.helix-origin.club/](https://lz-launcher.helix-origin.club/)  
-> **Source Repository**: [HELIX-Origin-Dev/lz-launcher](https://github.com/HELIX-Origin-Dev/lz-launcher)
+> **Source Repository**: [HELIX-Origin-Dev/LZ-Launcher](https://github.com/HELIX-Origin-Dev/LZ-Launcher)
 
 ---
 
@@ -100,4 +100,4 @@ flowchart LR
   </a>
 </p>
 
-> **Non-Affiliation & Support Notice:** **LZ Launcher** is an independent third-party project and is **not associated with LewdZone at all**. The Discord link above is provided solely because this project provides a launcher for their service—**no support for LZ Launcher will be provided in the official LewdZone Discord without their direct consent**. For launcher issues or questions, please use [GitHub Issues](https://github.com/HELIX-Origin-Dev/lz-launcher/issues/new/choose).
+> **Non-Affiliation & Support Notice:** **LZ Launcher** is an independent third-party project and is **not associated with LewdZone at all**. The Discord link above is provided solely because this project provides a launcher for their service—**no support for LZ Launcher will be provided in the official LewdZone Discord without their direct consent**. For launcher issues or questions, please use [GitHub Issues](https://github.com/HELIX-Origin-Dev/LZ-Launcher/issues/new/choose).

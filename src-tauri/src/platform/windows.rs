@@ -157,3 +157,168 @@ pub fn update_shortcut_icon(app_name: &str, icon_index: i32) {
         }
     }
 }
+
+/// Register the holiday-icon Task Scheduler task (daily + at-logon):
+/// a shipped PowerShell script repoints this app's shortcuts at the
+/// holiday .ico on variant dates (and back to the exe default
+/// afterwards), so switching also happens on boundary days when the
+/// app itself never launches. Per-user task (InteractiveToken,
+/// least privilege — no elevation, no stored password), created
+/// from XML because schtasks/PowerShell triggers cannot express
+/// daily+logon in one task without it. Best-effort: every failure
+/// is ignored (launch-time switching in holiday.rs still applies).
+/// Re-registered idempotently (`/f`) on every launch, which also
+/// repairs a deleted task.
+pub fn register_holiday_icon_task<R: tauri::Runtime>(
+    app: &tauri::AppHandle<R>,
+    app_name: &str,
+) {
+    use std::path::PathBuf;
+    use std::process::{Command, Stdio};
+
+    let Ok(exe) = std::env::current_exe() else {
+        return;
+    };
+    let Ok(resource_dir) = app.path().resource_dir() else {
+        return;
+    };
+    let script = resource_dir.join("icons/holiday/holiday-icons.ps1");
+    if !script.exists() {
+        return;
+    }
+    let Some(sid) = current_user_sid() else {
+        return;
+    };
+    // Daily release-check state file (written by the task script,
+    // surfaced in-app later): <app_data_dir>/update-check.json.
+    let state_file = app
+        .path()
+        .app_data_dir()
+        .ok()
+        .map(|dir| dir.join("update-check.json"));
+    let xml = holiday_task_xml(&sid, &script, &exe, app_name, state_file.as_deref());
+    // schtasks /xml wants UTF-16LE with BOM.
+    let mut bytes: Vec<u8> = vec![0xFF, 0xFE];
+    for unit in xml.encode_utf16() {
+        bytes.extend_from_slice(&unit.to_le_bytes());
+    }
+    let tmp_path: PathBuf =
+        std::env::temp_dir().join(format!("holiday-task-{}.xml", std::process::id()));
+    if std::fs::write(&tmp_path, &bytes).is_err() {
+        return;
+    }
+    let task_name = format!(r"HelixOrigin\{app_name} Holiday Icons");
+    let _ = Command::new("schtasks.exe")
+        .args(["/create", "/xml"])
+        .arg(&tmp_path)
+        .args(["/tn", &task_name, "/f"])
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .status();
+    let _ = std::fs::remove_file(&tmp_path);
+}
+
+fn xml_escape(value: &str) -> String {
+    value
+        .replace('&', "&amp;")
+        .replace('<', "&lt;")
+        .replace('>', "&gt;")
+        .replace('"', "&quot;")
+}
+
+fn current_user_sid() -> Option<String> {
+    let output = std::process::Command::new("whoami.exe")
+        .args(["/user", "/fo", "csv", "/nh"])
+        .stdin(std::process::Stdio::null())
+        .output()
+        .ok()?;
+    let text = String::from_utf8_lossy(&output.stdout);
+    // CSV row: "<domain>\<user>","S-1-5-21-..." — take the SID field.
+    text.split(',')
+        .filter_map(|field| {
+            let field = field.trim().trim_matches('"');
+            field.starts_with("S-1-").then(|| field.to_string())
+        })
+        .next()
+}
+
+fn holiday_task_xml(
+    sid: &str,
+    script: &std::path::Path,
+    exe: &std::path::Path,
+    app_name: &str,
+    state_file: Option<&std::path::Path>,
+) -> String {
+    // Repo slug is per-app template data (this windows.rs is the
+    // app template's own platform module): set it to the app's
+    // official GitHub repo for the daily release check.
+    let arguments = match state_file {
+        Some(state) => format!(
+            "-NoProfile -WindowStyle Hidden -File \"{}\" -ExePath \"{}\" -AppName \"{}\" -RepoSlug \"HELIX-Origin-Dev/lz-launcher\" -CurrentVersion \"{}\" -StateFile \"{}\"",
+            xml_escape(&script.display().to_string()),
+            xml_escape(&exe.display().to_string()),
+            xml_escape(app_name),
+            env!("CARGO_PKG_VERSION"),
+            xml_escape(&state.display().to_string()),
+        ),
+        None => format!(
+            "-NoProfile -WindowStyle Hidden -File \"{}\" -ExePath \"{}\" -AppName \"{}\"",
+            xml_escape(&script.display().to_string()),
+            xml_escape(&exe.display().to_string()),
+            xml_escape(app_name),
+        ),
+    };
+    format!(
+        r#"<?xml version="1.0" encoding="UTF-16"?>
+<Task version="1.2" xmlns="http://schemas.microsoft.com/windows/2004/02/mit/task">
+  <RegistrationInfo>
+    <Description>Holiday shortcut-icon switching for {app_name} (Christmas/New Year variants, restored to default afterwards).</Description>
+  </RegistrationInfo>
+  <Triggers>
+    <CalendarTrigger>
+      <StartBoundary>2020-01-01T00:05:00</StartBoundary>
+      <Enabled>true</Enabled>
+      <ScheduleByDay>
+        <DaysInterval>1</DaysInterval>
+      </ScheduleByDay>
+    </CalendarTrigger>
+    <LogonTrigger>
+      <Enabled>true</Enabled>
+    </LogonTrigger>
+  </Triggers>
+  <Principals>
+    <Principal id="Author">
+      <UserId>{sid}</UserId>
+      <LogonType>InteractiveToken</LogonType>
+      <RunLevel>LeastPrivilege</RunLevel>
+    </Principal>
+  </Principals>
+  <Settings>
+    <MultipleInstancesPolicy>IgnoreNew</MultipleInstancesPolicy>
+    <DisallowStartIfOnBatteries>false</DisallowStartIfOnBatteries>
+    <StopIfGoingOnBatteries>false</StopIfGoingOnBatteries>
+    <AllowHardTerminate>true</AllowHardTerminate>
+    <StartWhenAvailable>true</StartWhenAvailable>
+    <RunOnlyIfNetworkAvailable>false</RunOnlyIfNetworkAvailable>
+    <IdleSettings>
+      <StopOnIdleEnd>false</StopOnIdleEnd>
+      <RestartOnIdle>false</RestartOnIdle>
+    </IdleSettings>
+    <AllowStartOnDemand>true</AllowStartOnDemand>
+    <Enabled>true</Enabled>
+    <Hidden>true</Hidden>
+    <RunOnlyIfIdle>false</RunOnlyIfIdle>
+    <WakeToRun>false</WakeToRun>
+    <ExecutionTimeLimit>PT5M</ExecutionTimeLimit>
+  </Settings>
+  <Actions Context="Author">
+    <Exec>
+      <Command>powershell.exe</Command>
+      <Arguments>{arguments}</Arguments>
+    </Exec>
+  </Actions>
+</Task>
+"#
+    )
+}

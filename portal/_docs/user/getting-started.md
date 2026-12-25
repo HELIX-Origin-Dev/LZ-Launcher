@@ -25,7 +25,7 @@ LZ Launcher works out of the box with **no account or sign-in required**. All st
 
 ## Installing the App
 
-Download the latest release package for your platform from the [GitHub Releases](https://github.com/HELIX-Origin-Dev/lz-launcher/releases) page. Asset filenames are version-free:
+Download the latest release package for your platform from the [GitHub Releases](https://github.com/HELIX-Origin-Dev/LZ-Launcher/releases) page. Asset filenames are version-free:
 
 ### Windows
 

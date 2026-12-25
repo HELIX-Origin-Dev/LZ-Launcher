@@ -1,6 +1,6 @@
 [package]
 name = "lz-launcher"
-version = "0.11.11"
+version = "0.11.12"
 description = "LZ Launcher — LewdZone desktop app built with Taurifier (Tauri v2 + React storefront UI)"
 authors = ["HELIX Origin"]
 license = "MIT"

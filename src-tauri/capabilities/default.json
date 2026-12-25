@@ -2,7 +2,9 @@
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "default",
   "description": "LZ Launcher local shell page permissions (Taurifier methods + LZ template commands). Remote (wrapped-site) content receives no Tauri IPC capabilities.",
-  "windows": ["main"],
+  "windows": [
+    "main"
+  ],
   "permissions": [
     "core:default",
     "core:window:allow-minimize",
@@ -21,14 +23,30 @@
     {
       "identifier": "fs:scope",
       "allow": [
-        { "path": "$HOME" },
-        { "path": "$HOME/**/*" },
-        { "path": "$APPDATA" },
-        { "path": "$APPDATA/**/*" },
-        { "path": "$APPLOCALDATA" },
-        { "path": "$APPLOCALDATA/**/*" },
-        { "path": "$DOWNLOAD" },
-        { "path": "$DOWNLOAD/**/*" }
+        {
+          "path": "$HOME"
+        },
+        {
+          "path": "$HOME/**/*"
+        },
+        {
+          "path": "$APPDATA"
+        },
+        {
+          "path": "$APPDATA/**/*"
+        },
+        {
+          "path": "$APPLOCALDATA"
+        },
+        {
+          "path": "$APPLOCALDATA/**/*"
+        },
+        {
+          "path": "$DOWNLOAD"
+        },
+        {
+          "path": "$DOWNLOAD/**/*"
+        }
       ]
     },
     "global-shortcut:allow-register",
@@ -36,19 +54,42 @@
     "global-shortcut:allow-is-registered",
     {
       "identifier": "opener:allow-open-url",
-      "allow": [{ "url": "https://*" }, { "url": "http://*" }]
+      "allow": [
+        {
+          "url": "https://*"
+        },
+        {
+          "url": "http://*"
+        }
+      ]
     },
     {
       "identifier": "opener:allow-open-path",
       "allow": [
-        { "path": "$HOME" },
-        { "path": "$HOME/**/*" },
-        { "path": "$APPDATA" },
-        { "path": "$APPDATA/**/*" },
-        { "path": "$APPLOCALDATA" },
-        { "path": "$APPLOCALDATA/**/*" },
-        { "path": "$DOWNLOAD" },
-        { "path": "$DOWNLOAD/**/*" }
+        {
+          "path": "$HOME"
+        },
+        {
+          "path": "$HOME/**/*"
+        },
+        {
+          "path": "$APPDATA"
+        },
+        {
+          "path": "$APPDATA/**/*"
+        },
+        {
+          "path": "$APPLOCALDATA"
+        },
+        {
+          "path": "$APPLOCALDATA/**/*"
+        },
+        {
+          "path": "$DOWNLOAD"
+        },
+        {
+          "path": "$DOWNLOAD/**/*"
+        }
       ]
     }
   ]

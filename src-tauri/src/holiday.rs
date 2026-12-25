@@ -19,6 +19,9 @@ pub enum Variant {
 impl Variant {
     /// Windows exe icon resource id (see build.rs, which embeds
     /// these via `append_rc_content` next to the app icon 32512).
+    /// Windows-only: the sole caller is platform/windows.rs, so on
+    /// every other target this would be dead code under -D warnings.
+    #[cfg(windows)]
     pub fn resource_id(self) -> u16 {
         match self {
             Variant::Christmas => 32513,
@@ -55,6 +58,9 @@ pub fn variant_for_today() -> Option<Variant> {
 /// tidies up after a holiday launch changed them.
 #[cfg(desktop)]
 pub fn apply<R: tauri::Runtime>(app: &AppHandle<R>, app_name: &str) {
+    // Windows: daily/at-logon task keeps shortcuts switched on
+    // boundary dates even when the app never launches (no-op elsewhere).
+    crate::platform::register_holiday_icon_task(app, app_name);
     let Some(variant) = variant_for_today() else {
         crate::platform::update_shortcut_icon(app_name, 0);
         return;

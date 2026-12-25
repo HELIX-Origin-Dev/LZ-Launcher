@@ -1,19 +1,19 @@
 <p align="center">
   <picture>
-    <source media="(prefers-color-scheme: light)" srcset="https://raw.githubusercontent.com/HELIX-Origin-Dev/lz-launcher/main/.github/branding/banners/readme-banner-1280x320-light.png">
-    <img src="https://raw.githubusercontent.com/HELIX-Origin-Dev/lz-launcher/main/.github/branding/banners/readme-banner-1280x320-dark.png" alt="LZ Launcher Banner" width="100%">
+    <source media="(prefers-color-scheme: light)" srcset="https://raw.githubusercontent.com/HELIX-Origin-Dev/LZ-Launcher/main/.github/branding/banners/readme-banner-1280x320-light.png">
+    <img src="https://raw.githubusercontent.com/HELIX-Origin-Dev/LZ-Launcher/main/.github/branding/banners/readme-banner-1280x320-dark.png" alt="LZ Launcher Banner" width="100%">
   </picture>
 </p>
 
 # LZ Launcher
 
 <p>
-  <a href="https://github.com/HELIX-Origin-Dev/lz-launcher/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/HELIX-Origin-Dev/lz-launcher/ci.yml?branch=main&amp;label=CI&amp;style=plastic&amp;labelColor=090b12" alt="CI" height="22" /></a>
-  <a href="https://lz-launcher.helix-origin.club/"><img src="https://img.shields.io/github/actions/workflow/status/HELIX-Origin-Dev/lz-launcher/pages.yml?branch=main&amp;label=Docs&amp;style=plastic&amp;labelColor=090b12" alt="Docs" height="22" /></a>
-  <a href="https://github.com/HELIX-Origin-Dev/lz-launcher/blob/main/LICENSE"><img src="https://img.shields.io/badge/License-MIT-38bdf8?style=plastic&amp;labelColor=090b12" alt="License: MIT" height="22" /></a>
+  <a href="https://github.com/HELIX-Origin-Dev/LZ-Launcher/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/HELIX-Origin-Dev/LZ-Launcher/ci.yml?branch=main&amp;label=CI&amp;style=plastic&amp;labelColor=090b12" alt="CI" height="22" /></a>
+  <a href="https://lz-launcher.helix-origin.club/"><img src="https://img.shields.io/github/actions/workflow/status/HELIX-Origin-Dev/LZ-Launcher/pages.yml?branch=main&amp;label=Docs&amp;style=plastic&amp;labelColor=090b12" alt="Docs" height="22" /></a>
+  <a href="https://github.com/HELIX-Origin-Dev/LZ-Launcher/blob/main/LICENSE"><img src="https://img.shields.io/badge/License-MIT-38bdf8?style=plastic&amp;labelColor=090b12" alt="License: MIT" height="22" /></a>
 </p>
 
-Cross-platform desktop storefront, multi-host download manager, and game library for [LewdZone.com](https://lewdzone.com/), built with [Taurifier](https://github.com/HELIX-Origin-Dev/taurifier) (Tauri v2 native webviews + React).
+Cross-platform desktop storefront, multi-host download manager, and game library for [LewdZone.com](https://lewdzone.com/), built with [Taurifier](https://github.com/HELIX-Origin-Dev/Taurifier) (Tauri v2 native webviews + React).
 
 LZ Launcher replaces ad-heavy transfer interstitials and fragmented cloud host workflows with a clean desktop interface: browse the LewdZone catalog, sign in optionally (username/password; remembered credentials are AES-GCM encrypted at rest with an OS-keystore device key) to unlock community mirrors, and install games through Smart Install's ranked mirrors with automatic failover. Downloads resolve fully in-process (per-host plugins for Pixeldrain, Gofile, FileKnot, Transfaze, Anonzip, Catbox) plus MEGA via megajs streaming — no popup or child windows anywhere in the download flow.
 
@@ -54,7 +54,7 @@ npm run typecheck
 npm run build
 ```
 
-Full app build, token-free via the release tarball (download `taurifier.tgz` from the [latest Taurifier GitHub Release](https://github.com/HELIX-Origin-Dev/taurifier/releases/latest) first):
+Full app build, token-free via the release tarball (download `taurifier.tgz` from the [latest Taurifier GitHub Release](https://github.com/HELIX-Origin-Dev/Taurifier/releases/latest) first):
 
 ```bash
 npm install -g ./taurifier.tgz
@@ -73,4 +73,4 @@ Documentation: <https://lz-launcher.helix-origin.club/> — source in `portal/_d
 
 ## Disclaimer
 
-LZ Launcher is an independent third-party project and is **not associated with LewdZone**. For launcher issues, use [GitHub Issues](https://github.com/HELIX-Origin-Dev/lz-launcher/issues).
+LZ Launcher is an independent third-party project and is **not associated with LewdZone**. For launcher issues, use [GitHub Issues](https://github.com/HELIX-Origin-Dev/LZ-Launcher/issues).

@@ -43,7 +43,7 @@ permissions:
 
 jobs:
   validate:
-    uses: HELIX-Origin-Dev/helix-test-lab/.github/workflows/test-matrix.yml@main
+    uses: HELIX-Origin-Dev/HELIX-Forge/.github/workflows/test-matrix.yml@main
     with:
       repository: ${{ github.repository }}
       ref: ${{ github.sha }}

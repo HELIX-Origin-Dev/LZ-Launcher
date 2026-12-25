@@ -1,9 +1,9 @@
 export const LEWDZONE_WEBSITE_URL = 'https://lewdzone.com/';
 export const LEWDZONE_SESSION_URL = 'https://lewdzone.com/api/auth/session';
 export const LEWDZONE_DISCORD_URL = 'https://discord.com/invite/yWuYPHM';
-export const LAUNCHER_REPO_URL = 'https://github.com/HELIX-Origin-Dev/lz-launcher';
+export const LAUNCHER_REPO_URL = 'https://github.com/HELIX-Origin-Dev/LZ-Launcher';
 export const LAUNCHER_ISSUES_URL =
-  'https://github.com/HELIX-Origin-Dev/lz-launcher/issues/new/choose';
+  'https://github.com/HELIX-Origin-Dev/LZ-Launcher/issues/new/choose';
 
 export const LEWDZONE_DISCORD_DISCLAIMER =
   'LZ Launcher is an independent third-party project and is not associated with or endorsed by LewdZone. No support for this launcher is provided in the official LewdZone Discord without their direct consent—please use GitHub Issues for launcher support.';

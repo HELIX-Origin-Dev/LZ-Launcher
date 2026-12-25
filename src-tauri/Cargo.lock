@@ -2677,7 +2677,7 @@ checksum = "4050469837a6ff301cd14c1f8f24f88549e6d548f24f64e2148eb0f72cebc51f"
 
 [[package]]
 name = "lz-launcher"
-version = "0.11.10"
+version = "0.11.12"
 dependencies = [
  "chrono",
  "discord-rpc-client",

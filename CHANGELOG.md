@@ -4,6 +4,21 @@ All notable changes to **LZ Launcher** will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+## [0.11.12] - 2026-12-25
+
+### Fixed
+
+- **Non-Windows compile failures:** the Windows-only holiday icon `resource_id` is now cfg-gated to Windows (it was dead code under `-D warnings` on Linux/macOS), and the mobile holiday-icon loader is cfg-gated to desktop (it referenced the desktop-only holiday module on Android/iOS). All v0.11.11 non-Windows legs failed on these; Windows was unaffected.
+- **NSIS sidebar image renders:** `nsis/sidebar.bmp` was a BITMAPV4HEADER BMP, which NSIS MUI rejects at compile time (`warning 5040: Unsupported format`) and silently drops, leaving the installer welcome page blank. The BMP is rewritten with a classic BITMAPINFOHEADER (same pixels, 164x314x24); makensis now accepts and embeds it (verified locally).
+
+### Changed
+
+- **Holiday icons also shipped as files:** the Christmas/New Year `.ico` files now ship as bundle resources alongside the exe-embedded runtime-switching resources, so Windows users can point any shortcut at a holiday icon manually. Date-based switching itself stays in the app template (no background service).
+- **Windows holiday switching via Task Scheduler:** Windows registers a per-user scheduled task (daily + at-logon, least-privilege, no elevation) on first launch; its shipped PowerShell script repoints this app's shortcuts at the holiday icon on variant dates (Christmas Dec 1–25, New Year Dec 31 + Jan 1) and back to the default afterwards — so switching happens on boundary days even when the app never launches. The NSIS uninstaller removes the task (kept across updates). The same daily task also checks the app's official GitHub repo for the latest published release and records it in an app-data state file (surfaced in-app); its desktop balloon follows the app's notification toggle (enabled-marker file) like every other notification.
+- **Build invocation cleaned up:** release legs pass `-p/-a/--bundle-targets` explicitly and `--config windows-signing.conf.json` (a plain Tauri merge config) when signing is prepared, instead of generating a consolidated `build.config.json`. Taurifier's `--config` no longer conflates builder keys with the Tauri merge.
+
 ## [0.11.11] - 2026-12-24
 
 ### Fixed
@@ -369,4 +384,4 @@ Ground-up rebuild of LZ Launcher on the HELIX Electron standard (Windows/macOS/L
 - Propagated optional Credentials Vault cookies across multi-step FileKnot and Transfaze resolution requests.
 - Cleaned stale queue IDs on download removal/clear and unified all UI accent styles onto live `--lz-accent*` CSS custom properties.
 
-[Unreleased]: https://github.com/HELIX-Origin-Dev/lz-launcher/compare/v0.3.0...HEAD [0.3.0]: https://github.com/HELIX-Origin-Dev/lz-launcher/compare/v0.2.0...v0.3.0 [0.2.0]: https://github.com/HELIX-Origin-Dev/lz-launcher/compare/v0.1.1...v0.2.0 [0.1.1]: https://github.com/HELIX-Origin-Dev/lz-launcher/compare/v0.1.0...v0.1.1 [0.1.0]: https://github.com/HELIX-Origin-Dev/lz-launcher/releases/tag/v0.1.0
+[Unreleased]: https://github.com/HELIX-Origin-Dev/LZ-Launcher/compare/v0.3.0...HEAD [0.3.0]: https://github.com/HELIX-Origin-Dev/LZ-Launcher/compare/v0.2.0...v0.3.0 [0.2.0]: https://github.com/HELIX-Origin-Dev/LZ-Launcher/compare/v0.1.1...v0.2.0 [0.1.1]: https://github.com/HELIX-Origin-Dev/LZ-Launcher/compare/v0.1.0...v0.1.1 [0.1.0]: https://github.com/HELIX-Origin-Dev/LZ-Launcher/releases/tag/v0.1.0

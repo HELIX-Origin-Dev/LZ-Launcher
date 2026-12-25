@@ -48,8 +48,8 @@ On desktop builds, **Play** (or the APK action on the card) for `.apk` titles op
 ## Reporting Issues
 
 - **Broken Game Links on LewdZone**: use the **Report Broken Link** action on the game's page in the launcher (sign-in required for the report to post).
-- **Launcher Bugs or Feature Requests**: Open an issue on [GitHub Issues](https://github.com/HELIX-Origin-Dev/lz-launcher/issues/new/choose).
-- **Security Vulnerabilities**: Follow [SECURITY.md](https://github.com/HELIX-Origin-Dev/lz-launcher/blob/main/SECURITY.md) and use GitHub Private Vulnerability Reporting.
+- **Launcher Bugs or Feature Requests**: Open an issue on [GitHub Issues](https://github.com/HELIX-Origin-Dev/LZ-Launcher/issues/new/choose).
+- **Security Vulnerabilities**: Follow [SECURITY.md](https://github.com/HELIX-Origin-Dev/LZ-Launcher/blob/main/SECURITY.md) and use GitHub Private Vulnerability Reporting.
 
 ### LewdZone Service Community
 
@@ -60,4 +60,4 @@ On desktop builds, **Play** (or the APK action on the card) for `.apk` titles op
   </a>
 </p>
 
-> **Important:** **LZ Launcher** is an independent third-party project and is **not associated with LewdZone at all**. **No support for LZ Launcher is provided in the official LewdZone Discord without their direct consent**—use [GitHub Issues](https://github.com/HELIX-Origin-Dev/lz-launcher/issues/new/choose) for all launcher support requests.
+> **Important:** **LZ Launcher** is an independent third-party project and is **not associated with LewdZone at all**. **No support for LZ Launcher is provided in the official LewdZone Discord without their direct consent**—use [GitHub Issues](https://github.com/HELIX-Origin-Dev/LZ-Launcher/issues/new/choose) for all launcher support requests.

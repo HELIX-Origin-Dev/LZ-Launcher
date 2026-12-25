@@ -17,6 +17,6 @@ Security fixes are applied on `main` and shipped in the next tagged release.
 
 Please report responsibly:
 
-- Open a **Private Security Advisory** on [GitHub Security Advisories](https://github.com/HELIX-Origin-Dev/lz-launcher/security/advisories/new).
+- Open a **Private Security Advisory** on [GitHub Security Advisories](https://github.com/HELIX-Origin-Dev/LZ-Launcher/security/advisories/new).
 - Do not publicly disclose issues before a fix is available.
 - Include your OS, LZ Launcher version, reproduction steps, and expected vs. actual behaviour. If debug logging was enabled, the app log file in the per-OS logs directory is helpful context.

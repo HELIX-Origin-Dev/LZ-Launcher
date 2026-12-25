@@ -310,7 +310,7 @@ pub fn apply_title_bar_style<'a, R: tauri::Runtime, M: Manager<R>>(
 
 /// No holiday-variant runtime icon surface on mobile (launcher
 /// icons are static; the hook is desktop-only).
-#[allow(dead_code)]
+#[cfg(desktop)]
 pub fn load_holiday_icon(
     _variant: crate::holiday::Variant,
 ) -> Option<tauri::image::Image<'static>> {
