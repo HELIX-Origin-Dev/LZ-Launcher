@@ -6,7 +6,7 @@ Cross-platform native storefront and launcher built on Tauri v2 (Rust backend + 
 
 | Area | Current State | Notes |
 | --- | --- | --- |
-| Latest Release | `v0.11.2` (shipped) | 16/16 multi-platform assets attached (`isDraft: false`, `isPrerelease: false`) |
+| Latest Release | `v0.11.2` (shipped) / `v0.11.3-rc.1` (preparing) | 16/16 assets on `v0.11.2`; `v0.11.3-rc.1` adds Games+Internet categories |
 | Engine & Runtime | ✅ Live | Tauri v2 native webviews with stock UA; React UI over `desktopBridge.ts` + Rust commands |
 | Persistence | ✅ Live | In-memory state + dedicated SQLite worker, sidecar ZIPs, AES-GCM vault |
 | Theme & UI | ✅ Live | Cross-OS device theme (incl. multi-DE Linux), login-gated SFW blur, holiday icons |

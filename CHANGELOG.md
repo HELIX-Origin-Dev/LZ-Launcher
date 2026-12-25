@@ -6,6 +6,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [0.11.3] - 2026-12-25
+
+Linux desktop menu category fix placing LZ Launcher under both Games and Internet.
+
+### Fixed
+
+- **Linux desktop menu categories:** updated the `.desktop` template, AppStream metainfo, and fallback desktop entry to declare `Categories=Game;Network;` so LZ Launcher appears under both **Games** and **Internet** on FreeDesktop/KDE menus.
+
 ## [0.11.2] - 2026-12-25
 
 ### Added
