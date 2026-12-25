@@ -766,9 +766,10 @@ jobs:
               stage_dir "$dir" "${base#windows-}"
             fi
           done
-          # Fail loudly if a needed arch staged nothing (no silent green).
-          if [ "${NEED_X64:-true}" = 'true' ] && ! ls staged/*-windows-x64* >/dev/null 2>&1; then echo "::error::windows x64 needed but nothing staged from build artifacts"; exit 1; fi
-          if [ "${NEED_ARM64:-true}" = 'true' ] && ! ls staged/*-windows-arm64* >/dev/null 2>&1; then echo "::error::windows arm64 needed but nothing staged from build artifacts"; exit 1; fi
+          # Warn instead of failing if an arch staged nothing (0-step capacity cancel);
+          # any sibling arch that built still uploads now, and the hourly backfill retries missing legs.
+          if [ "${NEED_X64:-true}" = 'true' ] && ! ls staged/*-windows-x64* >/dev/null 2>&1; then echo "::warning::windows x64 needed but nothing staged from build artifacts (leg may have capacity-cancelled; leaving for hourly backfill)"; fi
+          if [ "${NEED_ARM64:-true}" = 'true' ] && ! ls staged/*-windows-arm64* >/dev/null 2>&1; then echo "::warning::windows arm64 needed but nothing staged from build artifacts (leg may have capacity-cancelled; leaving for hourly backfill)"; fi
           FILES=$(find staged -type f | sort)
           echo "built files:"; echo "$FILES"
           if [ -n "$FILES" ]; then
@@ -964,8 +965,8 @@ jobs:
               stage_dir "$dir" "${base#linux-}"
             fi
           done
-          if [ "${NEED_X64:-true}" = 'true' ] && ! ls staged/*-linux-x64* >/dev/null 2>&1; then echo "::error::linux x64 needed but nothing staged from build artifacts"; exit 1; fi
-          if [ "${NEED_ARM64:-true}" = 'true' ] && ! ls staged/*-linux-arm64* >/dev/null 2>&1; then echo "::error::linux arm64 needed but nothing staged from build artifacts"; exit 1; fi
+          if [ "${NEED_X64:-true}" = 'true' ] && ! ls staged/*-linux-x64* >/dev/null 2>&1; then echo "::warning::linux x64 needed but nothing staged from build artifacts (leg may have capacity-cancelled; leaving for hourly backfill)"; fi
+          if [ "${NEED_ARM64:-true}" = 'true' ] && ! ls staged/*-linux-arm64* >/dev/null 2>&1; then echo "::warning::linux arm64 needed but nothing staged from build artifacts (leg may have capacity-cancelled; leaving for hourly backfill)"; fi
           FILES=$(find staged -type f | sort)
           echo "built files:"; echo "$FILES"
           if [ -n "$FILES" ]; then
@@ -1159,8 +1160,8 @@ jobs:
               stage_dir "$dir" "${base#macos-}"
             fi
           done
-          if [ "${NEED_X64:-true}" = 'true' ] && ! ls staged/*-macos-x64* >/dev/null 2>&1; then echo "::error::macos x64 needed but nothing staged from build artifacts"; exit 1; fi
-          if [ "${NEED_ARM64:-true}" = 'true' ] && ! ls staged/*-macos-arm64* >/dev/null 2>&1; then echo "::error::macos arm64 needed but nothing staged from build artifacts"; exit 1; fi
+          if [ "${NEED_X64:-true}" = 'true' ] && ! ls staged/*-macos-x64* >/dev/null 2>&1; then echo "::warning::macos x64 needed but nothing staged from build artifacts (leg may have capacity-cancelled; leaving for hourly backfill)"; fi
+          if [ "${NEED_ARM64:-true}" = 'true' ] && ! ls staged/*-macos-arm64* >/dev/null 2>&1; then echo "::warning::macos arm64 needed but nothing staged from build artifacts (leg may have capacity-cancelled; leaving for hourly backfill)"; fi
           FILES=$(find staged -type f | sort)
           echo "built files:"; echo "$FILES"
           if [ -n "$FILES" ]; then
@@ -1456,7 +1457,7 @@ jobs:
           mkdir -p staged
           apk=$(find all-artifacts -name '*.apk' | sort | head -n 1)
           aab=$(find all-artifacts -name '*.aab' | sort | head -n 1)
-          if [ -z "$apk" ] && [ -z "$aab" ]; then echo "::error::android needed but nothing staged from build artifacts"; exit 1; fi
+          if [ -z "$apk" ] && [ -z "$aab" ]; then echo "::warning::android needed but nothing staged from build artifacts (leg may have capacity-cancelled; leaving for hourly backfill)"; fi
           if [ -n "$apk" ]; then cp "$apk" staged/lz-launcher-android.apk; fi
           if [ -n "$aab" ]; then cp "$aab" staged/lz-launcher-android.aab; fi
           FILES=$(find staged -type f | sort)
