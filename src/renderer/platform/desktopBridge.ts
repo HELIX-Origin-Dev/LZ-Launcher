@@ -15,6 +15,8 @@ import { appLocalDataDir, join as pathJoin } from '@tauri-apps/api/path';
 import { getCurrentWindow } from '@tauri-apps/api/window';
 import { open as openDialog } from '@tauri-apps/plugin-dialog';
 import { openPath } from '@tauri-apps/plugin-opener';
+import { check as checkUpdater, type Update } from '@tauri-apps/plugin-updater';
+import { isPermissionGranted, requestPermission, sendNotification } from '@tauri-apps/plugin-notification';
 import { exists, mkdir, open, readDir, readFile, remove, rename, stat, writeFile } from '@tauri-apps/plugin-fs';
 import { buildZip, readZipEntry } from './zip';
 import { appendShortcut, parseShortcutsVdf, serializeShortcutsVdf, steamShortcutAppId } from './steam';
@@ -2957,6 +2959,10 @@ export function installCapacitorBridge(): boolean {
     return p.endsWith('/') ? p : `${p}/`;
   };
 
+  // The update found by the most recent check, held for installUpdate
+  // so the banner's Install button acts on exactly what was checked.
+  let pendingAppUpdate: Update | null = null;
+
   const bridge: DesktopBridge = {
     app: {
       getInfo: async () => {
@@ -2982,6 +2988,51 @@ export function installCapacitorBridge(): boolean {
       },
       quit: async () => {
         await App.exitApp();
+      },
+      checkForUpdate: async () => {
+        try {
+          const update = await checkUpdater();
+          if (!update) return null;
+          pendingAppUpdate = update;
+          return { version: update.version, notes: update.body ?? '', date: update.date ?? '' };
+        } catch {
+          return null;
+        }
+      },
+      installUpdate: async (onProgress?: (percent: number) => void) => {
+        try {
+          if (!pendingAppUpdate) {
+            pendingAppUpdate = await checkUpdater();
+            if (!pendingAppUpdate) return false;
+          }
+          let downloaded = 0;
+          let total = 0;
+          await pendingAppUpdate.downloadAndInstall((event) => {
+            if (event.event === 'Started') {
+              total = event.data.contentLength ?? 0;
+            } else if (event.event === 'Progress') {
+              downloaded += event.data.chunkLength;
+              onProgress?.(total > 0 ? Math.round((downloaded / total) * 100) : 0);
+            }
+          });
+          await invoke('relaunch_app').catch(() => undefined);
+          return true;
+        } catch {
+          return false;
+        }
+      },
+      notifyUpdate: async (version: string) => {
+        try {
+          let granted = await isPermissionGranted();
+          if (!granted) granted = (await requestPermission()) === 'granted';
+          if (!granted) return;
+          sendNotification({
+            title: 'LZ Launcher update available',
+            body: `Version ${version} is ready to install.`,
+          });
+        } catch {
+          // Notifications are best-effort; the in-app banner still shows.
+        }
       },
     },
 

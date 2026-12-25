@@ -559,6 +559,13 @@ export interface AppInfo {
   isPackaged: boolean;
 }
 
+/** One available app update reported by the Tauri updater check. */
+export interface AppUpdateInfo {
+  version: string;
+  notes: string;
+  date: string;
+}
+
 // ── Narrowing helpers ─────────────────────────────────────────────────────
 
 export function asString(value: unknown, fallback = ''): string {

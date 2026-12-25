@@ -7,7 +7,12 @@
   "autostart": false,
   "discordRpc": null,
   "protocol": null,
-  "updater": null,
+  "updater": {
+    "endpoints": [
+      "https://github.com/HELIX-Origin-Dev/LZ-Launcher/releases/latest/download/latest.json"
+    ],
+    "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDI3OENEQzhGNEY2M0ZFQTkKUldTcC9tTlBqOXlNSjYwSzhSR0F6TjArQU8wcGh2TVBmdVlCejkyWmswZHgxZjl2M3BvemQxZEwK"
+  },
   "blockExternalUrls": true,
   "bookmarksMenu": null,
   "browserExtensions": [],

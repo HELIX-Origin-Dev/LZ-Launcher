@@ -12,6 +12,7 @@ import {
 } from 'lucide-react';
 import type {
   AppInfo,
+  AppUpdateInfo,
   AppSettings,
   CatalogQuery,
   DownloadTask,
@@ -77,6 +78,28 @@ function LoadingPage({ title }: { title: string }) {
 export default function App() {
   const [info, setInfo] = useState<AppInfo | null>(null);
   const [settings, setSettings] = useState<AppSettings | null>(null);
+
+  // ── App update state (Tauri updater check, opt-in install) ───────────
+  const [appUpdate, setAppUpdate] = useState<AppUpdateInfo | null>(null);
+  const [updateInstallPct, setUpdateInstallPct] = useState<number | null>(null);
+  const appUpdateCheckedRef = useRef(false);
+  useEffect(() => {
+    if (!settings || appUpdateCheckedRef.current) return;
+    appUpdateCheckedRef.current = true;
+    const desktop = window.desktop;
+    if (!desktop) return;
+    void desktop.app
+      .checkForUpdate()
+      .then(async (found) => {
+        if (!found) return;
+        if (localStorage.getItem('lz.update.dismissed') === found.version) return;
+        setAppUpdate(found);
+        if (settings.desktopNotifications) {
+          await desktop.app.notifyUpdate(found.version);
+        }
+      })
+      .catch(() => undefined);
+  }, [settings]);
   const [library, setLibrary] = useState<LibraryGame[]>([]);
   const [downloads, setDownloads] = useState<DownloadTask[]>([]);
   const [authState, setAuthState] = useState<LewdZoneAuthState>({ isAuthenticated: false, user: null });
@@ -371,6 +394,39 @@ export default function App() {
           )}
         </div>
       </header>
+
+      {appUpdate ? (
+        <section className={styles.updateBanner} role="status">
+          <span>Update available: version {appUpdate.version}</span>
+          <button
+            type="button"
+            className={styles.backButton}
+            disabled={updateInstallPct !== null}
+            onClick={() => {
+              setUpdateInstallPct(0);
+              void window.desktop?.app
+                .installUpdate((pct) => setUpdateInstallPct(pct))
+                .then((ok) => {
+                  if (!ok) setUpdateInstallPct(null);
+                });
+            }}
+          >
+            {updateInstallPct === null ? 'Download & install' : `Installing… ${updateInstallPct}%`}
+          </button>
+          <button
+            type="button"
+            className={styles.backButton}
+            aria-label="Dismiss update notice"
+            title="Dismiss"
+            onClick={() => {
+              localStorage.setItem('lz.update.dismissed', appUpdate.version);
+              setAppUpdate(null);
+            }}
+          >
+            ✕
+          </button>
+        </section>
+      ) : null}
 
       {isMobile && (isStoreSection || isAccountSection) && !locked && (
         <div className={styles.mobileSubBar} role="tablist" aria-label={isStoreSection ? 'Store sections' : 'Account sections'}>

@@ -26,6 +26,23 @@
   pointer-events: none;
 }
 
+// Slim full-width strip under the titlebar when an app update is
+// available (opt-in install; dismiss remembers the version).
+.updateBanner {
+  display: flex;
+  align-items: center;
+  gap: t.$space-3;
+  padding: t.$space-2 t.$space-3;
+  background: t.$gradient-bar-top;
+  border-bottom: 1px solid t.$color-border-strong;
+  font-size: t.$font-size-sm;
+  flex: none;
+
+  span {
+    flex: 1;
+  }
+}
+
 .titlebar {
   position: relative;
   display: flex;

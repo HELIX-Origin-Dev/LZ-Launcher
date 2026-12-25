@@ -1014,3 +1014,10 @@ pub fn fs_allow_dir(app: AppHandle, path: String) -> Result<(), String> {
         .allow_directory(&path, true)
         .map_err(|e| e.to_string())
 }
+
+/// Relaunch the app in place (used after a Tauri updater install
+/// completes, so the new binary runs without a manual restart).
+#[tauri::command]
+pub fn relaunch_app(app: AppHandle) {
+    app.restart();
+}

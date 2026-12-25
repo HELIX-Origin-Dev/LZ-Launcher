@@ -306,6 +306,7 @@ pub fn run() {
             commands::process_alive,
             commands::vault_device_key,
             commands::fs_allow_dir,
+            commands::relaunch_app,
             commands::android_is_installed,
             commands::android_launch_package,
             commands::android_uninstall_package,
