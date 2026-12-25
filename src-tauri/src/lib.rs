@@ -136,6 +136,7 @@ fn to_accelerator(key: &str) -> String {
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     let options = options::load();
+    platform::prepare_platform_identity(&options.app_name());
     apply_startup_env(&options);
     install_crash_hook(options.crash_reporter.clone());
 
@@ -307,6 +308,7 @@ pub fn run() {
             commands::vault_device_key,
             commands::fs_allow_dir,
             commands::relaunch_app,
+            commands::install_layout,
             commands::android_is_installed,
             commands::android_launch_package,
             commands::android_uninstall_package,

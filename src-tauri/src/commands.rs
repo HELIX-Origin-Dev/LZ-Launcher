@@ -1021,3 +1021,18 @@ pub fn fs_allow_dir(app: AppHandle, path: String) -> Result<(), String> {
 pub fn relaunch_app(app: AppHandle) {
     app.restart();
 }
+
+/// Install layout for the updater flow: "package" when running from
+/// a system package dir (/usr/lib/... — deb/rpm installs, whose
+/// updater artifacts are not signed/emitted by the bundler, so the
+/// frontend falls back to opening the release page instead of
+/// downloadAndInstall), else "portable" (AppImage/NSIS/DMG/dev).
+#[tauri::command]
+pub fn install_layout() -> &'static str {
+    let exe = std::env::current_exe().unwrap_or_default();
+    if exe.starts_with("/usr/lib/") {
+        "package"
+    } else {
+        "portable"
+    }
+}

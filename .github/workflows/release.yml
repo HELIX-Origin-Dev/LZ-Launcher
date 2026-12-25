@@ -1614,19 +1614,30 @@ jobs:
           except Exception as e:
               print(f'no previous manifest: {e}')
 
+          # Bundle-specific keys first ({os}-{arch}-{installer}, what
+          # current updater clients look up for their install type),
+          # plus the generic {os}-{arch} fallback keys for older ones.
           mapping = [
-              ('windows-x86_64', 'lz-launcher-windows-x64-setup.exe'),
-              ('windows-aarch64', 'lz-launcher-windows-arm64-setup.exe'),
-              ('linux-x86_64', 'lz-launcher-linux-x64.AppImage'),
-              ('linux-aarch64', 'lz-launcher-linux-arm64.AppImage'),
-              ('darwin-x86_64', 'lz-launcher-macos-x64.tar.gz'),
-              ('darwin-aarch64', 'lz-launcher-macos-arm64.tar.gz'),
+              (['windows-x86_64-nsis', 'windows-x86_64'], 'lz-launcher-windows-x64-setup.exe'),
+              (['windows-aarch64-nsis', 'windows-aarch64'], 'lz-launcher-windows-arm64-setup.exe'),
+              (['windows-x86_64-msi'], 'lz-launcher-windows-x64.msi'),
+              (['windows-aarch64-msi'], 'lz-launcher-windows-arm64.msi'),
+              (['linux-x86_64-appimage', 'linux-x86_64'], 'lz-launcher-linux-x64.AppImage'),
+              (['linux-aarch64-appimage', 'linux-aarch64'], 'lz-launcher-linux-arm64.AppImage'),
+              (['linux-x86_64-deb'], 'lz-launcher-linux-x64.deb'),
+              (['linux-aarch64-deb'], 'lz-launcher-linux-arm64.deb'),
+              (['linux-x86_64-rpm'], 'lz-launcher-linux-x64.rpm'),
+              (['linux-aarch64-rpm'], 'lz-launcher-linux-arm64.rpm'),
+              (['darwin-x86_64-app', 'darwin-x86_64'], 'lz-launcher-macos-x64.tar.gz'),
+              (['darwin-aarch64-app', 'darwin-aarch64'], 'lz-launcher-macos-arm64.tar.gz'),
           ]
           fa = Path('final-assets')
-          for key, asset in mapping:
+          for keys, asset in mapping:
               sig = fa / (asset + '.sig')
               if (fa / asset).exists() and sig.exists():
-                  platforms[key] = {'signature': sig.read_text().strip(), 'url': asset_url(asset)}
+                  entry = {'signature': sig.read_text().strip(), 'url': asset_url(asset)}
+                  for key in keys:
+                      platforms[key] = entry
           notes = ''
           for line in Path('current-notes.md').read_text().splitlines():
               if line.startswith('> ') and 'Pre-release' not in line:

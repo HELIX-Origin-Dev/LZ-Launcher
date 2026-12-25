@@ -18,16 +18,19 @@
   },
   "bundle": {
     "publisher": "HELIX Origin",
+    "homepage": "https://lz-launcher.helix-origin.club",
     "category": "Game",
     "license": "MIT",
     "licenseFile": "../LICENSE",
     "linux": {
       "deb": {
+        "desktopTemplate": "linux/LZLauncher.desktop",
         "files": {
           "/usr/share/metainfo/LZLauncher.metainfo.xml": "metainfo/LZLauncher.metainfo.xml"
         }
       },
       "rpm": {
+        "desktopTemplate": "linux/LZLauncher.desktop",
         "files": {
           "/usr/share/metainfo/LZLauncher.metainfo.xml": "metainfo/LZLauncher.metainfo.xml"
         }

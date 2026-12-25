@@ -2,8 +2,7 @@
 <component type="desktop-application">
   <id>com.helixorigin.lzlauncher</id>
   <name>LZ Launcher</name>
-  <developer>
-    <id>helix-origin.club</id>
+  <developer id="club.helix-origin">
     <name>HELIX Origin</name>
   </developer>
   <summary>LewdZone game library manager and downloader</summary>

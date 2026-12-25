@@ -12,3 +12,18 @@ pub fn apply_browser_args<'a, R: tauri::Runtime, M: Manager<R>>(
 ) -> WebviewWindowBuilder<'a, R, M> {
     builder
 }
+
+/// Align the GTK program name with the productName-derived desktop
+/// file stem (e.g. "LZ Launcher" -> "LZLauncher.desktop") so Wayland
+/// app_id resolution finds the desktop entry and KWin shows the
+/// correct window icon instead of the generic Wayland fallback
+/// (tauri#16669). GTK derives app_id from prgname, which defaults
+/// to the binary name; the bundler names the desktop file after
+/// productName. Must run before GTK initializes.
+pub fn set_gtk_program_name(product_name: &str) {
+    let stem: String = product_name
+        .chars()
+        .filter(|c| !c.is_whitespace())
+        .collect();
+    glib::set_prgname(Some(stem.as_str()));
+}

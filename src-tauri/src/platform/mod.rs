@@ -41,6 +41,20 @@ pub fn apply_browser_args<'a, R: tauri::Runtime, M: Manager<R>>(
     }
 }
 
+/// Pre-GTK platform identity alignment (Linux: GTK program name vs
+/// desktop file stem — see linux.rs). No-op on other platforms.
+/// Call before tauri::Builder initializes GTK.
+pub fn prepare_platform_identity(product_name: &str) {
+    #[cfg(target_os = "linux")]
+    {
+        linux::set_gtk_program_name(product_name);
+    }
+    #[cfg(not(target_os = "linux"))]
+    {
+        let _ = product_name;
+    }
+}
+
 /// Apply the macOS title-bar style (`--title-bar-style`); no-op elsewhere.
 pub fn apply_title_bar_style<'a, R: tauri::Runtime, M: Manager<R>>(
     builder: WebviewWindowBuilder<'a, R, M>,

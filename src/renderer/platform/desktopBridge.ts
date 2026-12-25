@@ -14,7 +14,7 @@ import { listen } from '@tauri-apps/api/event';
 import { appLocalDataDir, join as pathJoin } from '@tauri-apps/api/path';
 import { getCurrentWindow } from '@tauri-apps/api/window';
 import { open as openDialog } from '@tauri-apps/plugin-dialog';
-import { openPath } from '@tauri-apps/plugin-opener';
+import { openPath, openUrl } from '@tauri-apps/plugin-opener';
 import { check as checkUpdater, type Update } from '@tauri-apps/plugin-updater';
 import { isPermissionGranted, requestPermission, sendNotification } from '@tauri-apps/plugin-notification';
 import { exists, mkdir, open, readDir, readFile, remove, rename, stat, writeFile } from '@tauri-apps/plugin-fs';
@@ -3004,6 +3004,16 @@ export function installCapacitorBridge(): boolean {
           if (!pendingAppUpdate) {
             pendingAppUpdate = await checkUpdater();
             if (!pendingAppUpdate) return false;
+          }
+          // deb/rpm installs have no signed updater artifact (the
+          // bundler only signs AppImage/NSIS/DMG payloads): send the
+          // user to the release page to install the new package there.
+          const layout = await invoke<string>('install_layout').catch(() => 'portable');
+          if (layout === 'package') {
+            await openUrl(
+              `https://github.com/HELIX-Origin-Dev/LZ-Launcher/releases/tag/v${pendingAppUpdate.version}`,
+            ).catch(() => undefined);
+            return false;
           }
           let downloaded = 0;
           let total = 0;
