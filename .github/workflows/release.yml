@@ -158,9 +158,16 @@ jobs:
             echo "Release $TAG already exists — leaving notes and assets untouched."
             echo "Re-running cannot mangle filled packaging slots; the standalone packaging runners own all assets."
           else
+            # Pre-release policy (2026-12-25): *.pre.* tags publish as
+            # GitHub pre-releases; full releases only after a pre-release
+            # proves the complete asset set.
+            case "$TAG" in
+              *.pre.*) PRE_FLAG="--prerelease" ;;
+              *) PRE_FLAG="--latest" ;;
+            esac
             gh release create "$TAG" --repo "${{ github.repository }}" \
               --title "LZ Launcher $TAG" \
-              --latest \
+              $PRE_FLAG \
               --notes-file .release-notes.md
           fi
 
