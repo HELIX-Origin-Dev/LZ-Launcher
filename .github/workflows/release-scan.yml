@@ -96,7 +96,8 @@ jobs:
           # macOS: DMG per arch
           has '-macos-x64\.dmg$' || add_leg macos x64 macos-15-intel mac x86_64-apple-darwin
           has '-macos-arm64\.dmg$' || add_leg macos arm64 macos-15 mac aarch64-apple-darwin
-          # Mobile (Android/iOS) discontinued 2026-12-25: desktop-only shipping.
+          # Android: APK + AAB (only if repository tag ships the Tauri app)
+          { has '-android\.apk$' && has '-android\.aab$'; } || add_leg android apk ubuntu-latest android ''
           # Scoped releases: only backfill platforms that have slots in the notes.
           BODY=$(gh release view "$TAG" -R "${{ github.repository }}" --json body --jq .body)
           SLOT_PLATS=$(echo "$BODY" | grep -oE 'slot:(windows|linux|macos)-' | sed 's/slot://; s/-$//' | sort -u | paste -sd ',' -)
@@ -1122,7 +1123,9 @@ jobs:
           }
           fill_arch macos-x64 '## 📦 Assets' x64 '-macos-x64\.dmg$' '' 'node scripts/build-app.mjs -p darwin -a x64 --bundle-targets dmg'
           fill_arch macos-arm64 '## 📦 Assets' arm64 '-macos-arm64\.dmg$' '' 'node scripts/build-app.mjs -p darwin -a arm64 --bundle-targets dmg'
-          # (mobile slots discontinued 2026-12-25 — nothing to fill)
+          if grep -q '^## 📦 Assets' current-notes.md; then
+            fill_arch android-apk '## 📦 Assets' 'apk/aab' '-android\.(apk|aab)$' '' 'npx tauri android build --apk --aab'
+          fi
           gh release edit "$TAG" -R "${{ github.repository }}" --notes-file current-notes.md
           echo "release notes published (per-arch slot fills applied independently)."
           if [ -n "$FILL_FAILURES" ]; then
@@ -1523,7 +1526,9 @@ jobs:
           fill_arch linux-arm64 '## 📦 Assets' arm64 '-linux-arm64\.(deb|AppImage|rpm)$' '' 'node scripts/build-app.mjs -p linux -a arm64 --bundle-targets deb,appimage,rpm'
           fill_arch macos-x64 '## 📦 Assets' x64 '-macos-x64\.dmg$' '' 'node scripts/build-app.mjs -p darwin -a x64 --bundle-targets dmg'
           fill_arch macos-arm64 '## 📦 Assets' arm64 '-macos-arm64\.dmg$' '' 'node scripts/build-app.mjs -p darwin -a arm64 --bundle-targets dmg'
-          # (mobile slots discontinued 2026-12-25 — nothing to fill)
+          if grep -q '^## 📦 Assets' current-notes.md; then
+            fill_arch android-apk '## 📦 Assets' 'apk/aab' '-android\.(apk|aab)$' '' 'npx tauri android build --apk --aab'
+          fi
           gh release edit "$TAG" -R "${{ github.repository }}" --notes-file current-notes.md || echo "::warning::final notes sweep publish failed"
           if [ -n "$FILL_FAILURES" ]; then echo "::warning::final notes sweep fills failed for: $FILL_FAILURES (attach jobs already reported their own fills)"; fi
       - name: Open one issue on genuine leg failures (per run, failed parts only)
