@@ -18,6 +18,18 @@
   },
   "bundle": {
     "publisher": "HELIX Origin",
+    "linux": {
+      "deb": {
+        "files": {
+          "/usr/share/metainfo/LZLauncher.metainfo.xml": "metainfo/LZLauncher.metainfo.xml"
+        }
+      },
+      "rpm": {
+        "files": {
+          "/usr/share/metainfo/LZLauncher.metainfo.xml": "metainfo/LZLauncher.metainfo.xml"
+        }
+      }
+    },
     "copyright": "Copyright © HELIX Origin",
     "shortDescription": "LewdZone game library manager and downloader",
     "longDescription": "LZ Launcher is a native desktop client for LewdZone: browse and manage your game library, download and install games from multiple hosts, and track favourites and collections.",

@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>LZLauncher</id>
+  <name>LZ Launcher</name>
+  <developer>
+    <name>HELIX Origin</name>
+  </developer>
+  <summary>LewdZone game library manager and downloader</summary>
+  <description>
+    <p>LZ Launcher is a native desktop client for LewdZone: browse and manage your game library, download and install games from multiple hosts, and track favourites and collections.</p>
+  </description>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>MIT</project_license>
+  <url type="homepage">https://lz-launcher.helix-origin.club</url>
+  <categories>
+    <category>Network</category>
+  </categories>
+  <icon type="stock">lz-launcher</icon>
+  <provides>
+    <binary>lz-launcher</binary>
+  </provides>
+</component>
