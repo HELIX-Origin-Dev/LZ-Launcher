@@ -65,6 +65,7 @@ const tauriMerge = configPath
 
 const OUT =
   process.env.LZ_BUILD_OUT ||
+  process.env.HELIX_BUILD_OUT ||
   path.join(root, '..', 'profile-test', 'LZLauncherApp');
 const version = readFileSync(path.join(root, 'VERSION'), 'utf8').trim();
 // Identifier comes from the template conf (source of truth) — older
