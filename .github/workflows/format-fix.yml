@@ -54,14 +54,14 @@ jobs:
           GH_TOKEN: ${{ secrets.PAT_TOKEN || github.token }}
         run: |
           set -euo pipefail
-          if git diff --quiet; then
+          if git diff --quiet -- '*.md'; then
             echo "markdown already unwrapped — nothing to do."
             exit 0
           fi
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git checkout -B chore/format-md-unwrap
-          git add -A
+          git add -u -- '*.md'
           git commit -m "fix(docs): unwrap hard-wrapped markdown"
           git push --force-with-lease origin chore/format-md-unwrap
           BODY=$(cat <<'EOF'
