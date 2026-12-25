@@ -96,8 +96,7 @@ jobs:
           # macOS: DMG per arch
           has '-macos-x64\.dmg$' || add_leg macos x64 macos-15-intel mac x86_64-apple-darwin
           has '-macos-arm64\.dmg$' || add_leg macos arm64 macos-15 mac aarch64-apple-darwin
-          # Android: APK + AAB (only if repository tag ships the Tauri app)
-          { has '-android\.apk$' && has '-android\.aab$'; } || add_leg android apk ubuntu-latest android ''
+          # Mobile (Android/iOS) discontinued 2026-12-25: desktop-only shipping.
           MATRIX=$(echo "$LEGS" | jq -c '{include: .}')
           echo "matrix: $MATRIX"
           WIN=$(echo "$LEGS" | jq -r '[.[] | select(.platform=="windows")] | length > 0')

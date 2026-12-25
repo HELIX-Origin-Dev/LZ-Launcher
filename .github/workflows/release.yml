@@ -147,8 +147,6 @@ jobs:
             echo "<!-- /slot:macos-x64 -->"
             echo "<!-- slot:macos-arm64 -->"
             echo "<!-- /slot:macos-arm64 -->"
-            echo "<!-- slot:android-apk -->"
-            echo "<!-- /slot:android-apk -->"
 
           } > .release-notes.md
       - name: Publish GitHub Release (notes only — assets by packaging runners)
@@ -223,8 +221,9 @@ jobs:
           # macOS: DMG per arch
           has '-macos-x64\.dmg$' || add_leg macos x64 macos-15-intel mac x86_64-apple-darwin
           has '-macos-arm64\.dmg$' || add_leg macos arm64 macos-15 mac aarch64-apple-darwin
-          # Android: APK + AAB
-          { has '-android\.apk$' && has '-android\.aab$'; } || add_leg android apk ubuntu-latest android ''
+          # Mobile (Android/iOS) discontinued 2026-12-25: shipped apps are
+          # desktop-only; Taurifier mobile capability remains for user-built
+          # variants. AND output below stays (empty matrix skips the job).
           MATRIX=$(echo "$LEGS" | jq -c '{include: .}')
           echo "matrix: $MATRIX"
           WIN=$(echo "$LEGS" | jq -r '[.[] | select(.platform=="windows")] | length > 0')

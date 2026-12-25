@@ -285,7 +285,7 @@ mod android_impl {
 #[cfg(target_os = "android")]
 pub use android_impl::{
     active_launcher, hidden_apps_menu, install_apk, is_installed, launch_package,
-    uninstall_package, LauncherProfile, KNOWN_LAUNCHERS,
+    uninstall_package,
 };
 
 use tauri::{webview::WebviewWindowBuilder, Manager};
