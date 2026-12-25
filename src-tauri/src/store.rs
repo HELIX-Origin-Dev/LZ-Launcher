@@ -281,13 +281,23 @@ pub async fn system_accent(_light: bool) -> Option<String> {
     }
     #[cfg(target_os = "linux")]
     {
+        // 1. FreeDesktop XDG Desktop Portal (KDE Plasma 6+, GNOME 47+, wlroots).
+        if let Some(hex) = linux_portal_accent() {
+            return Some(hex);
+        }
+        // 2. KDE kdeglobals ([General] AccentColor or [Colors:Selection] BackgroundNormal).
+        if let Some(hex) = kde_color("General", "AccentColor")
+            .or_else(|| kde_color("Colors:Selection", "BackgroundNormal"))
+        {
+            return Some(hex);
+        }
+        // 3. GNOME gsettings accent-color fallback.
         let out = std::process::Command::new("gsettings")
             .args(["get", "org.gnome.desktop.interface", "accent-color"])
             .output()
             .ok()?;
         let text = String::from_utf8_lossy(&out.stdout);
         let name = text.trim().trim_matches('\'');
-        // Exact libadwaita AccentColor hexes (libadwaita-rs docs).
         let hex = match name {
             "blue" => "#3584e4",
             "teal" => "#2190a4",
@@ -308,16 +318,219 @@ pub async fn system_accent(_light: bool) -> Option<String> {
     }
 }
 
-/// System background/foreground anchor colors for the caller's theme,
-/// used by the bridge to derive the whole palette from the platform
-/// (surfaces/text/borders are mixes of these two). Windows: WinRT
-/// `UISettings` Background/Foreground (theme-aware, documented API).
-/// Other platforms: `None` — their native webviews resolve the CSS
-/// `Canvas`/`CanvasText` system keywords to the same anchors.
+#[cfg(target_os = "linux")]
+fn parse_rgb_triplet(raw: &str) -> Option<(u8, u8, u8)> {
+    let mut parts = raw.trim().split(',');
+    let r: u8 = parts.next()?.trim().parse().ok()?;
+    let g: u8 = parts.next()?.trim().parse().ok()?;
+    let b: u8 = parts.next()?.trim().parse().ok()?;
+    Some((r, g, b))
+}
+
+#[cfg(target_os = "linux")]
+fn kde_rgb(section: &str, key: &str) -> Option<(u8, u8, u8)> {
+    let config_dir = std::env::var_os("XDG_CONFIG_HOME")
+        .map(PathBuf::from)
+        .or_else(|| std::env::var_os("HOME").map(|h| PathBuf::from(h).join(".config")))?;
+    let content = std::fs::read_to_string(config_dir.join("kdeglobals")).ok()?;
+    let header = format!("[{section}]");
+    let mut in_section = false;
+    for line in content.lines() {
+        let trimmed = line.trim();
+        if trimmed.starts_with('[') && trimmed.ends_with(']') {
+            in_section = trimmed == header;
+            continue;
+        }
+        if in_section {
+            if let Some((k, v)) = trimmed.split_once('=') {
+                if k.trim() == key {
+                    return parse_rgb_triplet(v);
+                }
+            }
+        }
+    }
+    None
+}
+
+#[cfg(target_os = "linux")]
+fn kde_color(section: &str, key: &str) -> Option<String> {
+    let (r, g, b) = kde_rgb(section, key)?;
+    Some(format!("#{r:02X}{g:02X}{b:02X}"))
+}
+
+#[cfg(target_os = "linux")]
+fn linux_portal_accent() -> Option<String> {
+    let out = std::process::Command::new("gdbus")
+        .args([
+            "call",
+            "--session",
+            "--dest",
+            "org.freedesktop.portal.Desktop",
+            "--object-path",
+            "/org/freedesktop/portal/desktop",
+            "--method",
+            "org.freedesktop.portal.Settings.Read",
+            "org.freedesktop.appearance",
+            "accent-color",
+        ])
+        .output()
+        .ok()?;
+    if !out.status.success() {
+        return None;
+    }
+    let text = String::from_utf8_lossy(&out.stdout);
+    // Format: "(<<(0.2392, 0.6824, 0.9137)>>,)"
+    let start = text.find("<<(")? + 3;
+    let end = text[start..].find(")>>")? + start;
+    let mut parts = text[start..end].split(',');
+    let r: f64 = parts.next()?.trim().parse().ok()?;
+    let g: f64 = parts.next()?.trim().parse().ok()?;
+    let b: f64 = parts.next()?.trim().parse().ok()?;
+    let to_u8 = |v: f64| -> u8 { (v.clamp(0.0, 1.0) * 255.0).round() as u8 };
+    let (r8, g8, b8) = (to_u8(r), to_u8(g), to_u8(b));
+    if (r8 | g8 | b8) == 0 {
+        return None;
+    }
+    Some(format!("#{r8:02X}{g8:02X}{b8:02X}"))
+}
+
+#[cfg(target_os = "linux")]
+fn gtk_ini_theme() -> Option<&'static str> {
+    let config_dir = std::env::var_os("XDG_CONFIG_HOME")
+        .map(PathBuf::from)
+        .or_else(|| std::env::var_os("HOME").map(|h| PathBuf::from(h).join(".config")))?;
+    for rel in ["gtk-4.0/settings.ini", "gtk-3.0/settings.ini"] {
+        if let Ok(content) = std::fs::read_to_string(config_dir.join(rel)) {
+            let mut prefer_dark: Option<bool> = None;
+            let mut theme_dark = false;
+            for line in content.lines() {
+                let trimmed = line.trim();
+                if let Some((k, v)) = trimmed.split_once('=') {
+                    let key = k.trim();
+                    let val = v.trim().to_lowercase();
+                    if key == "gtk-application-prefer-dark-theme" {
+                        if val == "1" || val == "true" {
+                            prefer_dark = Some(true);
+                        } else if val == "0" || val == "false" {
+                            prefer_dark = Some(false);
+                        }
+                    } else if key == "gtk-theme-name" && (val.contains("dark") || val.ends_with(":dark")) {
+                        theme_dark = true;
+                    }
+                }
+            }
+            if let Some(is_dark) = prefer_dark {
+                return Some(if is_dark || theme_dark { "dark" } else { "light" });
+            }
+            if theme_dark {
+                return Some("dark");
+            }
+        }
+    }
+    None
+}
+
+#[cfg(target_os = "linux")]
+fn linux_system_theme() -> Option<&'static str> {
+    // 0. Explicit GTK_THEME override (minimal WMs: i3, sway, hyprland, openbox).
+    if let Ok(env_theme) = std::env::var("GTK_THEME") {
+        let lower = env_theme.to_lowercase();
+        if lower.contains(":dark") || lower.contains("-dark") {
+            return Some("dark");
+        }
+        if lower.contains(":light") || lower.contains("-light") {
+            return Some("light");
+        }
+    }
+    // 1. FreeDesktop XDG Desktop Portal (KDE Plasma 6+, GNOME 42+, COSMIC, Hyprland, Sway, LXQt, Cinnamon).
+    if let Ok(out) = std::process::Command::new("gdbus")
+        .args([
+            "call",
+            "--session",
+            "--dest",
+            "org.freedesktop.portal.Desktop",
+            "--object-path",
+            "/org/freedesktop/portal/desktop",
+            "--method",
+            "org.freedesktop.portal.Settings.Read",
+            "org.freedesktop.appearance",
+            "color-scheme",
+        ])
+        .output()
+    {
+        if out.status.success() {
+            let text = String::from_utf8_lossy(&out.stdout);
+            if text.contains("uint32 1") {
+                return Some("dark");
+            }
+            if text.contains("uint32 2") {
+                return Some("light");
+            }
+        }
+    }
+    // 2. GNOME / Budgie / KDE-bridged gsettings color-scheme.
+    if let Ok(out) = std::process::Command::new("gsettings")
+        .args(["get", "org.gnome.desktop.interface", "color-scheme"])
+        .output()
+    {
+        if out.status.success() {
+            let text = String::from_utf8_lossy(&out.stdout).to_lowercase();
+            if text.contains("prefer-dark") {
+                return Some("dark");
+            }
+            if text.contains("prefer-light") {
+                return Some("light");
+            }
+        }
+    }
+    // 3. KDE Plasma kdeglobals window background luminance (Plasma 5 & 6).
+    if let Some((r, g, b)) = kde_rgb("Colors:Window", "BackgroundNormal") {
+        let luma = (0.299 * r as f64) + (0.587 * g as f64) + (0.114 * b as f64);
+        return Some(if luma < 128.0 { "dark" } else { "light" });
+    }
+    // 4. XFCE xsettings theme name.
+    if let Ok(out) = std::process::Command::new("xfconf-query")
+        .args(["-c", "xsettings", "-p", "/Net/ThemeName"])
+        .output()
+    {
+        if out.status.success() {
+            let lower = String::from_utf8_lossy(&out.stdout).to_lowercase();
+            if !lower.trim().is_empty() {
+                return Some(if lower.contains("dark") { "dark" } else { "light" });
+            }
+        }
+    }
+    // 5. Cinnamon / MATE / GNOME legacy gtk-theme gsettings.
+    for schema in [
+        "org.cinnamon.desktop.interface",
+        "org.mate.interface",
+        "org.gnome.desktop.interface",
+    ] {
+        if let Ok(out) = std::process::Command::new("gsettings")
+            .args(["get", schema, "gtk-theme"])
+            .output()
+        {
+            if out.status.success() {
+                let lower = String::from_utf8_lossy(&out.stdout).to_lowercase();
+                if lower.contains("dark") {
+                    return Some("dark");
+                }
+            }
+        }
+    }
+    // 6. GTK 3/4 settings.ini (minimal WMs: i3, bspwm, dwm, awesome, openbox, LXDE).
+    gtk_ini_theme()
+}
+
+/// System background/foreground anchor colors + native OS color mode
+/// (`theme`: "dark" | "light"), used by the frontend to derive the
+/// palette and honor the OS dark/light mode reliably across platforms
+/// (including Linux KDE/GNOME where GTK theme names lack a "-dark" suffix).
 #[derive(serde::Serialize)]
 pub struct SystemColors {
     pub background: String,
     pub foreground: String,
+    pub theme: Option<String>,
 }
 
 #[tauri::command]
@@ -331,15 +544,72 @@ pub async fn system_colors(light: bool) -> Option<SystemColors> {
                 settings.GetColorValue(UIColorType::Background),
                 settings.GetColorValue(UIColorType::Foreground),
             ) {
+                let luma = (0.299 * bg.R as f64) + (0.587 * bg.G as f64) + (0.114 * bg.B as f64);
+                let theme = Some(if luma < 128.0 { "dark" } else { "light" }.to_string());
                 return Some(SystemColors {
                     background: format!("#{:02X}{:02X}{:02X}", bg.R, bg.G, bg.B),
                     foreground: format!("#{:02X}{:02X}{:02X}", fg.R, fg.G, fg.B),
+                    theme,
                 });
             }
         }
         None
     }
-    #[cfg(not(target_os = "windows"))]
+    #[cfg(target_os = "linux")]
+    {
+        let detected = linux_system_theme();
+        let is_dark = match detected {
+            Some("dark") => true,
+            Some("light") => false,
+            _ => !light,
+        };
+        // Prefer exact KDE window palette when its brightness matches the active mode.
+        if let (Some((br, bg, bb)), Some((fr, fg, fb))) = (
+            kde_rgb("Colors:Window", "BackgroundNormal"),
+            kde_rgb("Colors:Window", "ForegroundNormal"),
+        ) {
+            let luma = (0.299 * br as f64) + (0.587 * bg as f64) + (0.114 * bb as f64);
+            if (luma < 128.0) == is_dark {
+                return Some(SystemColors {
+                    background: format!("#{br:02X}{bg:02X}{bb:02X}"),
+                    foreground: format!("#{fr:02X}{fg:02X}{fb:02X}"),
+                    theme: detected.map(str::to_string),
+                });
+            }
+        }
+        // Fallback Linux system anchors when portal/gsettings reported a theme
+        // (avoids WebKitGTK painting white Canvas when GTK theme lacks "-dark").
+        let theme = detected?.to_string();
+        let (background, foreground) = if is_dark {
+            ("#242424".to_string(), "#FFFFFF".to_string())
+        } else {
+            ("#FAFAFA".to_string(), "#1E1E1E".to_string())
+        };
+        Some(SystemColors {
+            background,
+            foreground,
+            theme: Some(theme),
+        })
+    }
+    #[cfg(target_os = "macos")]
+    {
+        let dark = std::process::Command::new("defaults")
+            .args(["read", "-g", "AppleInterfaceStyle"])
+            .output()
+            .ok()
+            .is_some_and(|o| {
+                o.status.success()
+                    && String::from_utf8_lossy(&o.stdout)
+                        .trim()
+                        .eq_ignore_ascii_case("dark")
+            });
+        Some(SystemColors {
+            background: String::new(),
+            foreground: String::new(),
+            theme: Some(if dark { "dark" } else { "light" }.to_string()),
+        })
+    }
+    #[cfg(not(any(target_os = "windows", target_os = "linux", target_os = "macos")))]
     {
         None
     }

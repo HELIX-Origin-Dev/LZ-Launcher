@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type MouseEvent as ReactMouseEvent, type ReactNode } from 'react';
+import { invoke } from '@tauri-apps/api/core';
 import { getCurrentWindow } from '@tauri-apps/api/window';
 import {
   ArrowLeft,
@@ -139,13 +140,22 @@ export default function App() {
     // does not follow KDE color schemes reliably.
     let cancelled = false;
     let unlistenTheme: (() => void) | null = null;
+    let unlistenFocus: (() => void) | null = null;
     const applySystem = async () => {
       let resolved: 'light' | 'dark' | null = null;
       try {
-        const t = await getCurrentWindow().theme();
-        if (t === 'light' || t === 'dark') resolved = t;
+        const sys = await invoke<{ theme?: string | null } | null>('system_colors', { light: false });
+        if (sys?.theme === 'light' || sys?.theme === 'dark') resolved = sys.theme;
       } catch {
-        // fall through to the media query
+        // fall through to window theme
+      }
+      if (!resolved) {
+        try {
+          const t = await getCurrentWindow().theme();
+          if (t === 'light' || t === 'dark') resolved = t;
+        } catch {
+          // fall through to the media query
+        }
       }
       if (!resolved) {
         resolved = window.matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark';
@@ -167,10 +177,20 @@ export default function App() {
         else unlistenTheme = fn;
       })
       .catch(() => undefined);
+    void getCurrentWindow()
+      .onFocusChanged(({ payload: focused }) => {
+        if (focused) void applySystem();
+      })
+      .then((fn) => {
+        if (cancelled) fn();
+        else unlistenFocus = fn;
+      })
+      .catch(() => undefined);
     return () => {
       cancelled = true;
       query.removeEventListener('change', onMedia);
       unlistenTheme?.();
+      unlistenFocus?.();
     };
   }, []);
 

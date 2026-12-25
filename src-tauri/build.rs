@@ -8,7 +8,11 @@ fn main() {
     // templates that ship none) simply embed nothing.
     let manifest_dir = std::env::var("CARGO_MANIFEST_DIR").unwrap_or_default();
     let mut windows_attributes = tauri_build::WindowsAttributes::new();
-    for (id, file) in [(32513, "christmas.ico"), (32514, "new-year.ico")] {
+    for (id, file) in [
+        (32513, "christmas.ico"),
+        (32514, "new-year.ico"),
+        (32515, "halloween.ico"),
+    ] {
         let path = format!("{manifest_dir}/icons/holiday/{file}");
         if std::path::Path::new(&path).exists() {
             windows_attributes = windows_attributes

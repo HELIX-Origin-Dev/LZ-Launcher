@@ -2,8 +2,8 @@
  * iOS alternate-icon patcher (idempotent).
  *
  * Runs `tauri ios init` when the generated project is absent, then:
- *   1. Creates AppIcon-Christmas / AppIcon-NewYear asset-catalog icon
- *      sets from the pre-generated 1024px PNGs under
+ *   1. Creates AppIcon-Christmas / AppIcon-NewYear / AppIcon-Halloween
+ *      asset-catalog icon sets from the pre-generated PNGs under
  *      src-tauri/icons/holiday/ios/.
  *   2. Declares them under CFBundleIcons/CFBundleAlternateIcons
  *      (and the CFBundleIcons~ipad duplicate Apple requires) in the
@@ -49,6 +49,7 @@ if (!fs.existsSync(assetsDir)) throw new Error(`Assets.xcassets not found next t
 const VARIANTS = [
   ['AppIcon-Christmas', 'christmas'],
   ['AppIcon-NewYear', 'new-year'],
+  ['AppIcon-Halloween', 'halloween'],
 ];
 // Standard full icon-set matrix (filename, idiom, size, scale).
 const SIZES = [

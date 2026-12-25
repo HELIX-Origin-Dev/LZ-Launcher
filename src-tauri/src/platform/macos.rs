@@ -39,6 +39,9 @@ fn variant_png(variant: crate::holiday::Variant) -> &'static [u8] {
         crate::holiday::Variant::NewYear => {
             include_bytes!("../../icons/holiday/new-year.png")
         }
+        crate::holiday::Variant::Halloween => {
+            include_bytes!("../../icons/holiday/halloween.png")
+        }
     }
 }
 

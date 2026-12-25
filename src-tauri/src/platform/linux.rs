@@ -30,6 +30,9 @@ fn variant_png(variant: crate::holiday::Variant) -> &'static [u8] {
         crate::holiday::Variant::NewYear => {
             include_bytes!("../../icons/holiday/new-year.png")
         }
+        crate::holiday::Variant::Halloween => {
+            include_bytes!("../../icons/holiday/halloween.png")
+        }
     }
 }
 
@@ -108,6 +111,7 @@ pub fn apply_holiday_icon(app_name: &str, variant: Option<crate::holiday::Varian
             let file_name = match variant {
                 crate::holiday::Variant::Christmas => "christmas.png",
                 crate::holiday::Variant::NewYear => "new-year.png",
+                crate::holiday::Variant::Halloween => "halloween.png",
             };
             let icon_path = icon_dir.join(file_name);
             if std::fs::write(&icon_path, variant_png(variant)).is_err() {

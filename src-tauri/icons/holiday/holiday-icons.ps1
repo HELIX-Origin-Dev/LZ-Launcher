@@ -5,9 +5,10 @@
   register_holiday_icon_task). Computes today's variant from the
   local date -- the same windows src/holiday.rs uses at app launch
   -- and points this app's Desktop/Start Menu shortcuts at the
-  matching icon: the sibling christmas.ico / new-year.ico while a
-  variant is active (Christmas Dec 1-25; New Year Dec 31 + Jan 1),
-  back to the exe's default icon (index 0) otherwise. Idempotent;
+  matching icon: the sibling halloween.ico / christmas.ico /
+  new-year.ico while a variant is active (Halloween Oct 1-31;
+  Christmas Dec 1-25; New Year Dec 31 + Jan 1), back to the exe's
+  default icon (index 0) otherwise. Idempotent;
   safe to run any time. Best-effort: failures are ignored so a
   broken shortcut can never break the schedule.
 
@@ -26,7 +27,9 @@ param(
 $ErrorActionPreference = 'SilentlyContinue'
 
 $md = Get-Date -Format 'MM-dd'
-if ($md -ge '12-01' -and $md -le '12-25') {
+if ($md -ge '10-01' -and $md -le '10-31') {
+    $iconLocation = "$(Join-Path $PSScriptRoot 'halloween.ico'),0"
+} elseif ($md -ge '12-01' -and $md -le '12-25') {
     $iconLocation = "$(Join-Path $PSScriptRoot 'christmas.ico'),0"
 } elseif ($md -eq '12-31' -or $md -eq '01-01') {
     $iconLocation = "$(Join-Path $PSScriptRoot 'new-year.ico'),0"

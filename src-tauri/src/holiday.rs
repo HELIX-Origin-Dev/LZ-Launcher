@@ -1,8 +1,8 @@
 //! Holiday icon variants, chosen by local date.
 //!
 //! The baked-in application icon never changes. In a variant
-//! window (Christmas Dec 1-25, New Year Dec 31 + Jan 1) the
-//! seasonal icon is applied per platform: Windows swaps
+//! window (Halloween Oct 1-31, Christmas Dec 1-25, New Year Dec
+//! 31 + Jan 1) the seasonal icon is applied per platform: Windows swaps
 //! window/tray icons and repoints shortcuts (kept current by a
 //! Task Scheduler task, see platform/windows.rs), Linux shadows
 //! the desktop entry with a seasonal Icon (kept current by a
@@ -20,6 +20,7 @@ use tauri::{AppHandle, Manager};
 pub enum Variant {
     Christmas,
     NewYear,
+    Halloween,
 }
 
 impl Variant {
@@ -32,6 +33,7 @@ impl Variant {
         match self {
             Variant::Christmas => 32513,
             Variant::NewYear => 32514,
+            Variant::Halloween => 32515,
         }
     }
 
@@ -42,14 +44,17 @@ impl Variant {
         match self {
             Variant::Christmas => 1,
             Variant::NewYear => 2,
+            Variant::Halloween => 3,
         }
     }
 }
 
-/// Christmas: Dec 1-25. New Year: Dec 31 and Jan 1. Default otherwise.
+/// Halloween: Oct 1-31. Christmas: Dec 1-25. New Year: Dec 31 and Jan 1. Default otherwise.
 pub fn variant_for_today() -> Option<Variant> {
     let md = chrono::Local::now().format("%m-%d").to_string();
-    if md.as_str() >= "12-01" && md.as_str() <= "12-25" {
+    if md.as_str() >= "10-01" && md.as_str() <= "10-31" {
+        Some(Variant::Halloween)
+    } else if md.as_str() >= "12-01" && md.as_str() <= "12-25" {
         Some(Variant::Christmas)
     } else if md == "12-31" || md == "01-01" {
         Some(Variant::NewYear)

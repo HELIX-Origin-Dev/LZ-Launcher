@@ -273,7 +273,7 @@ fn holiday_task_xml(
         r#"<?xml version="1.0" encoding="UTF-16"?>
 <Task version="1.2" xmlns="http://schemas.microsoft.com/windows/2004/02/mit/task">
   <RegistrationInfo>
-    <Description>Holiday shortcut-icon switching for {app_name} (Christmas/New Year variants, restored to default afterwards).</Description>
+    <Description>Holiday shortcut-icon switching for {app_name} (Halloween/Christmas/New Year variants, restored to default afterwards).</Description>
   </RegistrationInfo>
   <Triggers>
     <CalendarTrigger>

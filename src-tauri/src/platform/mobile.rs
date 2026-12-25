@@ -284,11 +284,12 @@ mod android_impl {
     const ALIAS_STATE_DEFAULT: i32 = 0;
     const ALIAS_STATE_ENABLED: i32 = 1;
     const ALIAS_STATE_DISABLED: i32 = 2;
-    const ALIASES: [&str; 4] = [
+    const ALIASES: [&str; 5] = [
         "AliasDefault",
         "AliasDefaultClone",
         "AliasChristmas",
         "AliasNewYear",
+        "AliasHalloween",
     ];
 
     fn alias_component<'a>(
@@ -364,6 +365,7 @@ mod android_impl {
         let target = match variant {
             Some(crate::holiday::Variant::Christmas) => "AliasChristmas",
             Some(crate::holiday::Variant::NewYear) => "AliasNewYear",
+            Some(crate::holiday::Variant::Halloween) => "AliasHalloween",
             None => "AliasDefaultClone",
         };
         let _ = with_env(|env, ctx| {
@@ -455,6 +457,7 @@ pub fn apply_alternate_icon(variant: Option<crate::holiday::Variant>) {
     let name: Option<&str> = match variant {
         Some(crate::holiday::Variant::Christmas) => Some("AppIcon-Christmas"),
         Some(crate::holiday::Variant::NewYear) => Some("AppIcon-NewYear"),
+        Some(crate::holiday::Variant::Halloween) => Some("AppIcon-Halloween"),
         None => None,
     };
     unsafe {

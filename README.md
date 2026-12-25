@@ -1,7 +1,7 @@
 <p align="center">
   <picture>
-    <source media="(prefers-color-scheme: light)" srcset="https://raw.githubusercontent.com/HELIX-Origin-Dev/LZ-Launcher/main/.github/branding/banners/readme-banner-1280x320-light.png">
-    <img src="https://raw.githubusercontent.com/HELIX-Origin-Dev/LZ-Launcher/main/.github/branding/banners/readme-banner-1280x320-dark.png" alt="LZ Launcher Banner" width="100%">
+    <source media="(prefers-color-scheme: light)" srcset="https://raw.githubusercontent.com/HELIX-Origin-Dev/LZ-Launcher/main/.github/branding/banners/readme-banner-1280x320-light.stamped.png">
+    <img src="https://raw.githubusercontent.com/HELIX-Origin-Dev/LZ-Launcher/main/.github/branding/banners/readme-banner-1280x320-dark.stamped.png" alt="LZ Launcher Banner" width="100%">
   </picture>
 </p>
 

@@ -9,8 +9,8 @@
   "docs_title": "LZ Launcher Docs",
   "docs_url": "https://lz-launcher.helix-origin.club/",
   "icon": ".github/branding/logo/png/lz-launcher-256x256.png",
-  "preview_image": ".github/branding/social/github-social-preview-1280x640-dark.png",
-  "preview_image_light": ".github/branding/social/github-social-preview-1280x640-light.png",
+  "preview_image": ".github/branding/social/github-social-preview-1280x640-dark.stamped.png",
+  "preview_image_light": ".github/branding/social/github-social-preview-1280x640-light.stamped.png",
   "platforms": [
     "Windows",
     "macOS",

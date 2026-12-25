@@ -2,15 +2,11 @@
 
 Official branding assets for **lz-launcher** by **HELIX Origin**.
 
-![lz-launcher Banner](banners/readme-banner-1280x320-dark.png)
+![lz-launcher Banner](banners/readme-banner-1280x320-dark.stamped.png)
 
-Banners, social images and DMG backgrounds ship in **two variants** — `-dark` and `-light` —
-for dark and light surfaces (the project portals select by theme). Logos and icons are
-**dark only**. The drop-in files
-`.github/social-preview.png` and `logo/favicon.ico` are the dark variant.
+Banners, social images and DMG backgrounds ship in **two variants** — `-dark` and `-light` — for dark and light surfaces (the project portals select by theme). Logos and icons are **dark only**. The drop-in files `.github/social-preview.png` and `logo/favicon.ico` are the dark variant.
 
-Social cards are **brand-only** (mark + feature panel) — no UI screenshots,
-version numbers, or account claims, so they never go stale.
+Social cards are **brand-only** (mark + feature panel) — no UI screenshots, version numbers, or account claims, so they never go stale.
 
 ## Color Palette
 

@@ -244,6 +244,18 @@ console.log(changed.length ? `manifest patched: ${changed.join(', ')}` : 'manife
 // runtime via PackageManager.setComponentEnabledSetting. Idempotent.
 {
   let axml = fs.readFileSync(manifestPath, 'utf8');
+  const alias = (name, enabled, icon) =>
+    `        <activity-alias\n` +
+    `            android:name=".${name}"\n` +
+    `            android:enabled="${enabled}"\n` +
+    `            android:exported="true"\n` +
+    (icon ? `            android:icon="@mipmap/${icon}"\n` : '') +
+    `            android:targetActivity=".MainActivity">\n` +
+    `            <intent-filter>\n` +
+    `                <action android:name="android.intent.action.MAIN" />\n` +
+    `                <category android:name="android.intent.category.LAUNCHER" />\n` +
+    `            </intent-filter>\n` +
+    `        </activity-alias>\n`;
   if (!axml.includes('AliasChristmas')) {
     const act = axml.match(/<activity\b[^>]*android:name="\.MainActivity"[\s\S]*?<\/activity>/);
     if (!act) throw new Error('MainActivity element not found for alias patching');
@@ -254,28 +266,23 @@ console.log(changed.length ? `manifest patched: ${changed.join(', ')}` : 'manife
     if (!filterRe.test(block)) throw new Error('MAIN intent-filter not found on MainActivity');
     block = block.replace(filterRe, '');
     axml = axml.slice(0, act.index) + block + axml.slice(act.index + act[0].length);
-    const alias = (name, enabled, icon) =>
-      `        <activity-alias\n` +
-      `            android:name=".${name}"\n` +
-      `            android:enabled="${enabled}"\n` +
-      `            android:exported="true"\n` +
-      (icon ? `            android:icon="@mipmap/${icon}"\n` : '') +
-      `            android:targetActivity=".MainActivity">\n` +
-      `            <intent-filter>\n` +
-      `                <action android:name="android.intent.action.MAIN" />\n` +
-      `                <category android:name="android.intent.category.LAUNCHER" />\n` +
-      `            </intent-filter>\n` +
-      `        </activity-alias>\n`;
     const aliases =
       alias('AliasDefault', 'true', null) +
       alias('AliasDefaultClone', 'false', null) +
       alias('AliasChristmas', 'false', 'ic_launcher_christmas') +
-      alias('AliasNewYear', 'false', 'ic_launcher_newyear');
+      alias('AliasNewYear', 'false', 'ic_launcher_newyear') +
+      alias('AliasHalloween', 'false', 'ic_launcher_halloween');
     const at = axml.indexOf('</application>');
     if (at < 0) throw new Error('</application> not found for alias insertion');
     axml = axml.slice(0, at) + aliases + axml.slice(at);
     fs.writeFileSync(manifestPath, axml);
     console.log('manifest patched: holiday icon activity-aliases');
+  } else if (!axml.includes('AliasHalloween')) {
+    const at = axml.indexOf('</application>');
+    if (at < 0) throw new Error('</application> not found for AliasHalloween insertion');
+    axml = axml.slice(0, at) + alias('AliasHalloween', 'false', 'ic_launcher_halloween') + axml.slice(at);
+    fs.writeFileSync(manifestPath, axml);
+    console.log('manifest patched: AliasHalloween added');
   } else {
     console.log('manifest aliases already present');
   }
