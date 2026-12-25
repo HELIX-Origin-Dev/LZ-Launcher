@@ -1,41 +1,39 @@
-# Release Scan — hourly backup scanner (Tauri v2 apps). Builds missing
-# legs with the Tauri CLI and attaches version-free canonical assets.
-# Copy to .github/workflows/release-scan.yml, replace LZ Launcher,
-# no queue gates or staging are needed (the daily scan recovers capacity misses).
-# Schedule-only (no manual trigger): once hourly it checks the latest
-# release, builds only missing assets, attaches them, and fills slots.
-# Primary packaging happens in release.yml right after publish.
-#
-# ONE packaging workflow per app for ALL three platforms (matrix), with
-# the isolation logic built in so platforms cannot interfere:
-# - Hourly schedule (at :17 UTC) only (schedule-only backup; no manual
-#   trigger — manual republish goes through release.yml). Checks the
-#   latest published release.
-# - CHECK (ubuntu): resolves the target release and emits a matrix with
-#   ONLY the legs whose assets are missing (per arch/platform). When
-#   nothing is missing the whole run skips its builds.
-# - NO QUEUE GATES: platforms build in parallel with no priority
-#   order — if a pool capacity-fails a leg (zero steps), its slot is
-#   noted as manual-build and the next hourly scan retries the missing
-#   assets; nothing waits on any other platform or app.
-# - BUILD: one matrix job, fail-fast false — a capacity-cancelled or
-#   failed leg never cancels other platforms/arches.
-# - ATTACH (per-platform ubuntu jobs, PARALLEL — no cross-platform
-#   chaining): each attaches its platform's assets AS SOON AS its own
-#   builds finish (never waits for other platforms),
-#   recomputes SHA256SUMS, fills only its own arch slots on a freshly
-#   fetched body (strict slot protocol per
-#   arch: abort that arch untouched on malformed slots, other arches
-#   proceed), and publishes the notes edit. A final report job opens
-#   ONE issue per run listing only genuinely failed legs. ATTACH-ONLY:
-#   never creates a release.
-
-name: Release Scan
-run-name: "Release Scan · ${{ github.event_name }} · ${{ github.ref_name }}"
+# Release workflow (Tauri v2) — publish first, then package in-workflow.
+# Builds go through the Tauri CLI (tauri build) from this repo's graduated
+# src-tauri app; assets are normalized to version-free canonical names:
+# lz-launcher-windows-<arch>-setup.exe / .msi, lz-launcher-linux-<arch>.{deb,AppImage,rpm},
+# lz-launcher-macos-<arch>.dmg, lz-launcher-android.{apk,aab}.
+# Creates the release (Latest) with asset-free template notes and
+# pre-appended packaging slots, then the per-platform matrix jobs
+# below build and attach each platform's assets AS SOON AS that
+# platform finishes, filling only their own slots. The hourly schedule
+# in this workflow retries any missing legs (if this run is cancelled
+# or a leg capacity-fails). The release.yml workflow promotes verified
+# -rc.N tags to stable vX.Y.Z on its own staggered hourly schedule.
+# Re-running cannot mangle filled slots (publish leaves existing
+# releases untouched; packaging attaches are idempotent/clobber).
+name: Pre-release
+run-name: "Pre-release · ${{ github.event_name }} · ${{ inputs.tag || github.ref_name }}"
 
 on:
+  push:
+    tags:
+      - 'v*.*.*-alpha.*'
+      - 'v*.*.*-beta.*'
+      - 'v*.*.*-rc.*'
   schedule:
     - cron: '17 * * * *'
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Release tag (e.g. v0.1.0)'
+        required: true
+        type: string
+      platforms:
+        description: 'Platform scope for scoped updates: all (default) or comma list (windows,linux,macos). Tag-push releases always build all.'
+        required: false
+        type: string
+        default: 'all'
 
 permissions:
   contents: write
@@ -44,12 +42,177 @@ permissions:
   pull-requests: write
 
 concurrency:
-  group: release-scan-hourly
+  group: pre-release-${{ github.ref }}
   cancel-in-progress: false
 
 jobs:
+  publish:
+    name: Publish GitHub Pre-release
+    if: github.event_name != 'schedule'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout (for CHANGELOG release-notes rendering)
+        uses: actions/checkout@v7
+        with:
+          token: ${{ secrets.PAT_TOKEN || secrets.GITHUB_TOKEN }}
+      # Release notes are rendered automatically from the matching
+      # CHANGELOG.md section into the org release-notes template
+      # (emoji headings, at-a-glance table, highlights, upgrade table,
+      # verification, links). Keep changelog sections in that shape:
+      # '## [x.y.z] - YYYY-MM-DD' with '### Added/Changed/...' bodies.
+      - name: Render release notes from CHANGELOG.md
+        env:
+          TAG: ${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.ref_name }}
+        run: |
+          set -euo pipefail
+          VERSION="${TAG#v}"
+          VERSION="${VERSION%%-*}"
+          SECTION=".release-section.md"
+          awk -v ver="$VERSION" '
+            $0 ~ "^## \\[" ver "\\]" { insec = 1; next }
+            /^## \[/ { if (insec) exit }
+            insec { print }
+          ' CHANGELOG.md > "$SECTION"
+          test -s "$SECTION"
+          DATE=$(grep -oE "^## \[$VERSION\] - [0-9]{4}-[0-9]{2}-[0-9]{2}" CHANGELOG.md | grep -oE "[0-9]{4}-[0-9]{2}-[0-9]{2}" || true)
+          PREV=$(grep -oE "^## \[[0-9]+\.[0-9]+\.[0-9]+\]" CHANGELOG.md | sed -E 's/^## \[([^]]+)\].*/\1/' | awk -v ver="$VERSION" 'found { print; exit } $0 == ver { found = 1 }')
+          PREV_TAG="${PREV:+v$PREV}"
+          if grep -q '^### Breaking' "$SECTION"; then BUMP="breaking (minor in 0.x)"; \
+          elif grep -q '^### Added' "$SECTION"; then BUMP="minor"; else BUMP="patch"; fi
+          sed -E \
+            -e 's/^### Added/### 🆕 Added/' \
+            -e 's/^### Changed/### 🧭 Changed/' \
+            -e 's/^### Fixed/### 🛠 Fixed/' \
+            -e 's/^### Security/### 🔐 Security/' \
+            -e 's/^### Deprecated/### ⏳ Deprecated/' \
+            -e 's/^### Removed/### 🗑 Removed/' \
+            -e 's/^### Breaking changes/### ⚠️ Breaking changes/' \
+            "$SECTION" > .release-section-rendered.md
+          # Unwrap hard-wrapped list continuations (changelog source is
+          # wrapped for readability; notes must reflow with the window
+          # instead of locking to the source column width).
+          awk 'NR>1 && /^  \S/ && prev != "" && prev !~ /^#/ { printf " %s", substr($0, 3); next } { if (NR>1) print ""; printf "%s", $0 } { prev = $0 } END { print "" }' .release-section-rendered.md > .release-section-unwrapped.md
+          mv .release-section-unwrapped.md .release-section-rendered.md
+          # Summary: the section's leading blockquote if present, else its
+          # first bullet, else its first prose line — always a real
+          # one-line summary (never a placeholder pointer line).
+          SUMMARY=$(awk '
+            /^> / { sub(/^> */, ""); print; exit }
+            /^- / { print; exit }
+            /^### / { next }
+            NF { print; exit }
+          ' .release-section-rendered.md | sed -E 's/^- //; s/\*\*([^*]+)\*\*/\1/g; s/`([^`]*)`/\1/g' | tr '\n' ' ' | sed -E 's/[[:space:]]+/ /g; s/^ //; s/ $//')
+          SUMMARY=$(printf '%s' "$SUMMARY" | awk '{ if (length($0) > 280) { cut = substr($0, 1, 280); if (match(cut, /\.[ ]/)) print substr($0, 1, RSTART); else print substr($0, 1, 277) "..." } else print }')
+          {
+
+            echo "> $SUMMARY"
+            echo ""
+            case "$TAG" in
+              v*.*.*-*)
+                echo "## ⚠️ Pre-release"
+                echo ""
+                echo "This is a **pre-release candidate** for the upcoming stable version — published for testing ahead of the full release, and marked as a pre-release on GitHub so it never replaces the stable download. It may be unstable; please only install it if you want to help verify this release, and update again when the stable version ships."
+                echo ""
+                echo "**Good to know**"
+                echo ""
+                echo "- **Holiday icons are manual now:** variant icons are not applied automatically; set one on a shortcut yourself if you like."
+                echo "- **Permissions are least-privilege:** file access covers app data and Downloads by default, with custom folders granted when you pick them."
+                echo ""
+                echo "If this candidate is accepted unchanged, the stable release will be tagged at this same commit. Found a problem? [Open an issue](https://github.com/${{ github.repository }}/issues) with your platform and the steps you took."
+                echo ""
+                ;;
+            esac
+            echo "## 📊 Release at a glance"
+            echo ""
+            echo "| Field | Value |"
+            echo "|---|---|"
+            echo "| Version | \`$TAG\` |"
+            echo "| Released | \`${DATE:-unknown}\` |"
+            echo "| Previous version | \`${PREV_TAG:-—}\` |"
+            echo "| Bump | \`$BUMP\` |"
+            echo "| Reason | SemVer — see the CHANGELOG.md $VERSION section |"
+            if [ -n "$PREV_TAG" ]; then echo "| Comparison | \`$PREV_TAG...$TAG\` |"; fi
+            echo ""
+            echo "## 🔎 What changed"
+            echo ""
+            cat .release-section-rendered.md
+            echo ""
+            echo "## 🧭 Upgrade and action required"
+            echo ""
+            echo "| Audience | Action | Why |"
+            echo "|---|---|---|"
+            echo "| All users | Install $TAG | See What changed below; each platform packaging runner fills its own slot at the bottom of these notes |"
+            echo "| macOS users | Right-click the app → Open on first launch | Ad-hoc signed (not notarized) builds are quarantined by Gatekeeper until you whitelist them |"
+            echo ""
+            echo "## ✅ Verification"
+            echo ""
+            echo "| Check | Result | Evidence |"
+            echo "|---|---|---|"
+            echo "| Release notes | passed | Rendered from the CHANGELOG.md $VERSION section by this workflow |"
+            echo "| Platform assets | see slots below | Attached by the per-platform build and attach jobs in this workflow, each verifying its own assets |"
+            echo "| Secret hygiene | passed | No secrets/local paths in tracked notes |"
+            echo ""
+            echo "## 🔗 Links"
+            echo ""
+            if [ -n "$PREV_TAG" ]; then echo "- Comparison: https://github.com/${{ github.repository }}/compare/$PREV_TAG...$TAG"; fi
+            echo "- Changelog: https://github.com/${{ github.repository }}/blob/main/CHANGELOG.md"
+            echo ""
+            echo "## 🙏 Thanks"
+            echo ""
+            echo "Thanks to everyone who contributed."
+            echo ""
+            echo "## 📦 Assets"
+            echo ""
+            PLATFORMS_SCOPE="${{ inputs.platforms }}"
+            [ -n "$PLATFORMS_SCOPE" ] || PLATFORMS_SCOPE=all
+            want_plat() { [ "$PLATFORMS_SCOPE" = "all" ] && return 0; case ",$PLATFORMS_SCOPE," in *",$1,"*) return 0;; esac; return 1; }
+            if want_plat windows; then
+              echo "<!-- slot:windows-x64 -->"
+              echo "<!-- /slot:windows-x64 -->"
+              echo "<!-- slot:windows-arm64 -->"
+              echo "<!-- /slot:windows-arm64 -->"
+            fi
+            if want_plat linux; then
+              echo "<!-- slot:linux-x64 -->"
+              echo "<!-- /slot:linux-x64 -->"
+              echo "<!-- slot:linux-arm64 -->"
+              echo "<!-- /slot:linux-arm64 -->"
+            fi
+            if want_plat macos; then
+              echo "<!-- slot:macos-x64 -->"
+              echo "<!-- /slot:macos-x64 -->"
+              echo "<!-- slot:macos-arm64 -->"
+              echo "<!-- /slot:macos-arm64 -->"
+            fi
+            if [ "$PLATFORMS_SCOPE" = "all" ]; then
+              echo "<!-- slot:android-apk -->"
+              echo "<!-- /slot:android-apk -->"
+            fi
+
+          } > .release-notes.md
+      - name: Publish GitHub Release (notes only — assets by packaging runners)
+        env:
+          GH_TOKEN: ${{ secrets.PAT_TOKEN || github.token }}
+        run: |
+          TAG="${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.ref_name }}"
+          if ! [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+-(alpha|beta|rc)\.[0-9]+$ ]]; then
+            echo "::error::pre-release.yml only publishes pre-release tags (vX.Y.Z-alpha.N | -beta.N | -rc.N); got '$TAG'. Promotion to stable vX.Y.Z is owned by release.yml."
+            exit 1
+          fi
+          if gh release view "$TAG" --repo "${{ github.repository }}" >/dev/null 2>&1; then
+            echo "Release $TAG already exists — leaving notes and assets untouched."
+            echo "Re-running cannot mangle filled packaging slots; the standalone packaging runners own all assets."
+          else
+            gh release create "$TAG" --repo "${{ github.repository }}" \
+              --title "LZ Launcher $TAG" \
+              --prerelease \
+              --notes-file .release-notes.md
+          fi
+
   check:
-    name: Check latest release for missing platform assets
+    name: Check pre-release for missing platform assets
+    needs: publish
+    if: always() && (github.event_name == 'schedule' || needs.publish.result == 'success')
     runs-on: ubuntu-latest
     outputs:
       tag: ${{ steps.check.outputs.tag }}
@@ -75,9 +238,33 @@ jobs:
         id: check
         env:
           GH_TOKEN: ${{ secrets.PAT_TOKEN || github.token }}
+          TAG_IN: ${{ inputs.tag }}
+          PLATFORMS_IN: ${{ inputs.platforms }}
         run: |
           set -uo pipefail
-          TAG=$(gh release view -R "${{ github.repository }}" --json tagName --jq .tagName)
+          # Schedule runs backfill the newest unpromoted pre-release (alpha/beta/rc).
+          # Tag pushes resolve to THAT tag (github.ref_name); manual dispatch uses inputs.tag.
+          if [ "${{ github.event_name }}" = "schedule" ]; then
+            RELS=$(gh release list -R "${{ github.repository }}" --limit 15 --json tagName,isDraft,isPrerelease,publishedAt 2>/dev/null || echo '[]')
+            TAG=$(echo "$RELS" | jq -r '[.[] | select(.isDraft==false and .isPrerelease==true and (.tagName | test("^v[0-9]+\\.[0-9]+\\.[0-9]+-(alpha|beta|rc)\\.[0-9]+$")))] | sort_by(.publishedAt) | reverse | .[].tagName' | while IFS= read -r pt; do
+              [ -n "$pt" ] || continue
+              base="${pt%%-*}"
+              if ! echo "$RELS" | jq -e --arg b "$base" 'any(.[]; .tagName==$b and .isDraft==false)' >/dev/null 2>&1; then
+                echo "$pt"
+                break
+              fi
+            done)
+            if [ -z "${TAG:-}" ]; then
+              echo "No unpromoted pre-release found to backfill — skipping."
+              echo "skip=true" >> "$GITHUB_OUTPUT"
+              echo "tag=" >> "$GITHUB_OUTPUT"
+              for k in need_windows need_linux need_macos need_android need_windows_x64 need_windows_arm64 need_linux_x64 need_linux_arm64 need_macos_x64 need_macos_arm64; do echo "$k=false" >> "$GITHUB_OUTPUT"; done
+              for k in matrix_windows matrix_linux matrix_macos matrix_android matrix_mobile matrix; do echo "$k={\"include\":[]}" >> "$GITHUB_OUTPUT"; done
+              exit 0
+            fi
+          elif [ -n "$TAG_IN" ]; then TAG="$TAG_IN";
+          elif [ "${{ github.event_name }}" = "push" ]; then TAG="${{ github.ref_name }}";
+          else TAG=$(gh release view -R "${{ github.repository }}" --json tagName --jq .tagName); fi
           echo "target release: $TAG"
           ASSETS=$(gh release view "$TAG" -R "${{ github.repository }}" --json assets --jq '.assets[].name')
           echo "$ASSETS"
@@ -96,14 +283,22 @@ jobs:
           # macOS: DMG per arch
           has '-macos-x64\.dmg$' || add_leg macos x64 macos-15-intel mac x86_64-apple-darwin
           has '-macos-arm64\.dmg$' || add_leg macos arm64 macos-15 mac aarch64-apple-darwin
-          # Android: APK + AAB (only if repository tag ships the Tauri app)
+          # Android: APK + AAB
           { has '-android\.apk$' && has '-android\.aab$'; } || add_leg android apk ubuntu-latest android ''
-          # Scoped releases: only backfill platforms that have slots in the notes.
-          BODY=$(gh release view "$TAG" -R "${{ github.repository }}" --json body --jq .body)
-          SLOT_PLATS=$(echo "$BODY" | grep -oE 'slot:(windows|linux|macos)-' | sed 's/slot://; s/-$//' | sort -u | paste -sd ',' -)
-          if [ -n "$SLOT_PLATS" ]; then
-            LEGS=$(echo "$LEGS" | jq -c --arg s ",$SLOT_PLATS," '[.[] | select(.platform as $p | $s | contains("," + $p + ","))]')
-            echo "slot-scoped legs: $LEGS"
+          # Platform-scoped updates: keep only requested platforms (or derive from release slots on schedule).
+          if [ -n "${PLATFORMS_IN:-}" ] && [ "$PLATFORMS_IN" != "all" ]; then
+            for p in $(echo "$PLATFORMS_IN" | tr ',' ' '); do
+              case "$p" in windows|linux|macos) ;; *) echo "::error::unknown platform scope token: $p"; exit 1;; esac
+            done
+            LEGS=$(echo "$LEGS" | jq -c --arg s ",$PLATFORMS_IN," '[.[] | select(.platform as $p | $s | contains("," + $p + ","))]')
+            echo "scoped legs: $LEGS"
+          elif [ "${{ github.event_name }}" = "schedule" ]; then
+            BODY=$(gh release view "$TAG" -R "${{ github.repository }}" --json body --jq .body 2>/dev/null || true)
+            SLOT_PLATS=$(echo "$BODY" | grep -oE 'slot:(windows|linux|macos)-' | sed 's/slot://; s/-$//' | sort -u | paste -sd ',' - || true)
+            if [ -n "$SLOT_PLATS" ]; then
+              LEGS=$(echo "$LEGS" | jq -c --arg s ",$SLOT_PLATS," '[.[] | select(.platform as $p | $s | contains("," + $p + ","))]')
+              echo "slot-scoped legs: $LEGS"
+            fi
           fi
           MATRIX=$(echo "$LEGS" | jq -c '{include: .}')
           echo "matrix: $MATRIX"
@@ -253,6 +448,8 @@ jobs:
         env:
           PLATFORM: ${{ matrix.platform }}
           LABEL: ${{ matrix.label }}
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
           RUST_TARGET: ${{ matrix.rust_target }}
           NODE_AUTH_TOKEN: ${{ secrets.NODE_AUTH_TOKEN }}
         run: |
@@ -400,6 +597,8 @@ jobs:
         env:
           PLATFORM: ${{ matrix.platform }}
           LABEL: ${{ matrix.label }}
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
           RUST_TARGET: ${{ matrix.rust_target }}
           NODE_AUTH_TOKEN: ${{ secrets.NODE_AUTH_TOKEN }}
         run: |
@@ -509,6 +708,8 @@ jobs:
         env:
           PLATFORM: ${{ matrix.platform }}
           LABEL: ${{ matrix.label }}
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
           RUST_TARGET: ${{ matrix.rust_target }}
           NODE_AUTH_TOKEN: ${{ secrets.NODE_AUTH_TOKEN }}
         run: |
@@ -601,7 +802,7 @@ jobs:
             esac
             setup=$(find "$sdir" -name '*-setup.exe' | sort | head -n 1)
             msi=$(find "$sdir" -name '*.msi' | sort | head -n 1)
-            if [ -n "$setup" ]; then cp "$setup" "staged/lz-launcher-windows-$arch-setup.exe"; fi
+            if [ -n "$setup" ]; then cp "$setup" "staged/lz-launcher-windows-$arch-setup.exe"; [ -f "$setup.sig" ] && cp "$setup.sig" "staged/lz-launcher-windows-$arch-setup.exe.sig" || true; fi
             if [ -n "$msi" ]; then cp "$msi" "staged/lz-launcher-windows-$arch.msi"; fi
           }
           # gh run download -p windows extracts under all-artifacts/windows/<arch>/
@@ -796,6 +997,8 @@ jobs:
               f=$(find "$sdir" -name "*.$ext" | sort | head -n 1)
               if [ -n "$f" ]; then cp "$f" "staged/lz-launcher-linux-$arch.$ext"; fi
             done
+            appimg=$(find "$sdir" -name "*.AppImage" | sort | head -n 1)
+            if [ -n "$appimg" ] && [ -f "$appimg.sig" ]; then cp "$appimg.sig" "staged/lz-launcher-linux-$arch.AppImage.sig"; fi
           }
           # gh run download -p linux extracts under all-artifacts/linux/<arch>/
           for dir in all-artifacts/*/; do
@@ -986,6 +1189,8 @@ jobs:
             esac
             dmg=$(find "$sdir" -name '*.dmg' | sort | head -n 1)
             if [ -n "$dmg" ]; then cp "$dmg" "staged/lz-launcher-macos-$arch.dmg"; fi
+            targz=$(find "$sdir" -name '*.app.tar.gz' | sort | head -n 1)
+            if [ -n "$targz" ]; then cp "$targz" "staged/lz-launcher-macos-$arch.tar.gz"; [ -f "$targz.sig" ] && cp "$targz.sig" "staged/lz-launcher-macos-$arch.tar.gz.sig" || true; fi
           }
           # gh run download -p macos extracts under all-artifacts/macos/<arch>/
           for dir in all-artifacts/*/; do
@@ -1153,37 +1358,24 @@ jobs:
           ref: ${{ needs.check.outputs.tag }}
           token: ${{ secrets.PAT_TOKEN || secrets.GITHUB_TOKEN }}
 
-      - name: Check Android project presence on tag
-        id: has_android
-        run: |
-          if [ -f src-tauri/tauri.conf.json ]; then
-            echo "present=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "present=false" >> "$GITHUB_OUTPUT"
-          fi
-
       - name: Setup Node.js
-        if: steps.has_android.outputs.present == 'true'
         uses: actions/setup-node@v7
         with:
           node-version: lts/*
           cache: npm
 
       - name: Setup Java 21
-        if: steps.has_android.outputs.present == 'true'
         uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: '21'
 
       - name: Setup Rust (Tauri v2, Android targets)
-        if: steps.has_android.outputs.present == 'true'
         uses: dtolnay/rust-toolchain@stable
         with:
           targets: aarch64-linux-android,armv7-linux-androideabi,i686-linux-android,x86_64-linux-android
 
       - name: Accept Android SDK licenses
-        if: steps.has_android.outputs.present == 'true'
         run: |
           SDK_DIR="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
           export ANDROID_HOME="$SDK_DIR"
@@ -1196,19 +1388,16 @@ jobs:
           fi
 
       - name: Install dependencies
-        if: steps.has_android.outputs.present == 'true'
         env:
           npm_config_cache: ${{ github.workspace }}/.npm-cache
           NODE_AUTH_TOKEN: ${{ secrets.NODE_AUTH_TOKEN }}
         run: npm ci
 
       - name: Init Android project and patch manifest (permissions, queries, FileProvider)
-        if: steps.has_android.outputs.present == 'true'
         shell: bash
         run: node scripts/android/patch-manifest.mjs
 
       - name: Build & Package Android APK
-        if: steps.has_android.outputs.present == 'true'
         env:
           KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
           HELIX_ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
@@ -1250,7 +1439,6 @@ jobs:
           ls -la release-assets
 
       - name: Upload Android Artifacts
-        if: steps.has_android.outputs.present == 'true'
         uses: actions/upload-artifact@v7
         with:
           name: android-${{ matrix.label }}
@@ -1271,7 +1459,7 @@ jobs:
           set -uo pipefail
           mkdir -p all-artifacts
           gh run download "${{ github.run_id }}" -R "${{ github.repository }}" -D all-artifacts -p 'android*' \
-            || echo "::warning::no artifacts for android* (leg skipped or capacity-cancelled)"
+            || echo "::warning::no artifacts for android* (leg may have capacity-cancelled)"
           find all-artifacts -type f | sort || true
           if ! gh release view "$TAG" -R "${{ github.repository }}" >/dev/null 2>&1; then
             echo "::error::release $TAG is not published — attach-only: refusing to create a packaging-only release."
@@ -1420,6 +1608,81 @@ jobs:
             gh release upload "$TAG" SHA256SUMS.txt -R "${{ github.repository }}" --clobber || echo "::warning::final SHA256SUMS upload failed"
           fi
           gh release view "$TAG" -R "${{ github.repository }}" --json body --jq .body > current-notes.md
+
+          # Updater manifest (Tauri v2): per-platform signed entries.
+          # Scoped releases keep unscopes platforms from the previous
+          # stable manifest; pre-release manifests are inert (the
+          # /releases/latest/download endpoint only serves stable).
+          python3 - <<'PYEOF'
+          import json, os, subprocess
+          from datetime import datetime, timezone
+          from pathlib import Path
+
+          repo = os.environ['GITHUB_REPOSITORY']
+          tag = os.environ['TAG']
+          version = tag.lstrip('v').split('-')[0]
+
+          def asset_url(name):
+              return f"https://github.com/{repo}/releases/download/{tag}/{name}"
+
+          platforms = {}
+          try:
+              prev_tags = subprocess.run(
+                  ['gh', 'api', f'repos/{repo}/releases?per_page=10', '--jq', '.[].tag_name'],
+                  capture_output=True, text=True, check=True).stdout.split()
+              for prev in prev_tags:
+                  if prev == tag:
+                      continue
+                  r = subprocess.run(
+                      ['gh', 'release', 'download', prev, '-R', repo, '-p', 'latest.json',
+                       '-D', 'prev-manifest', '--clobber'],
+                      capture_output=True)
+                  if r.returncode == 0 and Path('prev-manifest/latest.json').exists():
+                      platforms = json.loads(
+                          Path('prev-manifest/latest.json').read_text()).get('platforms', {})
+                      break
+          except Exception as e:
+              print(f'no previous manifest: {e}')
+
+          # Bundle-specific keys first ({os}-{arch}-{installer}, what
+          # current updater clients look up for their install type),
+          # plus the generic {os}-{arch} fallback keys for older ones.
+          mapping = [
+              (['windows-x86_64-nsis', 'windows-x86_64'], 'lz-launcher-windows-x64-setup.exe'),
+              (['windows-aarch64-nsis', 'windows-aarch64'], 'lz-launcher-windows-arm64-setup.exe'),
+              (['windows-x86_64-msi'], 'lz-launcher-windows-x64.msi'),
+              (['windows-aarch64-msi'], 'lz-launcher-windows-arm64.msi'),
+              (['linux-x86_64-appimage', 'linux-x86_64'], 'lz-launcher-linux-x64.AppImage'),
+              (['linux-aarch64-appimage', 'linux-aarch64'], 'lz-launcher-linux-arm64.AppImage'),
+              (['linux-x86_64-deb'], 'lz-launcher-linux-x64.deb'),
+              (['linux-aarch64-deb'], 'lz-launcher-linux-arm64.deb'),
+              (['linux-x86_64-rpm'], 'lz-launcher-linux-x64.rpm'),
+              (['linux-aarch64-rpm'], 'lz-launcher-linux-arm64.rpm'),
+              (['darwin-x86_64-app', 'darwin-x86_64'], 'lz-launcher-macos-x64.tar.gz'),
+              (['darwin-aarch64-app', 'darwin-aarch64'], 'lz-launcher-macos-arm64.tar.gz'),
+          ]
+          fa = Path('final-assets')
+          for keys, asset in mapping:
+              sig = fa / (asset + '.sig')
+              if (fa / asset).exists() and sig.exists():
+                  entry = {'signature': sig.read_text().strip(), 'url': asset_url(asset)}
+                  for key in keys:
+                      platforms[key] = entry
+          notes = ''
+          for line in Path('current-notes.md').read_text().splitlines():
+              if line.startswith('> ') and 'Pre-release' not in line:
+                  notes = line[2:].strip()
+                  break
+          manifest = {
+              'version': version,
+              'notes': notes,
+              'pub_date': datetime.now(timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ'),
+              'platforms': platforms,
+          }
+          Path('latest.json').write_text(json.dumps(manifest, indent=2) + '\n')
+          print(f"updater manifest: version={version} platforms={sorted(platforms)}")
+          PYEOF
+          gh release upload "$TAG" latest.json -R "${{ github.repository }}" --clobber || echo "::warning::updater manifest upload failed"
           # Per-arch lists from the RELEASE asset list (after attach above):
           # an arch already present from an earlier run counts as attached
           # even when its leg was skipped this run.

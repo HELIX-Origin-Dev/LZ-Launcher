@@ -1,9 +1,9 @@
 # CI — thin trigger into the org test gate (helix-test-lab), profile
 # `tauri`: install, global suite, frontend typecheck + build on
-# Windows + Linux. Validation only here: release.yml publishes first,
-# then builds through the lab Test Matrix in release mode (skip_tests)
-# and attaches assets per missing arch; release-scan.yml is the
-# schedule-only hourly per-arch backfill.
+# Windows + Linux. Validation only here: pre-release.yml publishes
+# pre-releases, runs the hourly :17 backfill, and attaches assets per
+# missing arch; release.yml promotes verified -rc.N tags to stable and
+# runs the hourly :47 stable backfill.
 # Manual dispatch on a tag validates that tag's tree (no packaging).
 name: CI
 run-name: "CI · ${{ github.event_name }} · ${{ github.ref_name }}"
@@ -20,7 +20,7 @@ on:
       - 'vite.config.mts'
       - 'eslint.config.mjs'
       - '.github/workflows/ci.yml'
-      - '.github/workflows/release-scan.yml'
+      - '.github/workflows/pre-release.yml'
       - '.github/workflows/release.yml'
       - '.github/hub.json'
   pull_request:
@@ -33,7 +33,7 @@ on:
       - 'vite.config.mts'
       - 'eslint.config.mjs'
       - '.github/workflows/ci.yml'
-      - '.github/workflows/release-scan.yml'
+      - '.github/workflows/pre-release.yml'
       - '.github/workflows/release.yml'
       - '.github/hub.json'
   workflow_dispatch:
