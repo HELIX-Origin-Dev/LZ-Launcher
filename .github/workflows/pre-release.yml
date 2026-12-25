@@ -830,7 +830,12 @@ jobs:
             (cd existing-assets && sha256sum ./* > ../SHA256SUMS.txt)
             cat SHA256SUMS.txt
             # shellcheck disable=SC2046
-            gh release upload "$TAG" $FILES SHA256SUMS.txt -R "${{ github.repository }}" --clobber
+            gh release upload "$TAG" $FILES -R "${{ github.repository }}" --clobber
+            for attempt in 1 2 3 4; do
+              gh release upload "$TAG" SHA256SUMS.txt -R "${{ github.repository }}" --clobber && break
+              if [ "$attempt" -eq 4 ]; then echo "::warning::SHA256SUMS.txt upload raced after 4 attempts (report job performs final recompute)"; break; fi
+              sleep $((attempt * 3))
+            done
           fi
 
       - name: Fill windows notes slots and publish notes
@@ -1024,7 +1029,12 @@ jobs:
             (cd existing-assets && sha256sum ./* > ../SHA256SUMS.txt)
             cat SHA256SUMS.txt
             # shellcheck disable=SC2046
-            gh release upload "$TAG" $FILES SHA256SUMS.txt -R "${{ github.repository }}" --clobber
+            gh release upload "$TAG" $FILES -R "${{ github.repository }}" --clobber
+            for attempt in 1 2 3 4; do
+              gh release upload "$TAG" SHA256SUMS.txt -R "${{ github.repository }}" --clobber && break
+              if [ "$attempt" -eq 4 ]; then echo "::warning::SHA256SUMS.txt upload raced after 4 attempts (report job performs final recompute)"; break; fi
+              sleep $((attempt * 3))
+            done
           fi
 
       - name: Fill linux notes slots and publish notes
@@ -1216,7 +1226,12 @@ jobs:
             (cd existing-assets && sha256sum ./* > ../SHA256SUMS.txt)
             cat SHA256SUMS.txt
             # shellcheck disable=SC2046
-            gh release upload "$TAG" $FILES SHA256SUMS.txt -R "${{ github.repository }}" --clobber
+            gh release upload "$TAG" $FILES -R "${{ github.repository }}" --clobber
+            for attempt in 1 2 3 4; do
+              gh release upload "$TAG" SHA256SUMS.txt -R "${{ github.repository }}" --clobber && break
+              if [ "$attempt" -eq 4 ]; then echo "::warning::SHA256SUMS.txt upload raced after 4 attempts (report job performs final recompute)"; break; fi
+              sleep $((attempt * 3))
+            done
           fi
 
       - name: Fill macos notes slots and publish notes
@@ -1489,7 +1504,12 @@ jobs:
             cp -v staged/* existing-assets/
             (cd existing-assets && sha256sum ./* > ../SHA256SUMS.txt)
             # shellcheck disable=SC2046
-            gh release upload "$TAG" $FILES SHA256SUMS.txt -R "${{ github.repository }}" --clobber
+            gh release upload "$TAG" $FILES -R "${{ github.repository }}" --clobber
+            for attempt in 1 2 3 4; do
+              gh release upload "$TAG" SHA256SUMS.txt -R "${{ github.repository }}" --clobber && break
+              if [ "$attempt" -eq 4 ]; then echo "::warning::SHA256SUMS.txt upload raced after 4 attempts (report job performs final recompute)"; break; fi
+              sleep $((attempt * 3))
+            done
           fi
 
       - name: Fill android notes slot and publish notes

@@ -1,37 +1,61 @@
-# 🗺️ LZ Launcher — Repo Roadmap
+# 🗺️ LZ Launcher — Project Roadmap
 
-Current-state milestones for this repository.
+Cross-platform native storefront and launcher built on Tauri v2 (Rust backend + native platform webviews) and React + TypeScript.
 
-## 📊 Current State (`0.11.1`, shipped)
+## 📊 Status At A Glance
 
-| Area | State |
-| --- | --- |
-| **Engine** | ✅ Taurifier (Tauri v2 native webviews, stock platform UA); React storefront on Taurifier runtime methods (`src/renderer/platform/desktopBridge.ts` over the Taurifier store + Rust commands in `src-tauri/src/commands.rs`). No Electron, no hidden-browser extraction, no CDP |
-| **Downloads** | ✅ Programmatic per-host resolvers only (`src/renderer/hosts/` plugins); no popup/child windows. `.part` streaming with HTTP Range resume, size + SHA-256/MD5 verification, HTML error rejection, speed throttle, bundled 7-Zip extraction (all platforms/arches as Tauri resources) with launch-target discovery. MEGA streams in-process via megajs (largest-file folder pick, `.part` resume, size verification) |
-| **Persistence** | ✅ SQLite store (write-through + hydrate), per-download sidecar ZIPs with resume restore, `lz-metadata.cbz` library scan. Credentials vault AES-GCM at rest with OS-keystore device key (legacy plaintext read-through) |
-| **Age gate** | ✅ SFW blur is login-gated (no toggle); signed-out clicks outside Settings redirect to the login section |
-| **Sync** | ✅ Two-way favorites sync via last-synced baseline (removals propagate; conflicts local-wins, counted/reported) |
-| **Release** | ✅ Publish-first workflows (`release.yml` + hourly `release-scan.yml`); packaging via a single lab Test Matrix call (one runner per platform, only missing arches built/attached, warnings as errors); Windows NSIS+MSI, macOS DMG, Linux deb/AppImage/rpm, Android APK+AAB; x64 + arm64 |
-| **CI** | ✅ Lab `tauri` gate profile (install, audit, typecheck, frontend build). Validation only — packaging happens in the release workflows |
+| Area | Current State | Notes |
+| --- | --- | --- |
+| Latest Release | `v0.11.2` (shipped) | 16/16 multi-platform assets attached (`isDraft: false`, `isPrerelease: false`) |
+| Engine & Runtime | ✅ Live | Tauri v2 native webviews with stock UA; React UI over `desktopBridge.ts` + Rust commands |
+| Persistence | ✅ Live | In-memory state + dedicated SQLite worker, sidecar ZIPs, AES-GCM vault |
+| Theme & UI | ✅ Live | Cross-OS device theme (incl. multi-DE Linux), login-gated SFW blur, holiday icons |
+| Two-Way Sync | ✅ Live | Last-synced baseline with removal propagation and conflict reporting |
+| Release & CI | ✅ Live | Hourly staggered `pre-release.yml` (`:17`) + `release.yml` (`:47`) and CI validation gate |
+
+## 🧱 Application Architecture
 
 ```mermaid
 flowchart LR
-    UI["React storefront<br/>Dashboard · Catalog · Library"] --> Bridge["window.desktop bridge<br/>desktopBridge.ts"]
-    Bridge --> Rust["Rust commands + SQLite store"]
-    Bridge --> Hosts["Per-host resolver plugins<br/>Pixeldrain · Gofile · FileKnot · Transfaze · Anonzip · Catbox · MEGA"]
-    Rust --> Lib["Library scan<br/>lz-metadata.cbz sidecars"]
+  UI["React Storefront (Dashboard / Catalog / Library)"] --> Bridge["desktopBridge.ts"]
+  Bridge --> Rust["Rust Commands & SQLite Worker"]
+  Bridge --> Hosts["Host Resolver Plugins (7-Zip / MEGA / HTTP Range)"]
+  Rust --> Lib["Library Scan (lz-metadata.cbz Sidecars)"]
+  Hosts --> Store["Local Downloads & Vault"]
 ```
+
+## ✅ Current State
+
+- **Engine, Downloads & Library:**
+  - Programmatic per-host resolvers only (`src/renderer/hosts/` — Pixeldrain, Gofile, FileKnot, Transfaze, Anonzip, Catbox, MEGA) with `.part` HTTP Range resume, size + SHA-256/MD5 verification, HTML error rejection, and speed throttling.
+  - Bundled cross-platform 7-Zip extraction with launch-target discovery and in-process MEGA streaming (largest-file folder pick, resume, size checks).
+  - In-memory state hydrated from an on-device SQLite store with write-through serialization, per-download sidecar ZIPs, `lz-metadata.cbz` library scanning, and an OS-keystore AES-GCM credential vault.
+- **Auth, Theme & Sync:**
+  - Non-toggleable login-gated SFW blur redirecting signed-out clicks outside Settings to the login card.
+  - Two-way favorites sync using a last-synced baseline so removed items stay removed on resync instead of resurrecting.
+  - System-derived palette and accent colors across Windows, macOS, multi-DE Linux, Android, and iOS, plus holiday icon sets.
+- **Release & CI Automation:**
+  - `v0.11.2` shipped with complete Windows (`x64`/`arm64` NSIS + MSI), Linux (`x64`/`arm64` deb/AppImage/rpm), macOS (`x64`/`arm64` DMG), and Android (APK + AAB) assets.
+  - Automated hourly staggered `pre-release.yml` (`:17`) and `release.yml` (`:47`) with bounded `SHA256SUMS.txt` upload retry loops.
 
 ## 🚫 Deliberately Absent
 
-- **Comments & written reviews** — removed from the game page (no launcher value); star ratings stay, score-only.
-- **Community page & Requests page** — removed entirely (site features, not launcher features); Dashboard rails already surface latest activity.
-- **Social sign-in buttons** — Google/Discord intentionally dropped; username+password only (see Next).
+- **Comments & Written Reviews:** Removed from game pages; score-only star ratings remain.
+- **Community & Requests Pages:** Dropped in favor of focused Dashboard activity rails.
+- **Social Sign-In Buttons Inside Password Flow:** Username/password only until dedicated OAuth provider modules land.
 
-## 📋 Next
+## 🚀 Planned Milestones & Features
 
-- [ ] **OAuth provider modules (future)** — reintroduce Google/Discord as proper dedicated login provider modules (child-window pass-back against each provider's bot checks), not buttons tied into the password flow
-- [ ] **Split-archive joining beyond the first volume** — extraction uses the bundled 7-Zip set, which handles multi-volume sets when all parts are present
-- [ ] **Android device verification** — native operations (installed-check, launch, uninstall, APK install intents, launcher/hidden-apps queries) are implemented cfg-android in Rust and wired to the bridge; compile-verified by the CI Android leg, pending a real device
-- [ ] **Full update (in progress)**: lab-mediated release workflows (done), device/system theme + dimmed light mode, global padding/alignment methods, installer aligned on the proven stock-scheme NSI maintenance template, Android Gradle warning fixes, regenerated icon sets from the new master (`src-tauri/icons/source.png`), hard-wrap fixer script (`scripts/format-md.mjs`) + markdown unwrap
-- [ ] **Follows + notifications**: follow buttons for games/creators; notifications store (SQLite) + in-app bell button on the dashboard opening a popout panel (unread state, recent events); Settings toggle (off unless enabled) gates desktop notifications; a background checker (Rust, chunked — never blocking startup/interaction) raises notifications only for followed games/creators (e.g. new/updated games) plus app updates (GitHub release-check state file written by the Windows daily task; shown in-app in the bell and desktop-gated by the same toggle via an enabled-marker the daily task reads). Desktop delivery via the notification plugin while the app runs; in-app bell records everything regardless of the toggle. Dashboard feeds stay general/unfiltered — follow-based events surface only through the bell popout, never merged into dashboard feeds
+| Milestone | Status | Scope |
+| --- | --- | --- |
+| OAuth Provider Modules | Planned | Reintroduce Google/Discord as dedicated login provider modules |
+| Follows & Notifications | Planned | Follow games/creators with SQLite notifications store and Dashboard bell popout |
+| Real-Device Android Testing | Pending | Validate cfg-android install/launch/uninstall/query paths on hardware |
+| Split-Archive UX Polish | Planned | Improve multi-volume archive handling beyond first-volume selection |
+
+- **Account & Discovery Features:**
+  - Add dedicated OAuth login provider modules (child-window pass-back decoupled from the password form).
+  - Add Follows for games and creators backed by a chunked background Rust checker, an in-app bell popout recording all followed/app-update events, and a Settings toggle gating desktop notifications while keeping Dashboard feeds general.
+- **Platform Verification & Storage:**
+  - Run live hardware verification for Android package queries, install intents, launch, and uninstall paths.
+  - Streamline multi-volume archive joining UX using the bundled 7-Zip engine.
