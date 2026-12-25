@@ -96,6 +96,23 @@ jobs:
 
             echo "> $SUMMARY"
             echo ""
+            case "$TAG" in
+              *.pre.*)
+                echo "## ⚠️ Pre-release status"
+                echo ""
+                echo "This build is published to **prove the complete download set** ahead of the full release, and is marked as a pre-release on GitHub. Please treat it as a preview: install only if you want to help verify it, and expect to update again when the full version ships."
+                echo ""
+                echo "**Known items in this build**"
+                echo ""
+                echo "- **Complete-set proof:** the full release is tagged only after every download in the table below is present and verified in this pre-release."
+                echo "- **Mobile discontinued:** Android/iOS downloads are no longer shipped — this build is desktop-only (Windows, Linux, macOS)."
+                echo "- **Holiday icons are manual now:** variant icons are no longer applied automatically; set one on a shortcut yourself if you like."
+                echo "- **Permissions tightened:** file access is least-privilege (app data and Downloads by default; custom folders are granted when you pick them). If anything stops working, please report it."
+                echo ""
+                echo "Found a problem? [Open an issue](https://github.com/${{ github.repository }}/issues) with your platform and the steps you took."
+                echo ""
+                ;;
+            esac
             echo "## 📊 Release at a glance"
             echo ""
             echo "| Field | Value |"
