@@ -17,6 +17,7 @@
     <content_attribute id="sex-themes">intense</content_attribute>
   </content_rating>
   <categories>
+    <category>Game</category>
     <category>Network</category>
   </categories>
   <icon type="stock">lz-launcher</icon>

@@ -129,7 +129,7 @@ pub fn apply_holiday_icon(app_name: &str, variant: Option<crate::holiday::Varian
             if content.is_empty() {
                 let exe = std::env::current_exe().unwrap_or_default();
                 content = format!(
-                    "[Desktop Entry]\nType=Application\nName={app_name}\nExec={}\nTerminal=false\n",
+                    "[Desktop Entry]\nType=Application\nName={app_name}\nCategories=Game;Network;\nExec={}\nTerminal=false\n",
                     exe.display()
                 );
             }
