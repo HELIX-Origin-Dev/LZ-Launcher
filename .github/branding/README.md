@@ -4,9 +4,13 @@ Official branding assets for **lz-launcher** by **HELIX Origin**.
 
 ![lz-launcher Banner](banners/readme-banner-1280x320-dark.png)
 
-Banners and social cards ship in **two variants** — `-dark` and `-light` — for dark and light surfaces. The logo/icon set is **single-variant**: the mark has no light/dark pair, so logo files carry no variant suffix. The drop-in files `.github/social-preview.png` and `logo/favicon.ico` are the dark variant.
+Banners, social images and DMG backgrounds ship in **two variants** — `-dark` and `-light` —
+for dark and light surfaces (the project portals select by theme). Logos and icons are
+**dark only**. The drop-in files
+`.github/social-preview.png` and `logo/favicon.ico` are the dark variant.
 
-Social cards are **brand-only** (mark + feature panel) — no UI screenshots, version numbers, or account claims, so they never go stale.
+Social cards are **brand-only** (mark + feature panel) — no UI screenshots,
+version numbers, or account claims, so they never go stale.
 
 ## Color Palette
 
@@ -68,6 +72,10 @@ Social cards are **brand-only** (mark + feature panel) — no UI screenshots, ve
 | `github-social-preview-1280x640` | `1280 x 640` | `2:1` | GitHub repository social preview *(dark copy also at `.github/social-preview.png`)* |
 | `og-card-1200x630` | `1200 x 630` | `1.91:1` | OpenGraph (`og:image`), Discord embeds, LinkedIn |
 | `twitter-card-1200x675` | `1200 x 675` | `16:9` | X / Twitter `summary_large_image` share card |
-| `avatar-512x512` & `avatar-1024x1024` | `512 x 512`, `1024 x 1024` | `1:1` | Circular-safe social & press avatars |
+| `avatar-512x512` & `avatar-1024x1024` (single variant) | `512 x 512`, `1024 x 1024` | `1:1` | Circular-safe social & press avatars (upscaled master copies) |
 
+### 4. Installer Art (`dmg/`)
 
+| File (each in `-dark` / `-light`) | Dimensions | Wire into |
+| --- | --- | --- |
+| `dmg-background-{dark,light}.png` | `540 x 380` | macOS DMG Finder window background (packager copies to the installer assets) |
