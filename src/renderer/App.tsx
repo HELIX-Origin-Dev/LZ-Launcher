@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type MouseEvent as ReactMouseEvent, type ReactNode } from 'react';
+import { getCurrentWindow } from '@tauri-apps/api/window';
 import {
   ArrowLeft,
   Download,
@@ -132,15 +133,45 @@ export default function App() {
   // ── Colour scheme: always follow the OS light/dark (device-themed);
   // the accent follows the system accent via the bridge (Rust read).
   useEffect(() => {
-    const apply = () => {
-      document.documentElement.dataset.theme = window.matchMedia('(prefers-color-scheme: light)').matches
-        ? 'light'
-        : 'dark';
+    // System resolution prefers Tauri's window theme (portal-backed
+    // on Linux via tao) over the webview media query: WebKitGTK's
+    // prefers-color-scheme heuristic (theme name ending in "-dark")
+    // does not follow KDE color schemes reliably.
+    let cancelled = false;
+    let unlistenTheme: (() => void) | null = null;
+    const applySystem = async () => {
+      let resolved: 'light' | 'dark' | null = null;
+      try {
+        const t = await getCurrentWindow().theme();
+        if (t === 'light' || t === 'dark') resolved = t;
+      } catch {
+        // fall through to the media query
+      }
+      if (!resolved) {
+        resolved = window.matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark';
+      }
+      if (!cancelled) document.documentElement.dataset.theme = resolved;
     };
-    apply();
+    void applySystem();
     const query = window.matchMedia('(prefers-color-scheme: light)');
-    query.addEventListener('change', apply);
-    return () => query.removeEventListener('change', apply);
+    const onMedia = () => {
+      void applySystem();
+    };
+    query.addEventListener('change', onMedia);
+    void getCurrentWindow()
+      .onThemeChanged(() => {
+        void applySystem();
+      })
+      .then((fn) => {
+        if (cancelled) fn();
+        else unlistenTheme = fn;
+      })
+      .catch(() => undefined);
+    return () => {
+      cancelled = true;
+      query.removeEventListener('change', onMedia);
+      unlistenTheme?.();
+    };
   }, []);
 
   // Due scheduled updates only ever notify — installation always waits
