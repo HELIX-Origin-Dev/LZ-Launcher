@@ -69,6 +69,6 @@ Never commit secrets or `.env` files. CI receives the org signing material from 
 
 ## Release Checklist
 
-1. `npm run typecheck` and `npm run build` pass locally; run the lab audit (`node tests/shared/core/audit.mjs --root . --ecosystem node` from helix-test-lab) clean.
+1. `npm run typecheck` and `npm run build` pass locally; run the lab audit (`node tests/shared/core/audit.mjs --root . --ecosystem node` from helix-forge) clean.
 2. Write the `CHANGELOG.md` section for the new version (`## [x.y.z] - YYYY-MM-DD` with `### Added/Changed/...` bodies) and bump the version in `VERSION`, `package.json`, `src-tauri/Cargo.toml`, and `src-tauri/tauri.conf.json` together.
 3. Push the `vX.Y.Z` tag — `release.yml` publishes the GitHub release with changelog-rendered notes and preset slots immediately, then the lab Test Matrix call builds only the missing platforms/arches and the attach jobs stage canonical assets per arch; `release-scan.yml` backfills any missing arches hourly.

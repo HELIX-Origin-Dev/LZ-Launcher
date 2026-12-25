@@ -1605,7 +1605,7 @@ jobs:
       tag: ${{ needs.check.outputs.tag }}
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout lab issue template (canonical format in helix-test-lab)
+      - name: Checkout lab issue template (canonical format in helix-forge)
         if: always()
         uses: actions/checkout@v7
         with:

@@ -1,4 +1,4 @@
-# CI — thin trigger into the org test gate (helix-test-lab), profile
+# CI — thin trigger into the org test gate (helix-forge), profile
 # `tauri`: install, global suite, frontend typecheck + build on
 # Windows + Linux. Validation only here: pre-release.yml publishes
 # pre-releases, runs the hourly :17 backfill, and attaches assets per

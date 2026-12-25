@@ -6,7 +6,7 @@
  *   - fenced code blocks (``` / ~~~)
  *   - headings, tables, blockquotes, HTML blocks, hrules
  *   - indented code blocks
- * Canonical implementation lives in helix-test-lab; this is the
+ * Canonical implementation lives in helix-forge; this is the
  * locally callable per-repo copy (npm run format:md).
  *
  * Usage: node scripts/format-md.mjs [file|dir ...]

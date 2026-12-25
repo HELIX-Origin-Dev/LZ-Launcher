@@ -1,7 +1,7 @@
 # Format-fix automation: hard-wrapped markdown fails the lab audit
 # (tests/shared/modules/markdown.mjs). This workflow runs the repo's
 # local formatter copy (scripts/format-md.mjs, canonical implementation
-# in helix-test-lab) on every markdown push and weekly; when it changes
+# in helix-forge) on every markdown push and weekly; when it changes
 # files it opens/updates a formatter-only PR on chore/format-md-unwrap,
 # and the auto-merge job squash-merges it after required checks pass
 # (formatter-only diffs are the safe patch class, same policy shape as
@@ -71,7 +71,7 @@ jobs:
 
           ## 🛠️ Changes
 
-          Formatter-only diff from `scripts/format-md.mjs` (canonical implementation in helix-test-lab): joins wrapped prose/list continuations to single lines, leaving YAML front matter, code fences, tables, and headings untouched.
+          Formatter-only diff from `scripts/format-md.mjs` (canonical implementation in helix-forge): joins wrapped prose/list continuations to single lines, leaving YAML front matter, code fences, tables, and headings untouched.
 
           ## 🧪 Verification
 
