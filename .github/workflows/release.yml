@@ -420,6 +420,8 @@ jobs:
         env:
           PLATFORM: ${{ matrix.platform }}
           LABEL: ${{ matrix.label }}
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
           RUST_TARGET: ${{ matrix.rust_target }}
           NODE_AUTH_TOKEN: ${{ secrets.NODE_AUTH_TOKEN }}
         run: |
@@ -567,6 +569,8 @@ jobs:
         env:
           PLATFORM: ${{ matrix.platform }}
           LABEL: ${{ matrix.label }}
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
           RUST_TARGET: ${{ matrix.rust_target }}
           NODE_AUTH_TOKEN: ${{ secrets.NODE_AUTH_TOKEN }}
         run: |
@@ -676,6 +680,8 @@ jobs:
         env:
           PLATFORM: ${{ matrix.platform }}
           LABEL: ${{ matrix.label }}
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
           RUST_TARGET: ${{ matrix.rust_target }}
           NODE_AUTH_TOKEN: ${{ secrets.NODE_AUTH_TOKEN }}
         run: |
@@ -768,7 +774,7 @@ jobs:
             esac
             setup=$(find "$sdir" -name '*-setup.exe' | sort | head -n 1)
             msi=$(find "$sdir" -name '*.msi' | sort | head -n 1)
-            if [ -n "$setup" ]; then cp "$setup" "staged/lz-launcher-windows-$arch-setup.exe"; fi
+            if [ -n "$setup" ]; then cp "$setup" "staged/lz-launcher-windows-$arch-setup.exe"; [ -f "$setup.sig" ] && cp "$setup.sig" "staged/lz-launcher-windows-$arch-setup.exe.sig" || true; fi
             if [ -n "$msi" ]; then cp "$msi" "staged/lz-launcher-windows-$arch.msi"; fi
           }
           # gh run download -p windows extracts under all-artifacts/windows/<arch>/
@@ -963,6 +969,8 @@ jobs:
               f=$(find "$sdir" -name "*.$ext" | sort | head -n 1)
               if [ -n "$f" ]; then cp "$f" "staged/lz-launcher-linux-$arch.$ext"; fi
             done
+            appimg=$(find "$sdir" -name "*.AppImage" | sort | head -n 1)
+            if [ -n "$appimg" ] && [ -f "$appimg.sig" ]; then cp "$appimg.sig" "staged/lz-launcher-linux-$arch.AppImage.sig"; fi
           }
           # gh run download -p linux extracts under all-artifacts/linux/<arch>/
           for dir in all-artifacts/*/; do
@@ -1153,6 +1161,8 @@ jobs:
             esac
             dmg=$(find "$sdir" -name '*.dmg' | sort | head -n 1)
             if [ -n "$dmg" ]; then cp "$dmg" "staged/lz-launcher-macos-$arch.dmg"; fi
+            targz=$(find "$sdir" -name '*.app.tar.gz' | sort | head -n 1)
+            if [ -n "$targz" ]; then cp "$targz" "staged/lz-launcher-macos-$arch.tar.gz"; [ -f "$targz.sig" ] && cp "$targz.sig" "staged/lz-launcher-macos-$arch.tar.gz.sig" || true; fi
           }
           # gh run download -p macos extracts under all-artifacts/macos/<arch>/
           for dir in all-artifacts/*/; do
@@ -1568,6 +1578,70 @@ jobs:
             gh release upload "$TAG" SHA256SUMS.txt -R "${{ github.repository }}" --clobber || echo "::warning::final SHA256SUMS upload failed"
           fi
           gh release view "$TAG" -R "${{ github.repository }}" --json body --jq .body > current-notes.md
+
+          # Updater manifest (Tauri v2): per-platform signed entries.
+          # Scoped releases keep unscopes platforms from the previous
+          # stable manifest; pre-release manifests are inert (the
+          # /releases/latest/download endpoint only serves stable).
+          python3 - <<'PYEOF'
+          import json, os, subprocess
+          from datetime import datetime, timezone
+          from pathlib import Path
+
+          repo = os.environ['GITHUB_REPOSITORY']
+          tag = os.environ['TAG']
+          version = tag.lstrip('v').split('-')[0]
+
+          def asset_url(name):
+              return f"https://github.com/{repo}/releases/download/{tag}/{name}"
+
+          platforms = {}
+          try:
+              prev_tags = subprocess.run(
+                  ['gh', 'api', f'repos/{repo}/releases?per_page=10', '--jq', '.[].tag_name'],
+                  capture_output=True, text=True, check=True).stdout.split()
+              for prev in prev_tags:
+                  if prev == tag:
+                      continue
+                  r = subprocess.run(
+                      ['gh', 'release', 'download', prev, '-R', repo, '-p', 'latest.json',
+                       '-D', 'prev-manifest', '--clobber'],
+                      capture_output=True)
+                  if r.returncode == 0 and Path('prev-manifest/latest.json').exists():
+                      platforms = json.loads(
+                          Path('prev-manifest/latest.json').read_text()).get('platforms', {})
+                      break
+          except Exception as e:
+              print(f'no previous manifest: {e}')
+
+          mapping = [
+              ('windows-x86_64', 'lz-launcher-windows-x64-setup.exe'),
+              ('windows-aarch64', 'lz-launcher-windows-arm64-setup.exe'),
+              ('linux-x86_64', 'lz-launcher-linux-x64.AppImage'),
+              ('linux-aarch64', 'lz-launcher-linux-arm64.AppImage'),
+              ('darwin-x86_64', 'lz-launcher-macos-x64.tar.gz'),
+              ('darwin-aarch64', 'lz-launcher-macos-arm64.tar.gz'),
+          ]
+          fa = Path('final-assets')
+          for key, asset in mapping:
+              sig = fa / (asset + '.sig')
+              if (fa / asset).exists() and sig.exists():
+                  platforms[key] = {'signature': sig.read_text().strip(), 'url': asset_url(asset)}
+          notes = ''
+          for line in Path('current-notes.md').read_text().splitlines():
+              if line.startswith('> ') and 'Pre-release' not in line:
+                  notes = line[2:].strip()
+                  break
+          manifest = {
+              'version': version,
+              'notes': notes,
+              'pub_date': datetime.now(timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ'),
+              'platforms': platforms,
+          }
+          Path('latest.json').write_text(json.dumps(manifest, indent=2) + '\n')
+          print(f"updater manifest: version={version} platforms={sorted(platforms)}")
+          PYEOF
+          gh release upload "$TAG" latest.json -R "${{ github.repository }}" --clobber || echo "::warning::updater manifest upload failed"
           # Per-arch lists from the RELEASE asset list (after attach above):
           # an arch already present from an earlier run counts as attached
           # even when its leg was skipped this run.
