@@ -27,18 +27,54 @@
         "changelog": "../CHANGELOG.md",
         "desktopTemplate": "linux/LZLauncher.desktop",
         "files": {
-          "/usr/share/metainfo/LZLauncher.metainfo.xml": "metainfo/LZLauncher.metainfo.xml"
+          "/usr/share/metainfo/LZLauncher.metainfo.xml": "metainfo/LZLauncher.metainfo.xml",
+          "/usr/share/icons/hicolor/32x32/apps/lz-launcher-christmas.png": "icons/holiday/hicolor/32x32/apps/lz-launcher-christmas.png",
+          "/usr/share/icons/hicolor/32x32/apps/lz-launcher-new-year.png": "icons/holiday/hicolor/32x32/apps/lz-launcher-new-year.png",
+          "/usr/share/icons/hicolor/48x48/apps/lz-launcher-christmas.png": "icons/holiday/hicolor/48x48/apps/lz-launcher-christmas.png",
+          "/usr/share/icons/hicolor/48x48/apps/lz-launcher-new-year.png": "icons/holiday/hicolor/48x48/apps/lz-launcher-new-year.png",
+          "/usr/share/icons/hicolor/64x64/apps/lz-launcher-christmas.png": "icons/holiday/hicolor/64x64/apps/lz-launcher-christmas.png",
+          "/usr/share/icons/hicolor/64x64/apps/lz-launcher-new-year.png": "icons/holiday/hicolor/64x64/apps/lz-launcher-new-year.png",
+          "/usr/share/icons/hicolor/128x128/apps/lz-launcher-christmas.png": "icons/holiday/hicolor/128x128/apps/lz-launcher-christmas.png",
+          "/usr/share/icons/hicolor/128x128/apps/lz-launcher-new-year.png": "icons/holiday/hicolor/128x128/apps/lz-launcher-new-year.png",
+          "/usr/share/icons/hicolor/256x256/apps/lz-launcher-christmas.png": "icons/holiday/hicolor/256x256/apps/lz-launcher-christmas.png",
+          "/usr/share/icons/hicolor/256x256/apps/lz-launcher-new-year.png": "icons/holiday/hicolor/256x256/apps/lz-launcher-new-year.png",
+          "/usr/share/icons/hicolor/512x512/apps/lz-launcher-christmas.png": "icons/holiday/hicolor/512x512/apps/lz-launcher-christmas.png",
+          "/usr/share/icons/hicolor/512x512/apps/lz-launcher-new-year.png": "icons/holiday/hicolor/512x512/apps/lz-launcher-new-year.png"
         }
       },
       "rpm": {
         "desktopTemplate": "linux/LZLauncher.desktop",
         "files": {
-          "/usr/share/metainfo/LZLauncher.metainfo.xml": "metainfo/LZLauncher.metainfo.xml"
+          "/usr/share/metainfo/LZLauncher.metainfo.xml": "metainfo/LZLauncher.metainfo.xml",
+          "/usr/share/icons/hicolor/32x32/apps/lz-launcher-christmas.png": "icons/holiday/hicolor/32x32/apps/lz-launcher-christmas.png",
+          "/usr/share/icons/hicolor/32x32/apps/lz-launcher-new-year.png": "icons/holiday/hicolor/32x32/apps/lz-launcher-new-year.png",
+          "/usr/share/icons/hicolor/48x48/apps/lz-launcher-christmas.png": "icons/holiday/hicolor/48x48/apps/lz-launcher-christmas.png",
+          "/usr/share/icons/hicolor/48x48/apps/lz-launcher-new-year.png": "icons/holiday/hicolor/48x48/apps/lz-launcher-new-year.png",
+          "/usr/share/icons/hicolor/64x64/apps/lz-launcher-christmas.png": "icons/holiday/hicolor/64x64/apps/lz-launcher-christmas.png",
+          "/usr/share/icons/hicolor/64x64/apps/lz-launcher-new-year.png": "icons/holiday/hicolor/64x64/apps/lz-launcher-new-year.png",
+          "/usr/share/icons/hicolor/128x128/apps/lz-launcher-christmas.png": "icons/holiday/hicolor/128x128/apps/lz-launcher-christmas.png",
+          "/usr/share/icons/hicolor/128x128/apps/lz-launcher-new-year.png": "icons/holiday/hicolor/128x128/apps/lz-launcher-new-year.png",
+          "/usr/share/icons/hicolor/256x256/apps/lz-launcher-christmas.png": "icons/holiday/hicolor/256x256/apps/lz-launcher-christmas.png",
+          "/usr/share/icons/hicolor/256x256/apps/lz-launcher-new-year.png": "icons/holiday/hicolor/256x256/apps/lz-launcher-new-year.png",
+          "/usr/share/icons/hicolor/512x512/apps/lz-launcher-christmas.png": "icons/holiday/hicolor/512x512/apps/lz-launcher-christmas.png",
+          "/usr/share/icons/hicolor/512x512/apps/lz-launcher-new-year.png": "icons/holiday/hicolor/512x512/apps/lz-launcher-new-year.png"
         }
       },
       "appimage": {
         "files": {
-          "/usr/share/metainfo/LZLauncher.metainfo.xml": "metainfo/LZLauncher.metainfo.xml"
+          "/usr/share/metainfo/LZLauncher.metainfo.xml": "metainfo/LZLauncher.metainfo.xml",
+          "/usr/share/icons/hicolor/32x32/apps/lz-launcher-christmas.png": "icons/holiday/hicolor/32x32/apps/lz-launcher-christmas.png",
+          "/usr/share/icons/hicolor/32x32/apps/lz-launcher-new-year.png": "icons/holiday/hicolor/32x32/apps/lz-launcher-new-year.png",
+          "/usr/share/icons/hicolor/48x48/apps/lz-launcher-christmas.png": "icons/holiday/hicolor/48x48/apps/lz-launcher-christmas.png",
+          "/usr/share/icons/hicolor/48x48/apps/lz-launcher-new-year.png": "icons/holiday/hicolor/48x48/apps/lz-launcher-new-year.png",
+          "/usr/share/icons/hicolor/64x64/apps/lz-launcher-christmas.png": "icons/holiday/hicolor/64x64/apps/lz-launcher-christmas.png",
+          "/usr/share/icons/hicolor/64x64/apps/lz-launcher-new-year.png": "icons/holiday/hicolor/64x64/apps/lz-launcher-new-year.png",
+          "/usr/share/icons/hicolor/128x128/apps/lz-launcher-christmas.png": "icons/holiday/hicolor/128x128/apps/lz-launcher-christmas.png",
+          "/usr/share/icons/hicolor/128x128/apps/lz-launcher-new-year.png": "icons/holiday/hicolor/128x128/apps/lz-launcher-new-year.png",
+          "/usr/share/icons/hicolor/256x256/apps/lz-launcher-christmas.png": "icons/holiday/hicolor/256x256/apps/lz-launcher-christmas.png",
+          "/usr/share/icons/hicolor/256x256/apps/lz-launcher-new-year.png": "icons/holiday/hicolor/256x256/apps/lz-launcher-new-year.png",
+          "/usr/share/icons/hicolor/512x512/apps/lz-launcher-christmas.png": "icons/holiday/hicolor/512x512/apps/lz-launcher-christmas.png",
+          "/usr/share/icons/hicolor/512x512/apps/lz-launcher-new-year.png": "icons/holiday/hicolor/512x512/apps/lz-launcher-new-year.png"
         }
       }
     },
@@ -56,7 +92,11 @@
     "resources": [
       "resources/7z/**/*",
       "icons/holiday/christmas.ico",
-      "icons/holiday/new-year.ico"
+      "icons/holiday/new-year.ico",
+      "icons/holiday/holiday-icons.ps1",
+      "icons/holiday/icns",
+      "icons/holiday/ico",
+      "icons/holiday/hicolor"
     ],
     "windows": {
       "webviewInstallMode": {

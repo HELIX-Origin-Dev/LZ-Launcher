@@ -236,3 +236,62 @@ for (const name of ['build.gradle.kts', 'build.gradle']) {
 }
 
 console.log(changed.length ? `manifest patched: ${changed.join(', ')}` : 'manifest already up to date');
+
+// ── Holiday launcher-icon aliases (runtime icon switching) ─────────
+// Declares one activity-alias per icon variant on the launcher
+// activity (AliasDefault enabled in manifest; the rest disabled).
+// platform/mobile.rs `apply_launcher_icon` enables exactly one at
+// runtime via PackageManager.setComponentEnabledSetting. Idempotent.
+{
+  let axml = fs.readFileSync(manifestPath, 'utf8');
+  if (!axml.includes('AliasChristmas')) {
+    const act = axml.match(/<activity\b[^>]*android:name="\.MainActivity"[\s\S]*?<\/activity>/);
+    if (!act) throw new Error('MainActivity element not found for alias patching');
+    let block = act[0];
+    // Move the MAIN/LAUNCHER intent-filter from the activity to the
+    // aliases (aliases carry it; the activity keeps exported/explicit).
+    const filterRe = /<intent-filter>[\s\S]*?android\.intent\.action\.MAIN[\s\S]*?<\/intent-filter>/;
+    if (!filterRe.test(block)) throw new Error('MAIN intent-filter not found on MainActivity');
+    block = block.replace(filterRe, '');
+    axml = axml.slice(0, act.index) + block + axml.slice(act.index + act[0].length);
+    const alias = (name, enabled, icon) =>
+      `        <activity-alias\n` +
+      `            android:name=".${name}"\n` +
+      `            android:enabled="${enabled}"\n` +
+      `            android:exported="true"\n` +
+      (icon ? `            android:icon="@mipmap/${icon}"\n` : '') +
+      `            android:targetActivity=".MainActivity">\n` +
+      `            <intent-filter>\n` +
+      `                <action android:name="android.intent.action.MAIN" />\n` +
+      `                <category android:name="android.intent.category.LAUNCHER" />\n` +
+      `            </intent-filter>\n` +
+      `        </activity-alias>\n`;
+    const aliases =
+      alias('AliasDefault', 'true', null) +
+      alias('AliasDefaultClone', 'false', null) +
+      alias('AliasChristmas', 'false', 'ic_launcher_christmas') +
+      alias('AliasNewYear', 'false', 'ic_launcher_newyear');
+    const at = axml.indexOf('</application>');
+    if (at < 0) throw new Error('</application> not found for alias insertion');
+    axml = axml.slice(0, at) + aliases + axml.slice(at);
+    fs.writeFileSync(manifestPath, axml);
+    console.log('manifest patched: holiday icon activity-aliases');
+  } else {
+    console.log('manifest aliases already present');
+  }
+  // Copy pre-generated variant mipmaps into the generated project.
+  const srcRoot = path.join(repoRoot, 'src-tauri', 'icons', 'holiday', 'android');
+  const resRoot = path.join(repoRoot, 'src-tauri', 'gen', 'android', 'app', 'src', 'main', 'res');
+  if (fs.existsSync(srcRoot)) {
+    for (const density of fs.readdirSync(srcRoot)) {
+      const srcDir = path.join(srcRoot, density);
+      if (!fs.statSync(srcDir).isDirectory()) continue;
+      const dstDir = path.join(resRoot, density);
+      fs.mkdirSync(dstDir, { recursive: true });
+      for (const f of fs.readdirSync(srcDir)) {
+        fs.copyFileSync(path.join(srcDir, f), path.join(dstDir, f));
+      }
+    }
+    console.log('manifest patched: holiday mipmap icons copied');
+  }
+}

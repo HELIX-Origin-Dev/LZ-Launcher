@@ -859,6 +859,13 @@ Function un.onInit
     StrCpy $UpdateMode 1
   ${EndIf}
 
+  ; Remove the holiday-icon scheduled task (registered by the app
+  ; on first launch; windows.rs register_holiday_icon_task). Kept
+  ; across updates (the updated app re-registers it anyway).
+  ${If} $UpdateMode != 1
+    ExecWait 'schtasks.exe /delete /tn "HelixOrigin\${PRODUCTNAME} Holiday Icons" /f'
+  ${EndIf}
+
   ; Delete app data without user interaction (e.g. in silent or passive mode),
   ; also pre-checks the `Delete app data` check box in interactive mode
   ${GetOptions} $InstallerArgs "/DELETEAPPDATA" $DeleteAppDataCheckboxState
