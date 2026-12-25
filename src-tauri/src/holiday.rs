@@ -99,13 +99,18 @@ pub fn apply_mobile() {
     crate::platform::apply_mobile_holiday_icon(variant_for_today());
 }
 
-/// Linux systemd-service entry point: `--apply-holiday-icon` runs
-/// the date check + desktop-entry shadowing and exits before any
-/// GTK/window initialization. Returns true when the flag was
-/// present (caller must exit without starting the app).
+/// Linux CLI entry points run before any GTK/window initialization:
+/// `--apply-holiday-icon` applies today's variant (used by the systemd
+/// user timer), and `--clear-holiday-icon` removes any managed
+/// user-local desktop-entry shadow so the packaged entry takes effect
+/// immediately. Returns true when a handled flag was present (caller
+/// must exit without starting the app).
 #[cfg(target_os = "linux")]
 pub fn handle_holiday_cli() -> bool {
-    if std::env::args().any(|a| a == "--apply-holiday-icon") {
+    if std::env::args().any(|a| a == "--clear-holiday-icon") {
+        crate::platform::clear_holiday_icon_shadow();
+        true
+    } else if std::env::args().any(|a| a == "--apply-holiday-icon") {
         crate::platform::apply_holiday_icon_for_date();
         true
     } else {

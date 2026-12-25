@@ -199,3 +199,10 @@ pub fn apply_mobile_holiday_icon(variant: Option<crate::holiday::Variant>) {
 pub fn apply_holiday_icon_for_date() {
     linux::apply_holiday_icon_for_date();
 }
+
+/// Linux CLI entry: remove any managed user-local holiday desktop
+/// shadow (`--clear-holiday-icon`).
+#[cfg(target_os = "linux")]
+pub fn clear_holiday_icon_shadow() {
+    linux::clear_holiday_icon_shadow_cli();
+}

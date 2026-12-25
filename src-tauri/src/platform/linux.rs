@@ -39,6 +39,9 @@ fn variant_png(variant: crate::holiday::Variant) -> &'static [u8] {
 /// Product name for CLI-mode applies (no options loaded there).
 const PRODUCT_NAME: &str = "LZ Launcher";
 
+/// Registered FreeDesktop multi-categories (Games + Internet).
+const DEFAULT_CATEGORIES: &str = "Game;Network;";
+
 fn slugify(app_name: &str) -> String {
     app_name
         .to_lowercase()
@@ -59,7 +62,98 @@ fn xdg_data_home() -> Option<std::path::PathBuf> {
     }
 }
 
+fn find_system_desktop_entry(stem: &str) -> Option<std::path::PathBuf> {
+    let data_dirs = std::env::var_os("XDG_DATA_DIRS")
+        .filter(|v| !v.is_empty())
+        .unwrap_or_else(|| std::ffi::OsString::from("/usr/local/share:/usr/share"));
+    for dir in std::env::split_paths(&data_dirs) {
+        if !dir.is_absolute() {
+            continue;
+        }
+        let candidate = dir.join("applications").join(format!("{stem}.desktop"));
+        // Follow symlinks on read so immutable distros (e.g. NixOS/OSTree) resolve cleanly.
+        if std::fs::metadata(&candidate).is_ok_and(|m| m.is_file()) {
+            return Some(candidate);
+        }
+    }
+    None
+}
+
+fn is_symlink(path: &std::path::Path) -> bool {
+    std::fs::symlink_metadata(path).is_ok_and(|m| m.file_type().is_symlink())
+}
+
+fn write_file_atomic(path: &std::path::Path, bytes: &[u8]) -> std::io::Result<()> {
+    if is_symlink(path) {
+        return Err(std::io::Error::new(
+            std::io::ErrorKind::InvalidInput,
+            "refusing to write through symlink",
+        ));
+    }
+    let Some(parent) = path.parent() else {
+        return Err(std::io::Error::new(
+            std::io::ErrorKind::InvalidInput,
+            "target path has no parent directory",
+        ));
+    };
+    let name = path
+        .file_name()
+        .map(|n| n.to_string_lossy())
+        .unwrap_or_default();
+    let tmp = parent.join(format!(".tmp.{}.{name}", std::process::id()));
+    let write_res = std::fs::write(&tmp, bytes).and_then(|()| std::fs::rename(&tmp, path));
+    if write_res.is_err() {
+        let _ = std::fs::remove_file(&tmp);
+    }
+    write_res
+}
+
 const SHADOW_MARKER: &str = "# Managed by LZ Launcher holiday icons. Delete this file to restore the packaged launcher.\n";
+
+fn ensure_categories_line(content: &str, required_categories: &str) -> String {
+    let required: Vec<&str> = required_categories
+        .split(';')
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .collect();
+    let mut out: Vec<String> = Vec::new();
+    let mut saw_categories = false;
+    for line in content.lines() {
+        if let Some(existing_raw) = line.strip_prefix("Categories=") {
+            saw_categories = true;
+            let existing: Vec<&str> = existing_raw
+                .split(';')
+                .map(str::trim)
+                .filter(|s| !s.is_empty())
+                .collect();
+            let has_all = required.iter().all(|req| existing.contains(req));
+            if has_all {
+                out.push(line.to_string());
+            } else {
+                let mut merged: Vec<&str> = required.clone();
+                for token in existing {
+                    if !merged.contains(&token) {
+                        merged.push(token);
+                    }
+                }
+                out.push(format!("Categories={};", merged.join(";")));
+            }
+        } else {
+            out.push(line.to_string());
+        }
+    }
+    if !saw_categories {
+        let line = format!("Categories={required_categories}");
+        if let Some(pos) = out.iter().position(|l| l.starts_with("Type=")) {
+            out.insert(pos + 1, line);
+        } else if let Some(pos) = out.iter().position(|l| l.trim() == "[Desktop Entry]") {
+            out.insert(pos + 1, line);
+        } else {
+            out.push(line);
+        }
+    }
+    out.join("\n") + "\n"
+}
 
 fn set_icon_line(content: &str, icon_value: &str) -> String {
     let mut out: Vec<String> = Vec::new();
@@ -93,6 +187,9 @@ fn refresh_desktop_database(apps_dir: &std::path::Path) {
 /// outranks the system entry (XDG precedence), so rewriting its
 /// `Icon=` to the seasonal PNG (absolute path, no theme-cache
 /// dependency) switches the launcher/tray icon without root.
+/// Managed shadows are always rebuilt from the packaged system entry
+/// in `$XDG_DATA_DIRS` so package upgrades propagate updated
+/// categories/keywords/Exec on every Linux distro and flavor.
 /// `None` removes the shadow (or restores the stock themed icon
 /// when the user entry pre-existed without our marker).
 pub fn apply_holiday_icon(app_name: &str, variant: Option<crate::holiday::Variant>) {
@@ -102,6 +199,9 @@ pub fn apply_holiday_icon(app_name: &str, variant: Option<crate::holiday::Varian
     let stem = desktop_stem(app_name);
     let apps_dir = data_home.join("applications");
     let shadow = apps_dir.join(format!("{stem}.desktop"));
+    if is_symlink(&shadow) {
+        return;
+    }
     match variant {
         Some(variant) => {
             let icon_dir = data_home.join(slugify(app_name)).join("icons");
@@ -114,31 +214,34 @@ pub fn apply_holiday_icon(app_name: &str, variant: Option<crate::holiday::Varian
                 crate::holiday::Variant::Halloween => "halloween.png",
             };
             let icon_path = icon_dir.join(file_name);
-            if std::fs::write(&icon_path, variant_png(variant)).is_err() {
+            if write_file_atomic(&icon_path, variant_png(variant)).is_err() {
                 return;
             }
-            let system_entry =
-                std::path::PathBuf::from(format!("/usr/share/applications/{stem}.desktop"));
-            let mut content = if shadow.exists() {
-                std::fs::read_to_string(&shadow).unwrap_or_default()
-            } else if system_entry.exists() {
+            let existing_shadow = std::fs::read_to_string(&shadow).ok();
+            let is_preexisting_user_entry = existing_shadow
+                .as_deref()
+                .is_some_and(|c| !c.starts_with(SHADOW_MARKER));
+            let mut content = if is_preexisting_user_entry {
+                existing_shadow.unwrap_or_default()
+            } else if let Some(system_entry) = find_system_desktop_entry(&stem) {
                 std::fs::read_to_string(&system_entry).unwrap_or_default()
             } else {
-                String::new()
+                existing_shadow.unwrap_or_default()
             };
             if content.is_empty() {
                 let exe = std::env::current_exe().unwrap_or_default();
                 content = format!(
-                    "[Desktop Entry]\nType=Application\nName={app_name}\nCategories=Game;Network;\nExec={}\nTerminal=false\n",
+                    "[Desktop Entry]\nType=Application\nName={app_name}\nCategories={DEFAULT_CATEGORIES}\nExec={}\nTerminal=false\n",
                     exe.display()
                 );
             }
+            let content = ensure_categories_line(&content, DEFAULT_CATEGORIES);
             let mut content = set_icon_line(&content, &icon_path.to_string_lossy());
-            if !content.starts_with(SHADOW_MARKER) {
+            if !is_preexisting_user_entry && !content.starts_with(SHADOW_MARKER) {
                 content = format!("{SHADOW_MARKER}{content}");
             }
             if std::fs::create_dir_all(&apps_dir).is_ok() {
-                let _ = std::fs::write(&shadow, content);
+                let _ = write_file_atomic(&shadow, content.as_bytes());
                 refresh_desktop_database(&apps_dir);
             }
         }
@@ -149,14 +252,51 @@ pub fn apply_holiday_icon(app_name: &str, variant: Option<crate::holiday::Varian
                 let _ = std::fs::remove_file(&shadow);
             } else if shadow.exists() {
                 // Pre-existing user entry (e.g. AppImage integration):
-                // restore the stock themed icon name in place.
+                // restore the stock themed icon name and categories in place.
                 if let Ok(content) = std::fs::read_to_string(&shadow) {
                     let restored = set_icon_line(&content, &slugify(app_name));
-                    let _ = std::fs::write(&shadow, restored);
+                    let restored = ensure_categories_line(&restored, DEFAULT_CATEGORIES);
+                    let _ = write_file_atomic(&shadow, restored.as_bytes());
                 }
             }
             refresh_desktop_database(&apps_dir);
         }
+    }
+}
+
+/// Remove a managed user-local holiday desktop-entry shadow if present.
+/// Safe on all Linux distributions and desktop environments; never
+/// removes symlinks or unmanaged user entries.
+pub fn clear_holiday_icon_shadow(app_name: &str) -> bool {
+    let Some(data_home) = xdg_data_home() else {
+        return false;
+    };
+    let stem = desktop_stem(app_name);
+    let apps_dir = data_home.join("applications");
+    let shadow = apps_dir.join(format!("{stem}.desktop"));
+    if is_symlink(&shadow) {
+        return false;
+    }
+    let ours = std::fs::read_to_string(&shadow)
+        .is_ok_and(|c| c.starts_with(SHADOW_MARKER));
+    let removed = if ours {
+        std::fs::remove_file(&shadow).is_ok()
+    } else {
+        false
+    };
+    if removed {
+        refresh_desktop_database(&apps_dir);
+    }
+    removed
+}
+
+/// CLI-mode entry (`--clear-holiday-icon`): remove the managed shadow
+/// and print a concise status line.
+pub fn clear_holiday_icon_shadow_cli() {
+    if clear_holiday_icon_shadow(PRODUCT_NAME) {
+        println!("Removed managed holiday desktop shadow for {PRODUCT_NAME}.");
+    } else {
+        println!("No managed holiday desktop shadow found for {PRODUCT_NAME}.");
     }
 }
 
