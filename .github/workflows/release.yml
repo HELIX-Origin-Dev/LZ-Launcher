@@ -24,6 +24,11 @@ on:
         description: 'Release tag (e.g. v0.1.0)'
         required: true
         type: string
+      platforms:
+        description: 'Platform scope for scoped updates: all (default) or comma list (windows,linux,macos). Tag-push releases always build all.'
+        required: false
+        type: string
+        default: 'all'
 
 permissions:
   contents: write
@@ -152,18 +157,27 @@ jobs:
             echo ""
             echo "## 📦 Assets"
             echo ""
-            echo "<!-- slot:windows-x64 -->"
-            echo "<!-- /slot:windows-x64 -->"
-            echo "<!-- slot:windows-arm64 -->"
-            echo "<!-- /slot:windows-arm64 -->"
-            echo "<!-- slot:linux-x64 -->"
-            echo "<!-- /slot:linux-x64 -->"
-            echo "<!-- slot:linux-arm64 -->"
-            echo "<!-- /slot:linux-arm64 -->"
-            echo "<!-- slot:macos-x64 -->"
-            echo "<!-- /slot:macos-x64 -->"
-            echo "<!-- slot:macos-arm64 -->"
-            echo "<!-- /slot:macos-arm64 -->"
+            PLATFORMS_SCOPE="${{ inputs.platforms }}"
+            [ -n "$PLATFORMS_SCOPE" ] || PLATFORMS_SCOPE=all
+            want_plat() { [ "$PLATFORMS_SCOPE" = "all" ] && return 0; case ",$PLATFORMS_SCOPE," in *",$1,"*) return 0;; esac; return 1; }
+            if want_plat windows; then
+              echo "<!-- slot:windows-x64 -->"
+              echo "<!-- /slot:windows-x64 -->"
+              echo "<!-- slot:windows-arm64 -->"
+              echo "<!-- /slot:windows-arm64 -->"
+            fi
+            if want_plat linux; then
+              echo "<!-- slot:linux-x64 -->"
+              echo "<!-- /slot:linux-x64 -->"
+              echo "<!-- slot:linux-arm64 -->"
+              echo "<!-- /slot:linux-arm64 -->"
+            fi
+            if want_plat macos; then
+              echo "<!-- slot:macos-x64 -->"
+              echo "<!-- /slot:macos-x64 -->"
+              echo "<!-- slot:macos-arm64 -->"
+              echo "<!-- /slot:macos-arm64 -->"
+            fi
 
           } > .release-notes.md
       - name: Publish GitHub Release (notes only — assets by packaging runners)
@@ -218,6 +232,7 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.PAT_TOKEN || github.token }}
           TAG_IN: ${{ inputs.tag }}
+          PLATFORMS_IN: ${{ inputs.platforms }}
         run: |
           set -uo pipefail
           # Tag pushes resolve to THAT tag (github.ref_name) — never the
@@ -249,6 +264,14 @@ jobs:
           # Mobile (Android/iOS) discontinued 2026-12-25: shipped apps are
           # desktop-only; Taurifier mobile capability remains for user-built
           # variants. AND output below stays (empty matrix skips the job).
+          # Platform-scoped updates: keep only requested platforms (empty/all = full set).
+          if [ -n "${PLATFORMS_IN:-}" ] && [ "$PLATFORMS_IN" != "all" ]; then
+            for p in $(echo "$PLATFORMS_IN" | tr ',' ' '); do
+              case "$p" in windows|linux|macos) ;; *) echo "::error::unknown platform scope token: $p"; exit 1;; esac
+            done
+            LEGS=$(echo "$LEGS" | jq -c --arg s ",$PLATFORMS_IN," '[.[] | select(.platform as $p | $s | contains("," + $p + ","))]')
+            echo "scoped legs: $LEGS"
+          fi
           MATRIX=$(echo "$LEGS" | jq -c '{include: .}')
           echo "matrix: $MATRIX"
           WIN=$(echo "$LEGS" | jq -r '[.[] | select(.platform=="windows")] | length > 0')
@@ -790,6 +813,7 @@ jobs:
           list_arch() { echo "$ASSETS_AFTER" | grep -E -- "$1" | grep -vE -- "${2:-^$}" | sort | paste -sd ',' -; }
           FILL_FAILURES=""
           fill_arch() {
+            if [ -f current-notes.md ] && ! grep -q "<!-- slot:$1 -->" current-notes.md && ! grep -qE "^\| [A-Za-z]+ \| $3 \|" current-notes.md; then echo "::notice::slot $1 absent from notes (platform-scoped release) — skipping fill."; return 0; fi
             SLOT_NAME="$1" HEADING="$2" ARCH_LABEL="$3" MATCH_REGEX="$4" EXCLUDE_REGEX="$5" MANUAL_CMD="$6" \
             ATTACHED_CSV="$(list_arch "$4" "$5")" RUN_URL="$RUN_URL" \
             python3 - <<'PYEOF' || { echo "::error::slot fill failed for $1 — leaving that arch slot untouched, continuing"; FILL_FAILURES="${FILL_FAILURES}$1,"; return 0; }
@@ -981,6 +1005,7 @@ jobs:
           list_arch() { echo "$ASSETS_AFTER" | grep -E -- "$1" | grep -vE -- "${2:-^$}" | sort | paste -sd ',' -; }
           FILL_FAILURES=""
           fill_arch() {
+            if [ -f current-notes.md ] && ! grep -q "<!-- slot:$1 -->" current-notes.md && ! grep -qE "^\| [A-Za-z]+ \| $3 \|" current-notes.md; then echo "::notice::slot $1 absent from notes (platform-scoped release) — skipping fill."; return 0; fi
             SLOT_NAME="$1" HEADING="$2" ARCH_LABEL="$3" MATCH_REGEX="$4" EXCLUDE_REGEX="$5" MANUAL_CMD="$6" \
             ATTACHED_CSV="$(list_arch "$4" "$5")" RUN_URL="$RUN_URL" \
             python3 - <<'PYEOF' || { echo "::error::slot fill failed for $1 — leaving that arch slot untouched, continuing"; FILL_FAILURES="${FILL_FAILURES}$1,"; return 0; }
@@ -1170,6 +1195,7 @@ jobs:
           list_arch() { echo "$ASSETS_AFTER" | grep -E -- "$1" | grep -vE -- "${2:-^$}" | sort | paste -sd ',' -; }
           FILL_FAILURES=""
           fill_arch() {
+            if [ -f current-notes.md ] && ! grep -q "<!-- slot:$1 -->" current-notes.md && ! grep -qE "^\| [A-Za-z]+ \| $3 \|" current-notes.md; then echo "::notice::slot $1 absent from notes (platform-scoped release) — skipping fill."; return 0; fi
             SLOT_NAME="$1" HEADING="$2" ARCH_LABEL="$3" MATCH_REGEX="$4" EXCLUDE_REGEX="$5" MANUAL_CMD="$6" \
             ATTACHED_CSV="$(list_arch "$4" "$5")" RUN_URL="$RUN_URL" \
             python3 - <<'PYEOF' || { echo "::error::slot fill failed for $1 — leaving that arch slot untouched, continuing"; FILL_FAILURES="${FILL_FAILURES}$1,"; return 0; }
@@ -1549,6 +1575,7 @@ jobs:
           list_arch() { echo "$ASSETS_AFTER" | grep -E -- "$1" | grep -vE -- "${2:-^$}" | sort | paste -sd ',' -; }
           FILL_FAILURES=""
           fill_arch() {
+            if [ -f current-notes.md ] && ! grep -q "<!-- slot:$1 -->" current-notes.md && ! grep -qE "^\| [A-Za-z]+ \| $3 \|" current-notes.md; then echo "::notice::slot $1 absent from notes (platform-scoped release) — skipping fill."; return 0; fi
             SLOT_NAME="$1" HEADING="$2" ARCH_LABEL="$3" MATCH_REGEX="$4" EXCLUDE_REGEX="$5" MANUAL_CMD="$6" \
             ATTACHED_CSV="$(list_arch "$4" "$5")" RUN_URL="$RUN_URL" \
             python3 - <<'PYEOF' || { echo "::error::slot fill failed for $1 — leaving that arch slot untouched, continuing"; FILL_FAILURES="${FILL_FAILURES}$1,"; return 0; }

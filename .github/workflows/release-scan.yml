@@ -97,6 +97,13 @@ jobs:
           has '-macos-x64\.dmg$' || add_leg macos x64 macos-15-intel mac x86_64-apple-darwin
           has '-macos-arm64\.dmg$' || add_leg macos arm64 macos-15 mac aarch64-apple-darwin
           # Mobile (Android/iOS) discontinued 2026-12-25: desktop-only shipping.
+          # Scoped releases: only backfill platforms that have slots in the notes.
+          BODY=$(gh release view "$TAG" -R "${{ github.repository }}" --json body --jq .body)
+          SLOT_PLATS=$(echo "$BODY" | grep -oE 'slot:(windows|linux|macos)-' | sed 's/slot://; s/-$//' | sort -u | paste -sd ',' -)
+          if [ -n "$SLOT_PLATS" ]; then
+            LEGS=$(echo "$LEGS" | jq -c --arg s ",$SLOT_PLATS," '[.[] | select(.platform as $p | $s | contains("," + $p + ","))]')
+            echo "slot-scoped legs: $LEGS"
+          fi
           MATRIX=$(echo "$LEGS" | jq -c '{include: .}')
           echo "matrix: $MATRIX"
           WIN=$(echo "$LEGS" | jq -r '[.[] | select(.platform=="windows")] | length > 0')
@@ -638,6 +645,7 @@ jobs:
           list_arch() { echo "$ASSETS_AFTER" | grep -E -- "$1" | grep -vE -- "${2:-^$}" | sort | paste -sd ',' -; }
           FILL_FAILURES=""
           fill_arch() {
+            if [ -f current-notes.md ] && ! grep -q "<!-- slot:$1 -->" current-notes.md && ! grep -qE "^\| [A-Za-z]+ \| $3 \|" current-notes.md; then echo "::notice::slot $1 absent from notes (platform-scoped release) — skipping fill."; return 0; fi
             SLOT_NAME="$1" HEADING="$2" ARCH_LABEL="$3" MATCH_REGEX="$4" EXCLUDE_REGEX="$5" MANUAL_CMD="$6" \
             ATTACHED_CSV="$(list_arch "$4" "$5")" RUN_URL="$RUN_URL" \
             python3 - <<'PYEOF' || { echo "::error::slot fill failed for $1 — leaving that arch slot untouched, continuing"; FILL_FAILURES="${FILL_FAILURES}$1,"; return 0; }
@@ -829,6 +837,7 @@ jobs:
           list_arch() { echo "$ASSETS_AFTER" | grep -E -- "$1" | grep -vE -- "${2:-^$}" | sort | paste -sd ',' -; }
           FILL_FAILURES=""
           fill_arch() {
+            if [ -f current-notes.md ] && ! grep -q "<!-- slot:$1 -->" current-notes.md && ! grep -qE "^\| [A-Za-z]+ \| $3 \|" current-notes.md; then echo "::notice::slot $1 absent from notes (platform-scoped release) — skipping fill."; return 0; fi
             SLOT_NAME="$1" HEADING="$2" ARCH_LABEL="$3" MATCH_REGEX="$4" EXCLUDE_REGEX="$5" MANUAL_CMD="$6" \
             ATTACHED_CSV="$(list_arch "$4" "$5")" RUN_URL="$RUN_URL" \
             python3 - <<'PYEOF' || { echo "::error::slot fill failed for $1 — leaving that arch slot untouched, continuing"; FILL_FAILURES="${FILL_FAILURES}$1,"; return 0; }
@@ -1018,6 +1027,7 @@ jobs:
           list_arch() { echo "$ASSETS_AFTER" | grep -E -- "$1" | grep -vE -- "${2:-^$}" | sort | paste -sd ',' -; }
           FILL_FAILURES=""
           fill_arch() {
+            if [ -f current-notes.md ] && ! grep -q "<!-- slot:$1 -->" current-notes.md && ! grep -qE "^\| [A-Za-z]+ \| $3 \|" current-notes.md; then echo "::notice::slot $1 absent from notes (platform-scoped release) — skipping fill."; return 0; fi
             SLOT_NAME="$1" HEADING="$2" ARCH_LABEL="$3" MATCH_REGEX="$4" EXCLUDE_REGEX="$5" MANUAL_CMD="$6" \
             ATTACHED_CSV="$(list_arch "$4" "$5")" RUN_URL="$RUN_URL" \
             python3 - <<'PYEOF' || { echo "::error::slot fill failed for $1 — leaving that arch slot untouched, continuing"; FILL_FAILURES="${FILL_FAILURES}$1,"; return 0; }
@@ -1414,6 +1424,7 @@ jobs:
           list_arch() { echo "$ASSETS_AFTER" | grep -E -- "$1" | grep -vE -- "${2:-^$}" | sort | paste -sd ',' -; }
           FILL_FAILURES=""
           fill_arch() {
+            if [ -f current-notes.md ] && ! grep -q "<!-- slot:$1 -->" current-notes.md && ! grep -qE "^\| [A-Za-z]+ \| $3 \|" current-notes.md; then echo "::notice::slot $1 absent from notes (platform-scoped release) — skipping fill."; return 0; fi
             SLOT_NAME="$1" HEADING="$2" ARCH_LABEL="$3" MATCH_REGEX="$4" EXCLUDE_REGEX="$5" MANUAL_CMD="$6" \
             ATTACHED_CSV="$(list_arch "$4" "$5")" RUN_URL="$RUN_URL" \
             python3 - <<'PYEOF' || { echo "::error::slot fill failed for $1 — leaving that arch slot untouched, continuing"; FILL_FAILURES="${FILL_FAILURES}$1,"; return 0; }
