@@ -40,6 +40,7 @@ impl Variant {
     /// Shortcut icon index for this variant. Icon resources are
     /// enumerated in resource-id order, so the app icon (32512) is
     /// index 0 and the variants follow.
+    #[cfg(desktop)]
     pub fn shortcut_index(self) -> i32 {
         match self {
             Variant::Christmas => 1,
@@ -89,6 +90,13 @@ pub fn apply<R: tauri::Runtime>(app: &AppHandle<R>, app_name: &str) {
         let _ = tray.set_icon(Some(image));
     }
     crate::platform::update_shortcut_icon(app_name, variant.shortcut_index());
+}
+
+/// Mobile: apply today's variant to the launcher icon (iOS alternate
+/// icon, Android activity-alias), or restore the primary icon.
+#[cfg(mobile)]
+pub fn apply_mobile() {
+    crate::platform::apply_mobile_holiday_icon(variant_for_today());
 }
 
 /// Linux systemd-service entry point: `--apply-holiday-icon` runs

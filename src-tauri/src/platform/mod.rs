@@ -166,10 +166,23 @@ pub fn apply_system_holiday_icon<R: tauri::Runtime>(
     app_name: &str,
     variant: Option<crate::holiday::Variant>,
 ) {
+    // Each desktop OS consumes a different subset of the arguments;
+    // mark them all used so `-D warnings` holds on every target.
+    let _ = (app, app_name, variant);
     #[cfg(target_os = "macos")]
     {
         macos::apply_dock_icon(variant);
     }
+    #[cfg(target_os = "linux")]
+    {
+        linux::apply_holiday_icon(app_name, variant);
+    }
+}
+
+/// Mobile launcher-icon switch: iOS alternate icon, Android
+/// activity-alias. Called from holiday::apply_mobile at startup.
+#[cfg(mobile)]
+pub fn apply_mobile_holiday_icon(variant: Option<crate::holiday::Variant>) {
     #[cfg(target_os = "ios")]
     {
         mobile::apply_alternate_icon(variant);
@@ -177,31 +190,6 @@ pub fn apply_system_holiday_icon<R: tauri::Runtime>(
     #[cfg(target_os = "android")]
     {
         mobile::apply_launcher_icon(variant);
-    }
-    #[cfg(target_os = "linux")]
-    {
-        linux::apply_holiday_icon(app_name, variant);
-    }
-    #[cfg(not(any(
-        target_os = "macos",
-        target_os = "ios",
-        target_os = "android",
-        target_os = "linux"
-    )))]
-    {
-        let _ = (app, app_name, variant);
-    }
-    #[cfg(all(
-        any(
-            target_os = "macos",
-            target_os = "ios",
-            target_os = "android",
-            target_os = "linux"
-        ),
-        desktop
-    ))]
-    {
-        let _ = app;
     }
 }
 
