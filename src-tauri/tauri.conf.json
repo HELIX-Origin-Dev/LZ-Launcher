@@ -18,6 +18,9 @@
   },
   "bundle": {
     "publisher": "HELIX Origin",
+    "category": "Game",
+    "license": "MIT",
+    "licenseFile": "../LICENSE",
     "linux": {
       "deb": {
         "files": {
@@ -25,6 +28,11 @@
         }
       },
       "rpm": {
+        "files": {
+          "/usr/share/metainfo/LZLauncher.metainfo.xml": "metainfo/LZLauncher.metainfo.xml"
+        }
+      },
+      "appimage": {
         "files": {
           "/usr/share/metainfo/LZLauncher.metainfo.xml": "metainfo/LZLauncher.metainfo.xml"
         }

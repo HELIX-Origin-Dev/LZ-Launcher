@@ -1,8 +1,9 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <component type="desktop-application">
-  <id>LZLauncher</id>
+  <id>com.helixorigin.lzlauncher</id>
   <name>LZ Launcher</name>
   <developer>
+    <id>helix-origin.club</id>
     <name>HELIX Origin</name>
   </developer>
   <summary>LewdZone game library manager and downloader</summary>
@@ -16,6 +17,7 @@
     <category>Network</category>
   </categories>
   <icon type="stock">lz-launcher</icon>
+  <launchable type="desktop-id">LZLauncher.desktop</launchable>
   <provides>
     <binary>lz-launcher</binary>
   </provides>
