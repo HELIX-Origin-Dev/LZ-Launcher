@@ -24,6 +24,7 @@
     "licenseFile": "../LICENSE",
     "linux": {
       "deb": {
+        "changelog": "../CHANGELOG.md",
         "desktopTemplate": "linux/LZLauncher.desktop",
         "files": {
           "/usr/share/metainfo/LZLauncher.metainfo.xml": "metainfo/LZLauncher.metainfo.xml"

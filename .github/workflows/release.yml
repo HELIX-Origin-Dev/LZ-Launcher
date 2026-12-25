@@ -137,6 +137,7 @@ jobs:
             echo "| Audience | Action | Why |"
             echo "|---|---|---|"
             echo "| All users | Install $TAG | See What changed below; each platform packaging runner fills its own slot at the bottom of these notes |"
+            echo "| macOS users | Right-click the app → Open on first launch | Ad-hoc signed (not notarized) builds are quarantined by Gatekeeper until you whitelist them |"
             echo ""
             echo "## ✅ Verification"
             echo ""
@@ -256,7 +257,7 @@ jobs:
           { has '-windows-x64-setup\.exe$' && has '-windows-x64\.msi$'; } || add_leg windows x64 windows-latest win x86_64-pc-windows-msvc
           { has '-windows-arm64-setup\.exe$' && has '-windows-arm64\.msi$'; } || add_leg windows arm64 windows-11-arm win aarch64-pc-windows-msvc
           # Linux: deb/AppImage/rpm per arch
-          { has '-linux-x64\.deb$' && has '-linux-x64\.AppImage$' && has '-linux-x64\.rpm$'; } || add_leg linux x64 ubuntu-latest linux x86_64-unknown-linux-gnu
+          { has '-linux-x64\.deb$' && has '-linux-x64\.AppImage$' && has '-linux-x64\.rpm$'; } || add_leg linux x64 ubuntu-22.04 linux x86_64-unknown-linux-gnu
           { has '-linux-arm64\.deb$' && has '-linux-arm64\.AppImage$' && has '-linux-arm64\.rpm$'; } || add_leg linux arm64 ubuntu-24.04-arm linux aarch64-unknown-linux-gnu
           # macOS: DMG per arch
           has '-macos-x64\.dmg$' || add_leg macos x64 macos-15-intel mac x86_64-apple-darwin

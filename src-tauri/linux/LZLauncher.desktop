@@ -4,6 +4,7 @@ Categories={{categories}}
 Comment={{comment}}
 {{/if}}
 Exec={{exec}}{{exec_arg}}
+Keywords=lewdzone;games;launcher;download;library;
 StartupWMClass=LZLauncher
 Icon={{icon}}
 Name={{name}}
