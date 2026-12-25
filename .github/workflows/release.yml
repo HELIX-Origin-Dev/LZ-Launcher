@@ -55,6 +55,7 @@ jobs:
         run: |
           set -euo pipefail
           VERSION="${TAG#v}"
+          VERSION="${VERSION%%.pre.*}"
           SECTION=".release-section.md"
           awk -v ver="$VERSION" '
             $0 ~ "^## \\[" ver "\\]" { insec = 1; next }
