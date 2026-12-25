@@ -1,11 +1,11 @@
 fn main() {
-    // Holiday-variant icons (see src/holiday.rs): embed the
-    // variant .ico files as extra ICON resources in the exe so
-    // the app can choose between them at runtime by date. Ids
-    // sit above the app-icon resource (32512, embedded by
-    // tauri-build from bundle.icon) so the default icon keeps
-    // shortcut index 0. Missing variant files (e.g. templates
-    // that ship none) simply embed nothing.
+    // Holiday-variant icons: embed the variant .ico files as extra
+    // ICON resources in the exe (ids above the app-icon resource
+    // 32512, embedded by tauri-build from bundle.icon, so the
+    // default icon keeps shortcut index 0). The app never applies
+    // them automatically — they ship so users can point shortcuts
+    // at a holiday icon manually. Missing variant files (e.g.
+    // templates that ship none) simply embed nothing.
     let manifest_dir = std::env::var("CARGO_MANIFEST_DIR").unwrap_or_default();
     let mut windows_attributes = tauri_build::WindowsAttributes::new();
     for (id, file) in [(32513, "christmas.ico"), (32514, "new-year.ico")] {

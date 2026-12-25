@@ -2,8 +2,8 @@
 //!
 //! One shared module serves both mobile targets while their
 //! hook surface is identical (org template standard): no
-//! browser-process arguments, no title-bar styling, and no
-//! holiday-variant runtime icon surface. The Android JNI
+//! browser-process arguments and no title-bar styling. The
+//! Android JNI
 //! launcher/package helpers live in the cfg-gated android_impl
 //! submodule below and compile only on Android (this app ships
 //! no iOS target, but the module layout stays shared so a future
@@ -306,13 +306,4 @@ pub fn apply_title_bar_style<'a, R: tauri::Runtime, M: Manager<R>>(
     _style: Option<&str>,
 ) -> WebviewWindowBuilder<'a, R, M> {
     builder
-}
-
-/// No holiday-variant runtime icon surface on mobile (launcher
-/// icons are static; the hook is desktop-only).
-#[cfg(desktop)]
-pub fn load_holiday_icon(
-    _variant: crate::holiday::Variant,
-) -> Option<tauri::image::Image<'static>> {
-    None
 }
