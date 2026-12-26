@@ -37,7 +37,7 @@
     "encoding-sniffer": "^1.0.2"
   },
   "devDependencies": {
-    "@helix-origin-dev/taurifier": ">=53.2.6",
+    "@helix-origin-dev/taurifier": ">=53.2.6 <54.0.0",
     "@tauri-apps/cli": "^2.0.0",
     "@types/node": "^26.6.11",
     "@types/react": "^19.1.0",
