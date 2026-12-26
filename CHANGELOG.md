@@ -6,6 +6,16 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [0.11.4] - 2026-12-26
+
+### Removed
+
+- **Holiday icon switching:** removed seasonal holiday icon switching code, hooks, bundled assets, and the unused `chrono` dependency across all platforms (`postinst.sh` keeps cleanup of legacy holiday shadow `.desktop` files).
+
+### Fixed
+
+- **Linux Wayland window icon:** stopped stripping spaces in `set_gtk_program_name` so GTK `prgname` matches the packaged `LZ Launcher.desktop` entry on Wayland.
+
 ## [0.11.3] - 2026-12-25
 
 Linux desktop menu category fix placing LZ Launcher under both Games and Internet.
