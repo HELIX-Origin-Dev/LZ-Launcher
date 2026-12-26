@@ -165,7 +165,7 @@ jobs:
             exit 0
           fi
           TAG_OBJ_SHA=$(gh api -X POST "repos/$REPO/git/tags" -f tag="$STABLE_TAG" -f message="Release $STABLE_TAG (promoted from $RC_TAG)" -f object="$RC_SHA" -f type="commit" --jq '.sha')
-          GH_TOKEN="$TAG_PUSH_TOKEN" gh api -X POST "repos/$REPO/git/refs" -f ref="refs/tags/$STABLE_TAG" -f sha="$TAG_OBJ_SHA" >/dev/null
+          gh api -X POST "repos/$REPO/git/refs" -f ref="refs/tags/$STABLE_TAG" -f sha="$TAG_OBJ_SHA" >/dev/null
           mkdir -p promo-assets
           gh release download "$RC_TAG" -R "$REPO" -D promo-assets --clobber
           rm -f promo-assets/SHA256SUMS.txt
