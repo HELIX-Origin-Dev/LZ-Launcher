@@ -155,7 +155,7 @@ jobs:
               if [ -n "$BAD_JOBS" ]; then echo "Refusing promotion — run $rid has genuine failed job(s): $BAD_JOBS"; exit 0; fi
             fi
           done <<< "$TARGET_RUN_IDS"
-          CHECK_BAD=$(gh api "repos/$REPO/commits/$RC_SHA/check-runs" --jq '[.check_runs[] | select(.status != "completed" or (.conclusion == "failure" or .conclusion == "timed_out" or .conclusion == "action_required")) | "\(.name)(\(.status)/\(.conclusion // "none"))"] | join(", ")')
+          CHECK_BAD=$(GH_TOKEN="$TAG_PUSH_TOKEN" gh api "repos/$REPO/commits/$RC_SHA/check-runs" --jq '[.check_runs[] | select(.status != "completed" or (.conclusion == "failure" or .conclusion == "timed_out" or .conclusion == "action_required")) | "\(.name)(\(.status)/\(.conclusion // "none"))"] | join(", ")')
           if [ -n "$CHECK_BAD" ]; then
             echo "Refusing promotion — commit $RC_SHA has pending/failed check-runs: $CHECK_BAD"
             exit 0
