@@ -155,7 +155,7 @@ jobs:
               if [ -n "$BAD_JOBS" ]; then echo "Refusing promotion — run $rid has genuine failed job(s): $BAD_JOBS"; exit 0; fi
             fi
           done <<< "$TARGET_RUN_IDS"
-          CHECK_BAD=$(GH_TOKEN="$TAG_PUSH_TOKEN" gh api "repos/$REPO/commits/$RC_SHA/check-runs" --jq '[.check_runs[] | select(.status != "completed" or (.conclusion == "failure" or .conclusion == "timed_out" or .conclusion == "action_required")) | "\(.name)(\(.status)/\(.conclusion // "none"))"] | join(", ")')
+          CHECK_BAD=$(GH_TOKEN="$TAG_PUSH_TOKEN" gh api "repos/$REPO/commits/$RC_SHA/check-runs" --jq '[.check_runs[] | select(.name != "Promote verified RC pre-release to stable" and (.status != "completed" or (.conclusion == "failure" or .conclusion == "timed_out" or .conclusion == "action_required"))) | "\(.name)(\(.status)/\(.conclusion // "none"))"] | join(", ")')
           if [ -n "$CHECK_BAD" ]; then
             echo "Refusing promotion — commit $RC_SHA has pending/failed check-runs: $CHECK_BAD"
             exit 0
@@ -191,8 +191,9 @@ jobs:
           text = re.sub(r'\n{3,}', '\n\n', text).strip() + '\n'
           open("stable-notes.md", "w", encoding="utf-8").write(text)
           PYEOF
-          gh release create "$STABLE_TAG" -R "$REPO" --title "$DISPLAY_NAME $STABLE_TAG" --latest --notes-file stable-notes.md
+          gh release create "$STABLE_TAG" -R "$REPO" --draft --title "$DISPLAY_NAME $STABLE_TAG" --notes-file stable-notes.md
           gh release upload "$STABLE_TAG" promo-assets/* -R "$REPO" --clobber
+          gh release edit "$STABLE_TAG" -R "$REPO" --draft=false --latest
           echo "Promoted $RC_TAG -> $STABLE_TAG (Latest)."
 
   check:
