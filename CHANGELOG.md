@@ -12,6 +12,7 @@ Linux desktop menu category fix placing LZ Launcher under both Games and Interne
 
 ### Fixed
 
+- **Linux holiday-shadow auto-removal & multi-distro categories:** added `src-tauri/linux/postinst.sh` (wired to deb/rpm `postInstallScript`), `--clear-holiday-icon`, and `$XDG_DATA_DIRS` system-entry refresh with symlink safety and atomic writes so stale user-shadow `.desktop` files are cleared automatically across Linux distros and flavors.
 - **Linux desktop menu categories:** updated the `.desktop` template, AppStream metainfo, and fallback desktop entry to declare `Categories=Game;Network;` so LZ Launcher appears under both **Games** and **Internet** on FreeDesktop/KDE menus.
 
 ## [0.11.2] - 2026-12-25
@@ -23,7 +24,7 @@ Linux desktop menu category fix placing LZ Launcher under both Games and Interne
 ### Fixed
 
 - **System dark/light color mode & accent detection across all OSes and Linux DEs:** native color-mode detection now checks Windows `UISettings`, macOS `AppleInterfaceStyle`, and the full Linux chain (`GTK_THEME`, XDG Desktop Portal `org.freedesktop.appearance`, GNOME/Budgie `gsettings`, KDE `kdeglobals`, XFCE `xfconf-query`, Cinnamon/MATE, and GTK 3/4 `settings.ini`), paired with explicit CSS `color-scheme` and focus re-checks so Linux desktops (including Debian 13 KDE) match the active OS theme and accent color accurately.
-- **Non-Windows compile failures:** the Windows-only holiday icon `resource_id` is now cfg-gated to Windows (it was dead code under `-D warnings` on Linux/macOS), and the mobile holiday-icon loader is cfg-gated to desktop (it referenced the desktop-only holiday module on Android/iOS). All v0.11.11 non-Windows legs failed on these; Windows was unaffected.
+- **Non-Windows compile failures:** the Windows-only holiday icon `resource_id` is now cfg-gated to Windows (it was dead code under `-D warnings` on Linux/macOS), and the mobile holiday-icon loader is cfg-gated to desktop (it referenced the desktop-only holiday module on Android/iOS).
 - **NSIS sidebar image renders:** `nsis/sidebar.bmp` was a BITMAPV4HEADER BMP, which NSIS MUI rejects at compile time (`warning 5040: Unsupported format`) and silently drops, leaving the installer welcome page blank. The BMP is rewritten with a classic BITMAPINFOHEADER (same pixels, 164x314x24); makensis now accepts and embeds it (verified locally).
 
 ### Changed
@@ -33,87 +34,6 @@ Linux desktop menu category fix placing LZ Launcher under both Games and Interne
 - **Build invocation cleaned up:** release legs pass `-p/-a/--bundle-targets` explicitly and `--config windows-signing.conf.json` (a plain Tauri merge config) when signing is prepared, instead of generating a consolidated `build.config.json`. Taurifier's `--config` no longer conflates builder keys with the Tauri merge.
 - **Release rollback:** the patch releases between v0.11.1 and this version shipped with incomplete download sets and have been withdrawn. This release resumes from v0.11.1 — the last complete release — and restores the full asset set.
 - **Holiday icon switching restored (all platforms):** seasonal icons apply automatically again — Windows (Task Scheduler + shortcut repointing), Linux (systemd user timer + XDG desktop-entry shadow), macOS (Dock tile while running), Android (launcher activity-alias), and iOS (alternate app icon). The variant `.ico` files continue to ship inside the exe and as standalone files for manual shortcut use.
-
-## [0.11.11] - 2026-12-24
-
-### Fixed
-
-- **Outer installer signing after inner signing:** every Windows leg built and inner-signed successfully in v0.11.10, but the staged NSIS setup exe itself was left unsigned (`NotSigned`), so signature verification failed and no Windows artifacts were uploaded. The staged setup/MSI are now signed with osslsigncode after bundling (the same inner-then-outer order as the Electron builds); the earlier skip-outer-when-inner-configured gate is gone.
-- **Version-selective bundle staging:** the bundle directory can contain the previous version's deb/rpm alongside the current one, so `cp deb/*.deb <file>` failed with multiple sources. Staging now selects the files matching the current `VERSION` for every format.
-
-### Changed
-
-- **New default icon:** the plated master (solid black tile, bevel, inset hairline) with the current LZ Launcher art, icon sets regenerated from it.
-- **Holiday icon variants at runtime:** Christmas (Dec 1-25) and New Year (Dec 31 + Jan 1) variants are embedded in the exe and selected by the app itself at startup by local date — window/tray icons swap and Windows shortcuts repoint at the matching icon resource; default icon resumes outside those windows. The installer also gains the Taurifier sidebar image.
-- **Shared mobile module:** the split Android/iOS platform modules are consolidated into the single shared `mobile` module used by the template (this app ships Android only).
-
-## [0.11.10] - 2026-12-24
-
-### Fixed
-
-- **Unquoted sign-script path in the signing merge config:** single quotes around the absolute `sign-windows.ps1` path were passed through doubled by the bundler (`''D:\...\sign-windows.ps1''`), so pwsh rejected the argument and every Windows leg failed at inner signing (v0.11.9). The path now goes unquoted (runner workspace paths contain no spaces).
-
-## [0.11.9] - 2026-12-24
-
-### Fixed
-
-- **Absolute sign-script path in the signing merge config:** the bundler invokes the custom sign command from a working directory where the relative `scripts/sign-windows.ps1` path does not resolve, failing every Windows leg at inner signing (v0.11.8 — the app exe compiled and the foreign-arch skip logic was ready, but pwsh never found the script). The generated merge config now carries the absolute checkout path.
-
-## [0.11.8] - 2026-12-24
-
-### Fixed
-
-- **Custom Windows sign command skips foreign-arch PEs:** Tauri's built-in signtool signing failed the bundle on bundled ARM64 7z.dll resources when signing from the x64 runner ("file format cannot be signed because it is not recognized" — the app exe itself signed successfully first); signing now goes through `scripts/sign-windows.ps1`, which signs only host-arch PEs and skips foreign-arch payloads.
-- **Android builds retry transient Maven 429s** (3 attempts, 45s backoff — the v0.11.7 Android leg died on a Maven Central rate limit after the Rust compile succeeded), and the Android attach job fails loudly when nothing staged instead of passing with manual-build rows only.
-
-## [0.11.7] - 2026-12-24
-
-### Fixed
-
-- **Bundle directory resolved after the build:** the find-based bundle resolution ran before the build invocation, where the output dir does not exist yet — `find` exited 1 under `pipefail` and killed every desktop leg before compiling (v0.11.5 release; the v0.11.3 legs had failed on the guessed path instead). Resolution now runs after each branch's build, before the copies that consume it.
-
-## [0.11.6] - 2026-12-24
-
-### Fixed
-
-- **Complete PE version metadata on Windows binaries:** bundle publisher/copyright and purpose-written short/long descriptions are now set, so the app exe and installers carry CompanyName/LegalCopyright instead of the empty metadata that drew a false trojan flag on the v0.11.3 setup (Defender static analysis flags metadata-empty binaries even when signed). Note upstream Tauri derives FileDescription from the product name; the descriptions complete the remaining metadata and bundle descriptions.
-
-## [0.11.5] - 2026-12-24
-
-### Changed
-
-- **Windows inner signing + consolidated build config:** release legs now sign the inner app exe during bundling (certificateThumbprint + RFC 3161 timestamp from the org codesigning secret via a CI-generated Tauri merge config) instead of only the outer installer afterwards, and desktop legs build through one consolidated `build.config.json` (platform/arch/bundleTargets + tauri merge) consumed via Taurifier's programmatic API. Taurifier lock bumped to 53.2.5.
-
-## [0.11.4] - 2026-12-24
-
-### Fixed
-
-- **Builder bundle dir resolved by search:** desktop legs copied bundles from a guessed `<Product With Spaces>-tauri` path, but the builder strips spaces on Linux (`LZLauncher-tauri`), failing the copy after a successful build (v0.11.3 Linux legs). The bundle directory is now located with `find` over the builder output.
-- **Assets table hidden until filled:** publish emits only the heading and invisible slot markers; the table header and each platform's rows appear only when that platform's attach fill edits its dedicated slot (previously pending rows rendered as broken raw text around the markers).
-
-## [0.11.3] - 2026-12-24
-
-### Changed
-
-- **Dependencies:** chore(deps): bump @helix-origin-dev/taurifier to 53.2.4 (lockfile) (automated Dependabot patch release)
-
-## [Unreleased]
-
-## [0.11.2] - 2026-12-24
-
-### Changed
-
-- **Device-derived theme (system palette, fonts, and accent):** the app palette now derives entirely from the operating system at runtime (CSS `Canvas`/`CanvasText`/`AccentColor` system colors with `color-mix`, plus native accent reads on Windows) and always follows the system light/dark mode — the custom accent-preset picker is removed (Settings carries a System Theme & Accent row) and fonts use system generics. Light mode is dimmed slightly toward the text color for contrast.
-- **Installer aligned on the stock maintenance template:** the custom dark NSIS template is replaced by the shared stock-scheme maintenance template (Update/Upgrade, Repair/Reinstall, Uninstall with optional delete-all-data, Portable), matching the other Taurifier apps; the installer uses the stock NSIS/MUI color scheme.
-- **App icon and branding regenerated** from the new official master artwork (`src-tauri/icons/source.png`): full `tauri icon` sets (ICO/ICNS/PNG/Square/Android/iOS), portal favicons/logos/banners, and the branding kit regenerated and verified.
-- **Release workflows are per-repo again, commands updated:** `release.yml` and the hourly `release-scan.yml` build in standalone plain-named matrix jobs per platform (Build Windows / Build Linux / Build macOS / Build Mobile, native per-arch runners, Android grouped under Build Mobile) via `scripts/build-app.mjs` Taurifier forwarding with `RUSTFLAGS=-D warnings`; release notes use the single unified Assets table with manual-build rows for missing formats, attach staging fails loudly when a needed arch stages nothing, and the publish job verifies once (typecheck + frontend build) for all legs. The lab repo carries manual-trigger DryRun copies of these workflows for testing (mutations stubbed, no releases/issues).
-- **Taurifier devDependency:** bumped to `latest` (lockfile-pinned 53.2.3), picking up the builder fixes (POSIX npm resolution, workspace install, `src-tauri/target/<channel>` output) that the previous 53.0.0 pin lacked.
-- **Hard-wrap formatter adopted:** `scripts/format-md.mjs` local copy + `format:md` script and a `format-fix` workflow keep repo markdown unwrapped (single-line prose/bullets).
-
-### Fixed
-
-- **Android Gradle warnings ported fixes:** Java 17 + Kotlin `jvmTarget` alignment and the sanctioned AGP deprecation suppressions in `scripts/android/patch-manifest.mjs`, keeping the warnings-as-errors gate green on Android.
-- **Dependabot patch-release derivation:** the version derivation now takes the numeric max of `VERSION` and `package.json` (warning on disagreement) instead of trusting `VERSION` alone, so patch releases can no longer regress the version stamps.
 
 ## [0.11.1] - 2026-12-23
 
