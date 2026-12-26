@@ -177,13 +177,119 @@ function splitFences(md) {
   return segments;
 }
 
+const DANGEROUS_TAG_NAMES = new Set([
+  'script', 'iframe', 'object', 'embed', 'form', 'style', 'link', 'meta', 'base', 'title',
+]);
+
+function stripDangerousAttrs(rawTag) {
+  let j = 0;
+  while (j < rawTag.length && /\s/.test(rawTag[j])) j++;
+  if (rawTag[j] === '/') j++;
+  while (j < rawTag.length && /[a-zA-Z0-9:-]/.test(rawTag[j])) j++;
+  let out = rawTag.slice(0, j);
+
+  while (j < rawTag.length) {
+    const wsStart = j;
+    while (j < rawTag.length && /\s/.test(rawTag[j])) j++;
+    const ws = rawTag.slice(wsStart, j);
+    if (j >= rawTag.length) break;
+    if (rawTag[j] === '/') {
+      out += ws + rawTag.slice(j);
+      break;
+    }
+    const nameStart = j;
+    while (j < rawTag.length && !/[\s=/>]/.test(rawTag[j])) j++;
+    const attrName = rawTag.slice(nameStart, j);
+    const attrLower = attrName.toLowerCase();
+    let k = j;
+    while (k < rawTag.length && /\s/.test(rawTag[k])) k++;
+    let hasValue = false;
+    let eq = '';
+    let quote = '';
+    let val = '';
+    if (rawTag[k] === '=') {
+      hasValue = true;
+      eq = rawTag.slice(j, k + 1);
+      let v = k + 1;
+      while (v < rawTag.length && /\s/.test(rawTag[v])) {
+        eq += rawTag[v];
+        v++;
+      }
+      if (rawTag[v] === '"' || rawTag[v] === "'") {
+        quote = rawTag[v];
+        const end = rawTag.indexOf(quote, v + 1);
+        if (end === -1) {
+          val = rawTag.slice(v + 1);
+          j = rawTag.length;
+        } else {
+          val = rawTag.slice(v + 1, end);
+          j = end + 1;
+        }
+      } else {
+        const valStart = v;
+        while (v < rawTag.length && !/[\s>]/.test(rawTag[v])) v++;
+        val = rawTag.slice(valStart, v);
+        j = v;
+      }
+    } else {
+      j = k;
+    }
+    if (attrLower.startsWith('on')) continue;
+    const valScheme = val.trim().toLowerCase();
+    if (
+      (attrLower === 'href' || attrLower === 'src') &&
+      (valScheme.startsWith('javascript:') || valScheme.startsWith('vbscript:') || valScheme.startsWith('data:'))
+    ) {
+      out += `${ws}${attrName}${eq}${quote}#${quote}`;
+    } else if (hasValue) {
+      out += `${ws}${attrName}${eq}${quote}${val}${quote}`;
+    } else {
+      out += `${ws}${attrName}`;
+    }
+  }
+  return out;
+}
+
 /** GitHub-style dangerous-tag/attr stripping for raw HTML in authored
  *  Markdown (outside fenced code, where contents stay literal). */
 function stripDangerousHtml(text) {
-  return text
-    .replace(/<\/?(script|iframe|object|embed|form|style|link|meta|base|title)\b[^>]*>/gi, '')
-    .replace(/\son\w+\s*=\s*("[^"]*"|'[^']*'|[^\s>]+)/gi, '')
-    .replace(/\b(href|src)(\s*=\s*)(["'])\s*javascript:[^"']*\3/gi, '$1$2$3#$3');
+  let out = '';
+  let i = 0;
+  while (i < text.length) {
+    const lt = text.indexOf('<', i);
+    if (lt === -1) {
+      out += text.slice(i);
+      break;
+    }
+    out += text.slice(i, lt);
+    const gt = text.indexOf('>', lt + 1);
+    if (gt === -1) {
+      out += text.slice(lt);
+      break;
+    }
+    const nextLt = text.indexOf('<', lt + 1);
+    if (nextLt !== -1 && nextLt < gt) {
+      out += text.slice(lt, nextLt);
+      i = nextLt;
+      continue;
+    }
+    const rawTag = text.slice(lt + 1, gt);
+    if (rawTag.startsWith('!--')) {
+      out += `<${rawTag}>`;
+      i = gt + 1;
+      continue;
+    }
+    const trimmed = rawTag.replace(/^\//, '').trimStart();
+    const tagMatch = trimmed.match(/^[a-zA-Z0-9-]+/);
+    const tagName = tagMatch ? tagMatch[0].toLowerCase() : '';
+    if (DANGEROUS_TAG_NAMES.has(tagName)) {
+      i = gt + 1;
+      continue;
+    }
+    out += `<${stripDangerousAttrs(rawTag)}>`;
+    i = gt + 1;
+  }
+  return out;
 }
 
 function extractFootnoteDefs(text, defs) {
@@ -934,7 +1040,13 @@ function hookHTML(name, root) {
   const raw = fs.readFileSync(resolved, 'utf8');
   // Empty or comment-only hooks count as absent: they only get
   // spliced when they contain real (non-commented-out) markup.
-  if (!raw.replace(/<!--[\s\S]*?-->/g, '').trim()) return '';
+  let stripped = raw;
+  let prev;
+  do {
+    prev = stripped;
+    stripped = stripped.replace(/<!--[\s\S]*?-->/g, '');
+  } while (stripped !== prev);
+  if (!stripped.trim()) return '';
   return applyTokens(raw, {
     ROOT: escapeHtml(root),
     ASSET_VERSION,

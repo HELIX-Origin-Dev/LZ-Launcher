@@ -24,15 +24,37 @@ interface SafeImageProps {
  * resets when `src` changes — hover-cycling covers must not stay stuck on
  * the fallback after one failed frame.
  */
+function sanitizeImageSrc(raw?: string | null): string | null {
+  if (!raw) return null;
+  const trimmed = raw.trim();
+  if (!trimmed) return null;
+  const lower = trimmed.toLowerCase();
+  if (
+    lower.startsWith('http://') ||
+    lower.startsWith('https://') ||
+    lower.startsWith('data:image/') ||
+    lower.startsWith('blob:') ||
+    lower.startsWith('asset:') ||
+    lower.startsWith('tauri:') ||
+    lower.startsWith('/') ||
+    lower.startsWith('./') ||
+    lower.startsWith('../')
+  ) {
+    return trimmed;
+  }
+  return null;
+}
+
 export function SafeImage({ src, alt = '', className, fallback, loading, thumb = false }: SafeImageProps) {
+  const safeSrc = sanitizeImageSrc(src);
   const [failed, setFailed] = useState(false);
-  const [seenSrc, setSeenSrc] = useState(src);
-  if (src !== seenSrc) {
-    setSeenSrc(src);
+  const [seenSrc, setSeenSrc] = useState(safeSrc);
+  if (safeSrc !== seenSrc) {
+    setSeenSrc(safeSrc);
     setFailed(false);
   }
 
-  if (!src || failed) {
+  if (!safeSrc || failed) {
     if (fallback !== undefined && fallback !== null) return <>{fallback}</>;
     return (
       <img
@@ -48,7 +70,7 @@ export function SafeImage({ src, alt = '', className, fallback, loading, thumb =
 
   return (
     <img
-      src={src}
+      src={safeSrc}
       alt={alt}
       className={className}
       loading={loading}

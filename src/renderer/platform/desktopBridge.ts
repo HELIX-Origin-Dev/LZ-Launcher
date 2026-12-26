@@ -688,6 +688,7 @@ import {
   parseProfileListsHtml,
   parseSiteDiscordUrl,
   resolveLewdZoneUrl,
+  sanitizeHtmlFragment,
 } from '../../shared/lewdzoneParser';
 import { CURATED_TAGS } from '../../shared/tags';
 import {
@@ -3235,9 +3236,7 @@ export function installCapacitorBridge(): boolean {
           `${LEWDZONE_BASE_URL}/api/lz/version-notes?slug=${encodeURIComponent(slug)}&id=${encodeURIComponent(String(versionId))}`
         );
         if (!res.ok) return '';
-        return String(res.data.html || '')
-          .replace(/<script[\s\S]*?<\/script>/gi, '')
-          .replace(/on[a-z]+\s*=\s*(['"]).*?\1/gi, '');
+        return sanitizeHtmlFragment(String(res.data.html || ''));
       },
       getGameStats: async (slug) => {
         if (!slug) return null;

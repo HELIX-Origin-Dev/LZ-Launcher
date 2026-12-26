@@ -28,7 +28,7 @@ import type {
   MirrorPlatform,
 } from '../../shared/types';
 import { getGameStateTone, getPlatformLabel } from '../../shared/format';
-import { LEWDZONE_BASE_URL } from '../../shared/lewdzoneParser';
+import { LEWDZONE_BASE_URL, sanitizeHtmlFragment } from '../../shared/lewdzoneParser';
 import { AddToLibraryModal } from '../components/AddToLibraryModal';
 import { GameCard } from '../components/GameCard';
 import { SafeImage } from '../components/SafeImage';
@@ -578,7 +578,7 @@ export function GameDetailPage({
               <div
                 className={styles.changelog}
                 // Parser-sanitized upstream (sanitizeChangelogHtml strips scripts/handlers).
-                dangerouslySetInnerHTML={{ __html: versionNotesHtml || game.changelogHtml || '' }}
+                dangerouslySetInnerHTML={{ __html: sanitizeHtmlFragment(versionNotesHtml || game.changelogHtml || '') }}
               />
             </section>
           )}

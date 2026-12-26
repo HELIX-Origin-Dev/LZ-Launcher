@@ -1159,11 +1159,27 @@ export function parseProfileListsHtml(html: string): ProfileListItem[] {
       let author: string | undefined;
       const section = sectionByElement.get($link.get(0) as AnyNode) as ProfileListItem['section'] | undefined;
       if (description) {
-        const meta = description.match(
-          /^\s*(?:by\s+(.+?)\s*[·•|-]\s*)?[\d,.]+\s*(?:k|m)?\s+games?(?:\s*[·•|-]\s*(?:[\d,.]+\s*(?:k|m)?\s+(?:views?|saves?)|public|private|system|unlisted))*\s*$/i
-        );
-        if (meta) {
-          if (meta[1]) author = cleanText(meta[1]);
+        const parts = description
+          .split(/[·•|-]/)
+          .map((seg) => seg.trim())
+          .filter(Boolean);
+        let candidateAuthor: string | undefined;
+        let hasGames = false;
+        let allMeta = parts.length > 0;
+        for (const part of parts) {
+          if (!candidateAuthor && !hasGames && /^by\s+.+$/i.test(part)) {
+            candidateAuthor = part.replace(/^by\s+/i, '').trim();
+          } else if (/^[\d,.]+\s*(?:k|m)?\s+games?$/i.test(part)) {
+            hasGames = true;
+          } else if (/^(?:[\d,.]+\s*(?:k|m)?\s+(?:views?|saves?)|public|private|system|unlisted)$/i.test(part)) {
+            continue;
+          } else {
+            allMeta = false;
+            break;
+          }
+        }
+        if (allMeta && hasGames) {
+          if (candidateAuthor) author = cleanText(candidateAuthor);
           const vis = description.match(/\b(public|private|system|unlisted)\b/i)?.[1];
           if (vis) visibility = vis.charAt(0).toUpperCase() + vis.slice(1).toLowerCase();
           description = undefined;
@@ -1779,7 +1795,14 @@ function deriveExtraDisplayLabel(
 
 function sanitizeChangelogHtml($el: cheerio.Cheerio<AnyNode>): string | undefined {
   if (!$el.length) return undefined;
-  const $ = cheerio.load($el.html() || '');
+  return sanitizeHtmlFragment($el.html() || '') || undefined;
+}
+
+/** Sanitize an untrusted HTML fragment (changelogs/version notes) by removing
+ *  active tags, event handlers, inline styles, and unsafe URL schemes. */
+export function sanitizeHtmlFragment(rawHtml: string): string {
+  if (!rawHtml) return '';
+  const $ = cheerio.load(rawHtml);
   $('script, style, ins, iframe, object, embed, form, input, meta, link').remove();
   $('*').each((_, node) => {
     const attribs = ('attribs' in node ? node.attribs : {}) || {};
@@ -1793,8 +1816,7 @@ function sanitizeChangelogHtml($el: cheerio.Cheerio<AnyNode>): string | undefine
       }
     }
   });
-  const cleaned = $.html().trim();
-  return cleaned || undefined;
+  return $.html().trim();
 }
 
 export function parseGameDetailHtml(html: string, slug: string, url: string): GameDetail {
@@ -2020,25 +2042,27 @@ export function parseGameDetailHtml(html: string, slug: string, url: string): Ga
     if ($a.hasClass('lz-dl') || $a.hasClass('lz-ver')) return;
     const rawHref = ($a.attr('href') || '').trim();
     if (!rawHref || !rawHref.startsWith('http')) return;
+    let parsedUrl: URL;
+    try {
+      parsedUrl = new URL(rawHref);
+    } catch {
+      return;
+    }
+    const hostname = parsedUrl.hostname.toLowerCase().replace(/^www\./, '');
+    const isHost = (domain: string): boolean => hostname === domain || hostname.endsWith(`.${domain}`);
     if (
-      rawHref.includes('lewdzone.com') ||
-      rawHref.includes('gamex.to') ||
-      rawHref.includes('discord.gg') ||
-      rawHref.includes('discord.com/invite') ||
-      rawHref.includes('patreon.com') ||
-      /how-to-whitelist|adblock/i.test(rawHref)
+      isHost('lewdzone.com') ||
+      isHost('gamex.to') ||
+      isHost('discord.gg') ||
+      (isHost('discord.com') && parsedUrl.pathname.startsWith('/invite')) ||
+      isHost('patreon.com') ||
+      /how-to-whitelist|adblock/i.test(parsedUrl.pathname)
     ) {
       return;
     }
     if (seenExtras.has(rawHref)) return;
 
     const text = cleanText($a.text());
-    let hostname: string;
-    try {
-      hostname = new URL(rawHref).hostname.replace(/^www\./, '');
-    } catch {
-      return;
-    }
 
     if (/^online$/i.test(text) || /itch\.io|newgrounds\.com/i.test(hostname)) {
       seenExtras.add(rawHref);
