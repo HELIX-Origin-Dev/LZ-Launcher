@@ -355,63 +355,12 @@ mod android_impl {
         })
     }
 
-    /// Switch the launcher icon alias for the variant (or back to
-    /// the default icon when None). First switch away from the
-    /// manifest-default launcher disables it explicitly (the
-    /// system may restart the app once — documented behavior);
-    /// later switches reset the previous alias to its manifest
-    /// DEFAULT state, which does not kill the app.
-    pub fn apply_launcher_icon(variant: Option<crate::holiday::Variant>) {
-        let target = match variant {
-            Some(crate::holiday::Variant::Christmas) => "AliasChristmas",
-            Some(crate::holiday::Variant::NewYear) => "AliasNewYear",
-            Some(crate::holiday::Variant::Halloween) => "AliasHalloween",
-            None => "AliasDefaultClone",
-        };
-        let _ = with_env(|env, ctx| {
-            let pm = package_manager(env, ctx)?;
-            let pkg_obj = call(env, ctx, "getPackageName", "()Ljava/lang/String;", &[])?;
-            let pkg = jstring(env, &pkg_obj)?;
-            let mut current: Option<&str> = None;
-            for alias in ALIASES {
-                let comp = alias_component(env, &pkg, alias)?;
-                let state = get_alias_state(env, &pm, &comp, alias)?;
-                let effective =
-                    state == ALIAS_STATE_ENABLED
-                        || (state == ALIAS_STATE_DEFAULT && alias == "AliasDefault");
-                if effective {
-                    current = Some(alias);
-                    break;
-                }
-            }
-            if current == Some(target) {
-                return Ok(());
-            }
-            if variant.is_none()
-                && matches!(current, Some("AliasDefault") | Some("AliasDefaultClone"))
-            {
-                return Ok(());
-            }
-            let target_comp = alias_component(env, &pkg, target)?;
-            set_alias_state(env, &pm, &target_comp, ALIAS_STATE_ENABLED)?;
-            if let Some(current_alias) = current {
-                let cur_comp = alias_component(env, &pkg, current_alias)?;
-                let next_state = if current_alias == "AliasDefault" {
-                    ALIAS_STATE_DISABLED
-                } else {
-                    ALIAS_STATE_DEFAULT
-                };
-                set_alias_state(env, &pm, &cur_comp, next_state)?;
-            }
-            Ok(())
-        });
-    }
 }
 
 #[cfg(target_os = "android")]
 pub use android_impl::{
-    active_launcher, apply_launcher_icon, hidden_apps_menu, install_apk, is_installed,
-    launch_package, uninstall_package,
+    active_launcher, hidden_apps_menu, install_apk, is_installed, launch_package,
+    uninstall_package,
 };
 
 use tauri::{webview::WebviewWindowBuilder, Manager};
@@ -432,43 +381,4 @@ pub fn apply_title_bar_style<'a, R: tauri::Runtime, M: Manager<R>>(
     _style: Option<&str>,
 ) -> WebviewWindowBuilder<'a, R, M> {
     builder
-}
-
-/// No holiday-variant runtime window/tray icon surface on mobile
-/// (the variant applies to the launcher icon instead — see
-/// `apply_alternate_icon` / `apply_launcher_icon`).
-#[cfg(desktop)]
-pub fn load_holiday_icon(
-    _variant: crate::holiday::Variant,
-) -> Option<tauri::image::Image<'static>> {
-    None
-}
-
-/// iOS: switch the Home Screen icon to the named alternate
-/// (`CFBundleAlternateIcons` in the generated Info.plist, stamped
-/// by the builder from `icons/holiday/ios/`), or back to primary
-/// with None. `UIApplication.setAlternateIconName` is the
-/// documented API; the system may alert the user on change.
-#[cfg(target_os = "ios")]
-pub fn apply_alternate_icon(variant: Option<crate::holiday::Variant>) {
-    use objc2::runtime::AnyObject;
-    use objc2::{class, msg_send};
-
-    let name: Option<&str> = match variant {
-        Some(crate::holiday::Variant::Christmas) => Some("AppIcon-Christmas"),
-        Some(crate::holiday::Variant::NewYear) => Some("AppIcon-NewYear"),
-        Some(crate::holiday::Variant::Halloween) => Some("AppIcon-Halloween"),
-        None => None,
-    };
-    unsafe {
-        let app: *mut AnyObject = msg_send![class!(UIApplication), sharedApplication];
-        let name_obj: *mut AnyObject = match name {
-            Some(n) => {
-                let c = std::ffi::CString::new(n).unwrap_or_default();
-                msg_send![class!(NSString), stringWithUTF8String: c.as_ptr()]
-            }
-            None => std::ptr::null_mut(),
-        };
-        let _: () = msg_send![app, setAlternateIconName: name_obj completionHandler: std::ptr::null_mut::<AnyObject>()];
-    }
 }

@@ -28,77 +28,23 @@
         "desktopTemplate": "linux/LZLauncher.desktop",
         "postInstallScript": "linux/postinst.sh",
         "files": {
-          "/usr/share/metainfo/LZLauncher.metainfo.xml": "metainfo/LZLauncher.metainfo.xml",
-          "/usr/share/icons/hicolor/32x32/apps/lz-launcher-christmas.png": "icons/holiday/hicolor/32x32/apps/lz-launcher-christmas.png",
-          "/usr/share/icons/hicolor/32x32/apps/lz-launcher-new-year.png": "icons/holiday/hicolor/32x32/apps/lz-launcher-new-year.png",
-          "/usr/share/icons/hicolor/32x32/apps/lz-launcher-halloween.png": "icons/holiday/hicolor/32x32/apps/lz-launcher-halloween.png",
-          "/usr/share/icons/hicolor/48x48/apps/lz-launcher-christmas.png": "icons/holiday/hicolor/48x48/apps/lz-launcher-christmas.png",
-          "/usr/share/icons/hicolor/48x48/apps/lz-launcher-new-year.png": "icons/holiday/hicolor/48x48/apps/lz-launcher-new-year.png",
-          "/usr/share/icons/hicolor/48x48/apps/lz-launcher-halloween.png": "icons/holiday/hicolor/48x48/apps/lz-launcher-halloween.png",
-          "/usr/share/icons/hicolor/64x64/apps/lz-launcher-christmas.png": "icons/holiday/hicolor/64x64/apps/lz-launcher-christmas.png",
-          "/usr/share/icons/hicolor/64x64/apps/lz-launcher-new-year.png": "icons/holiday/hicolor/64x64/apps/lz-launcher-new-year.png",
-          "/usr/share/icons/hicolor/64x64/apps/lz-launcher-halloween.png": "icons/holiday/hicolor/64x64/apps/lz-launcher-halloween.png",
-          "/usr/share/icons/hicolor/128x128/apps/lz-launcher-christmas.png": "icons/holiday/hicolor/128x128/apps/lz-launcher-christmas.png",
-          "/usr/share/icons/hicolor/128x128/apps/lz-launcher-new-year.png": "icons/holiday/hicolor/128x128/apps/lz-launcher-new-year.png",
-          "/usr/share/icons/hicolor/128x128/apps/lz-launcher-halloween.png": "icons/holiday/hicolor/128x128/apps/lz-launcher-halloween.png",
-          "/usr/share/icons/hicolor/256x256/apps/lz-launcher-christmas.png": "icons/holiday/hicolor/256x256/apps/lz-launcher-christmas.png",
-          "/usr/share/icons/hicolor/256x256/apps/lz-launcher-new-year.png": "icons/holiday/hicolor/256x256/apps/lz-launcher-new-year.png",
-          "/usr/share/icons/hicolor/256x256/apps/lz-launcher-halloween.png": "icons/holiday/hicolor/256x256/apps/lz-launcher-halloween.png",
-          "/usr/share/icons/hicolor/512x512/apps/lz-launcher-christmas.png": "icons/holiday/hicolor/512x512/apps/lz-launcher-christmas.png",
-          "/usr/share/icons/hicolor/512x512/apps/lz-launcher-new-year.png": "icons/holiday/hicolor/512x512/apps/lz-launcher-new-year.png",
-          "/usr/share/icons/hicolor/512x512/apps/lz-launcher-halloween.png": "icons/holiday/hicolor/512x512/apps/lz-launcher-halloween.png"
+          "/usr/share/metainfo/LZLauncher.metainfo.xml": "metainfo/LZLauncher.metainfo.xml"
         }
       },
       "rpm": {
         "desktopTemplate": "linux/LZLauncher.desktop",
         "postInstallScript": "linux/postinst.sh",
         "files": {
-          "/usr/share/metainfo/LZLauncher.metainfo.xml": "metainfo/LZLauncher.metainfo.xml",
-          "/usr/share/icons/hicolor/32x32/apps/lz-launcher-christmas.png": "icons/holiday/hicolor/32x32/apps/lz-launcher-christmas.png",
-          "/usr/share/icons/hicolor/32x32/apps/lz-launcher-new-year.png": "icons/holiday/hicolor/32x32/apps/lz-launcher-new-year.png",
-          "/usr/share/icons/hicolor/32x32/apps/lz-launcher-halloween.png": "icons/holiday/hicolor/32x32/apps/lz-launcher-halloween.png",
-          "/usr/share/icons/hicolor/48x48/apps/lz-launcher-christmas.png": "icons/holiday/hicolor/48x48/apps/lz-launcher-christmas.png",
-          "/usr/share/icons/hicolor/48x48/apps/lz-launcher-new-year.png": "icons/holiday/hicolor/48x48/apps/lz-launcher-new-year.png",
-          "/usr/share/icons/hicolor/48x48/apps/lz-launcher-halloween.png": "icons/holiday/hicolor/48x48/apps/lz-launcher-halloween.png",
-          "/usr/share/icons/hicolor/64x64/apps/lz-launcher-christmas.png": "icons/holiday/hicolor/64x64/apps/lz-launcher-christmas.png",
-          "/usr/share/icons/hicolor/64x64/apps/lz-launcher-new-year.png": "icons/holiday/hicolor/64x64/apps/lz-launcher-new-year.png",
-          "/usr/share/icons/hicolor/64x64/apps/lz-launcher-halloween.png": "icons/holiday/hicolor/64x64/apps/lz-launcher-halloween.png",
-          "/usr/share/icons/hicolor/128x128/apps/lz-launcher-christmas.png": "icons/holiday/hicolor/128x128/apps/lz-launcher-christmas.png",
-          "/usr/share/icons/hicolor/128x128/apps/lz-launcher-new-year.png": "icons/holiday/hicolor/128x128/apps/lz-launcher-new-year.png",
-          "/usr/share/icons/hicolor/128x128/apps/lz-launcher-halloween.png": "icons/holiday/hicolor/128x128/apps/lz-launcher-halloween.png",
-          "/usr/share/icons/hicolor/256x256/apps/lz-launcher-christmas.png": "icons/holiday/hicolor/256x256/apps/lz-launcher-christmas.png",
-          "/usr/share/icons/hicolor/256x256/apps/lz-launcher-new-year.png": "icons/holiday/hicolor/256x256/apps/lz-launcher-new-year.png",
-          "/usr/share/icons/hicolor/256x256/apps/lz-launcher-halloween.png": "icons/holiday/hicolor/256x256/apps/lz-launcher-halloween.png",
-          "/usr/share/icons/hicolor/512x512/apps/lz-launcher-christmas.png": "icons/holiday/hicolor/512x512/apps/lz-launcher-christmas.png",
-          "/usr/share/icons/hicolor/512x512/apps/lz-launcher-new-year.png": "icons/holiday/hicolor/512x512/apps/lz-launcher-new-year.png",
-          "/usr/share/icons/hicolor/512x512/apps/lz-launcher-halloween.png": "icons/holiday/hicolor/512x512/apps/lz-launcher-halloween.png"
+          "/usr/share/metainfo/LZLauncher.metainfo.xml": "metainfo/LZLauncher.metainfo.xml"
         }
       },
       "appimage": {
         "files": {
-          "/usr/share/metainfo/LZLauncher.metainfo.xml": "metainfo/LZLauncher.metainfo.xml",
-          "/usr/share/icons/hicolor/32x32/apps/lz-launcher-christmas.png": "icons/holiday/hicolor/32x32/apps/lz-launcher-christmas.png",
-          "/usr/share/icons/hicolor/32x32/apps/lz-launcher-new-year.png": "icons/holiday/hicolor/32x32/apps/lz-launcher-new-year.png",
-          "/usr/share/icons/hicolor/32x32/apps/lz-launcher-halloween.png": "icons/holiday/hicolor/32x32/apps/lz-launcher-halloween.png",
-          "/usr/share/icons/hicolor/48x48/apps/lz-launcher-christmas.png": "icons/holiday/hicolor/48x48/apps/lz-launcher-christmas.png",
-          "/usr/share/icons/hicolor/48x48/apps/lz-launcher-new-year.png": "icons/holiday/hicolor/48x48/apps/lz-launcher-new-year.png",
-          "/usr/share/icons/hicolor/48x48/apps/lz-launcher-halloween.png": "icons/holiday/hicolor/48x48/apps/lz-launcher-halloween.png",
-          "/usr/share/icons/hicolor/64x64/apps/lz-launcher-christmas.png": "icons/holiday/hicolor/64x64/apps/lz-launcher-christmas.png",
-          "/usr/share/icons/hicolor/64x64/apps/lz-launcher-new-year.png": "icons/holiday/hicolor/64x64/apps/lz-launcher-new-year.png",
-          "/usr/share/icons/hicolor/64x64/apps/lz-launcher-halloween.png": "icons/holiday/hicolor/64x64/apps/lz-launcher-halloween.png",
-          "/usr/share/icons/hicolor/128x128/apps/lz-launcher-christmas.png": "icons/holiday/hicolor/128x128/apps/lz-launcher-christmas.png",
-          "/usr/share/icons/hicolor/128x128/apps/lz-launcher-new-year.png": "icons/holiday/hicolor/128x128/apps/lz-launcher-new-year.png",
-          "/usr/share/icons/hicolor/128x128/apps/lz-launcher-halloween.png": "icons/holiday/hicolor/128x128/apps/lz-launcher-halloween.png",
-          "/usr/share/icons/hicolor/256x256/apps/lz-launcher-christmas.png": "icons/holiday/hicolor/256x256/apps/lz-launcher-christmas.png",
-          "/usr/share/icons/hicolor/256x256/apps/lz-launcher-new-year.png": "icons/holiday/hicolor/256x256/apps/lz-launcher-new-year.png",
-          "/usr/share/icons/hicolor/256x256/apps/lz-launcher-halloween.png": "icons/holiday/hicolor/256x256/apps/lz-launcher-halloween.png",
-          "/usr/share/icons/hicolor/512x512/apps/lz-launcher-christmas.png": "icons/holiday/hicolor/512x512/apps/lz-launcher-christmas.png",
-          "/usr/share/icons/hicolor/512x512/apps/lz-launcher-new-year.png": "icons/holiday/hicolor/512x512/apps/lz-launcher-new-year.png",
-          "/usr/share/icons/hicolor/512x512/apps/lz-launcher-halloween.png": "icons/holiday/hicolor/512x512/apps/lz-launcher-halloween.png"
+          "/usr/share/metainfo/LZLauncher.metainfo.xml": "metainfo/LZLauncher.metainfo.xml"
         }
       }
     },
-    "copyright": "Copyright © HELIX Origin",
+    "copyright": "Copyright \u00a9 HELIX Origin",
     "shortDescription": "LewdZone game library manager and downloader",
     "longDescription": "LZ Launcher is a native desktop client for LewdZone: browse and manage your game library, download and install games from multiple hosts, and track favourites and collections.",
     "active": true,
@@ -110,14 +56,7 @@
       "icons/icon.ico"
     ],
     "resources": [
-      "resources/7z/**/*",
-      "icons/holiday/christmas.ico",
-      "icons/holiday/new-year.ico",
-      "icons/holiday/halloween.ico",
-      "icons/holiday/holiday-icons.ps1",
-      "icons/holiday/icns",
-      "icons/holiday/ico",
-      "icons/holiday/hicolor"
+      "resources/7z/**/*"
     ],
     "windows": {
       "webviewInstallMode": {

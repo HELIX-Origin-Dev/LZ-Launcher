@@ -19,7 +19,6 @@ mod adblock;
 // injects, adblock, store) are used unchanged.
 mod commands;
 mod generated_inject;
-mod holiday;
 // Menu/tray are desktop-only Tauri surfaces (cfg(desktop) in tauri);
 // mobile targets must not compile them.
 #[cfg(desktop)]
@@ -136,12 +135,6 @@ fn to_accelerator(key: &str) -> String {
 #[allow(dead_code)]
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
-    // Linux holiday-icon service mode: apply and exit before any
-    // GTK/window initialization (invoked by the systemd user timer).
-    #[cfg(target_os = "linux")]
-    if holiday::handle_holiday_cli() {
-        return;
-    }
     let options = options::load();
     platform::prepare_platform_identity(&options.app_name());
     apply_startup_env(&options);
@@ -356,13 +349,6 @@ pub fn run() {
             if tray_enabled {
                 tray::create_tray(app, &options.app_name())?;
             }
-            // Holiday icon variants: swap window/tray/shortcut
-            // icons and the system launcher/dock icon when today
-            // is in a variant window (see holiday.rs).
-            #[cfg(desktop)]
-            holiday::apply(app.handle(), &options.app_name());
-            #[cfg(mobile)]
-            holiday::apply_mobile();
             #[cfg(desktop)]
             if !shortcut_entries.is_empty() {
                 use tauri_plugin_global_shortcut::GlobalShortcutExt;
