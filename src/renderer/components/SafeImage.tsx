@@ -24,25 +24,21 @@ interface SafeImageProps {
  * resets when `src` changes — hover-cycling covers must not stay stuck on
  * the fallback after one failed frame.
  */
+const SAFE_IMAGE_PROTOCOLS = new Set(['http:', 'https:', 'blob:', 'asset:', 'tauri:']);
+const SAFE_DATA_IMAGE_RE = /^data:image\/(?:png|jpe?g|gif|webp|avif|svg\+xml);base64,[A-Za-z0-9+/=]+$/i;
+
 function sanitizeImageSrc(raw?: string | null): string | null {
   if (!raw) return null;
   const trimmed = raw.trim();
   if (!trimmed) return null;
-  const lower = trimmed.toLowerCase();
-  if (
-    lower.startsWith('http://') ||
-    lower.startsWith('https://') ||
-    lower.startsWith('data:image/') ||
-    lower.startsWith('blob:') ||
-    lower.startsWith('asset:') ||
-    lower.startsWith('tauri:') ||
-    lower.startsWith('/') ||
-    lower.startsWith('./') ||
-    lower.startsWith('../')
-  ) {
-    return trimmed;
+  if (SAFE_DATA_IMAGE_RE.test(trimmed)) return trimmed;
+  try {
+    const parsed = new URL(trimmed, window.location.origin);
+    if (!SAFE_IMAGE_PROTOCOLS.has(parsed.protocol)) return null;
+    return parsed.href;
+  } catch {
+    return null;
   }
-  return null;
 }
 
 export function SafeImage({ src, alt = '', className, fallback, loading, thumb = false }: SafeImageProps) {
