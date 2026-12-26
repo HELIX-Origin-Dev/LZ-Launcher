@@ -53,7 +53,7 @@ function flagValue(...flags) {
 const platformValue = (v) => (v === 'macos' ? 'darwin' : v);
 
 if (process.argv.includes('--help')) {
-  console.log('Usage: node scripts/build-app.mjs [-p <platform>] [-a <arch>] [--bundle-targets <list>] [--config <tauri-merge.json>]');
+  console.log('Usage: node scripts/build-app.mjs [-p <platform>] [-a <arch>] [--targets <list>] [--config <tauri-merge.json>]');
   console.log('Programmatic Taurifier build; --config is a plain Tauri merge config (e.g. CI-generated Windows signing).');
   process.exit(0);
 }
@@ -93,7 +93,7 @@ const options = {
   overwrite: true,
   platform: platformValue(flagValue('-p', '--platform') ?? ''),
   arch: flagValue('-a', '--arch'),
-  bundleTargets: flagValue('--bundle-targets'),
+  bundleTargets: flagValue('--targets', '--bundle-targets'),
   ...(tauriMerge ? { tauriMerge } : {}),
 };
 if (!options.platform) delete options.platform;
